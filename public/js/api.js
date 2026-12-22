@@ -5,15 +5,19 @@ import { pullSoon, flushNow } from './store.js';
 // API client. Session lives in an HttpOnly cookie; super admins viewing a company portal send X-Company-Id.
 export { state, setViewCompany, ApiError, can, isSuper } from './state.js';
 import { state, ApiError } from './state.js';
+import { fetchWithTimeout } from './errors.js';
 
 /** Network request to the server (no local shortcut). */
 export async function netApi(path, { method = 'GET', body, form, raw = false } = {}) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (state.viewCompanyId && path.startsWith('/api/c/')) headers['x-company-id'] = String(state.viewCompanyId);
-  const res = await fetch(path, { method, headers, body: form ?? (body !== undefined ? JSON.stringify(body) : undefined), credentials: 'same-origin' });
+  // uploads, photo reading and exports are slow on purpose; everything else should answer quickly
+  const slow = form || raw || /\/(extract|parse-ai|bulk|backup|export)/.test(path);
+  const res = await fetchWithTimeout(path, { method, headers, body: form ?? (body !== undefined ? JSON.stringify(body) : undefined), credentials: 'same-origin' }, slow ? 150000 : 30000);
   if (raw && res.ok) return res;
-  const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
+  const data = res.headers.get('content-type')?.includes('json') ? await res.json().catch(() => null) : null;
+  if (res.ok && data === null) throw new Error('Network request failed (not our server)'); // Wi-Fi sign-in page or a proxy answered
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/auth/')) { window.dispatchEvent(new CustomEvent('dk:unauthorized')); }
     throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);

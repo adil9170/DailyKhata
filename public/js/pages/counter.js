@@ -80,16 +80,19 @@ export async function counterPage(main) {
     openReceiptSheet({ company: state.company, title: tx('Cash report'), lines, totalLabel: online ? tx('TOTAL RECEIVED') : tx('TOTAL CASH'), total: money(grand()), words: amountToWords(grand(), lang, true) });
   };
   let saving = false;
+  let cashDone = null; // the cash part of a save whose Paytm / UPI part failed: a retry must not add the cash again
   const saveTo = () => {
     if (!grand()) return toast(tx('Count some notes first'), true);
     const date = state.today || todayLocal();
     const c = cash(), o = online;
-    const ids = [crypto.randomUUID?.() || 'cc-' + Date.now() + '-a' + Math.random().toString(36).slice(2), crypto.randomUUID?.() || 'cc-' + Date.now() + '-b' + Math.random().toString(36).slice(2)];
     const addSale = async () => {
       if (saving) return; saving = true;
       try {
-        if (c) await api('/api/c/collections', { method: 'POST', body: { date, amount: String(c), mode: 'cash', customer: '', notes: 'Cash counter', client_id: ids[0] } });
-        if (o) await api('/api/c/collections', { method: 'POST', body: { date, amount: (o / 100).toFixed(2), mode: 'upi', customer: '', notes: 'Cash counter (Paytm / UPI)', client_id: ids[1] } });
+        const same = cashDone && cashDone.c === c && cashDone.o === o && cashDone.date === date;
+        if (c && !same) await api('/api/c/collections', { method: 'POST', body: { date, amount: String(c), mode: 'cash', customer: '', notes: 'Cash counter' } });
+        cashDone = c && o ? { c, o, date } : null;
+        if (o) await api('/api/c/collections', { method: 'POST', body: { date, amount: (o / 100).toFixed(2), mode: 'upi', customer: '', notes: 'Cash counter (Paytm / UPI)' } });
+        cashDone = null;
         toast(tx('Added to today’s sales'));
       } catch (e) { toast(e.message, true); } finally { saving = false; }
     };

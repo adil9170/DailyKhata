@@ -383,9 +383,13 @@ co.post('/bulk', perm('entries.write'), async (c) => {
   for (const row of purchases) recs.push({ cfg: ENTRY.purchases, rec: await ENTRY.purchases.normalize(c, { ...row, date, document_id: documentId }) });
   for (const row of expenses) recs.push({ cfg: ENTRY.expenses, rec: await ENTRY.expenses.normalize(c, { ...row, date, document_id: documentId }) });
   for (const row of collections) recs.push({ cfg: ENTRY.collections, rec: await ENTRY.collections.normalize(c, { ...row, date, document_id: documentId }) });
+  // optional client_id per row (photo review): a retry after a lost answer skips the rows that were already saved
+  [...purchases, ...expenses, ...collections].forEach((row: any, i) => {
+    if (typeof row?.client_id === 'string' && /^[\w-]{8,64}$/.test(row.client_id)) recs[i].rec.client_id = row.client_id;
+  });
   const stmts = recs.map(({ cfg, rec }) => {
     const keys = Object.keys(rec);
-    return c.env.DB.prepare(`INSERT INTO ${cfg.table} (company_id, created_by, ${keys.join(', ')}) VALUES (?, ?, ${keys.map(() => '?').join(', ')}) RETURNING id`)
+    return c.env.DB.prepare(`INSERT INTO ${cfg.table} (company_id, created_by, ${keys.join(', ')}) VALUES (?, ?, ${keys.map(() => '?').join(', ')})${rec.client_id ? ' ON CONFLICT DO NOTHING' : ''} RETURNING id`)
       .bind(cid, uid, ...Object.values(rec));
   });
   if (documentId) stmts.push(c.env.DB.prepare(`UPDATE documents SET ocr_status = 'confirmed', entry_date = ? WHERE id = ? AND company_id = ?`).bind(date, documentId, cid));
@@ -512,9 +516,11 @@ co.post('/documents', perm('uploads.write'), async (c) => {
   const date = dateRaw && isDate(dateRaw) ? (dateRaw as string) : null;
   const key = `companies/${cid}/docs/${crypto.randomUUID()}`;
   await c.env.FILES.put(key, f.stream(), { httpMetadata: { contentType: f.type }, customMetadata: { company: String(cid), name: f.name.slice(0, 200) } });
-  const r = await c.env.DB.prepare(`INSERT INTO documents (company_id, r2_key, filename, content_type, size_bytes, kind, entry_date, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  const save = c.env.DB.prepare(`INSERT INTO documents (company_id, r2_key, filename, content_type, size_bytes, kind, entry_date, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     RETURNING id, filename, content_type, size_bytes, kind, entry_date, ocr_status, created_at`)
-    .bind(cid, key, f.name.slice(0, 200) || 'upload', f.type, f.size, kind, date, c.get('user').id).first();
+    .bind(cid, key, f.name.slice(0, 200) || 'upload', f.type, f.size, kind, date, c.get('user').id);
+  let r: unknown;
+  try { r = await save.first(); } catch (e) { await c.env.FILES.delete(key).catch(() => {}); throw e; } // no orphan files
   await audit(c, 'upload', 'document', (r as any).id, null, r);
   return c.json(r, 201);
 });

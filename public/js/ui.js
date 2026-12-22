@@ -1,4 +1,5 @@
-import { locale } from './i18n.js';
+import { locale, t as tx } from './i18n.js';
+import { friendly } from './errors.js';
 const ICONS = {
   home: 'M3 10.5 12 3l9 7.5 M5 9v11h5v-6h4v6h5V9',
   chart: 'M3 3v18h18 M7 16v-5 M12 16V7 M17 16v-8',
@@ -135,6 +136,9 @@ export function bytes(n) {
 
 /** A short message at the bottom. `action` ({ label, onclick }) adds one button, e.g. Undo, and keeps it up a little longer. */
 export function toast(msg, err = false, action = null) {
+  if (err) msg = friendly(msg);
+  // the same message again replaces the old one instead of stacking up
+  for (const old of document.querySelectorAll('#toasts .toast')) if (old.querySelector('.tmsg')?.textContent === String(msg)) old.remove();
   const t = h('div', { class: 'toast' + (err ? ' err' : ''), role: err ? 'alert' : 'status' }, icon(err ? 'alert' : 'check', 18), h('span', { class: 'tmsg' }, msg),
     action ? h('button', { type: 'button', class: 'toastact', onclick: () => { t.remove(); action.onclick(); } }, action.label) : null);
   document.getElementById('toasts').append(t);
@@ -215,8 +219,9 @@ export function table(head, rows, { foot = null, empty = 'Nothing here yet' } = 
 export function busy(btn, fn) {
   return async (...args) => {
     if (btn.disabled) return;
-    const label = btn.textContent; btn.disabled = true; btn.textContent = 'Please wait…';
-    try { await fn(...args); } catch (e) { toast(e.message || String(e), true); } finally { btn.disabled = false; btn.textContent = label; }
+    // keep the real children: putting back only the text used to drop the button's icon after its first use
+    const kids = [...btn.childNodes], wait = tx('Please wait…'); btn.disabled = true; btn.textContent = wait;
+    try { await fn(...args); } catch (e) { toast(friendly(e), true); } finally { btn.disabled = false; if (btn.textContent === wait) btn.replaceChildren(...kids); }
   };
 }
 
@@ -224,12 +229,15 @@ export function busy(btn, fn) {
 export async function compressImage(file, maxDim = 2000, quality = 0.85) {
   if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
   if (file.size < 1.2 * 1024 * 1024) return file;
-  const bmp = await createImageBitmap(file);
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { return file; } // a format this browser cannot decode: send it as it is, the server decides
   const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
   canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close?.();
   const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', quality));
+  if (!blob) return file; // low memory
   return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
 }
 

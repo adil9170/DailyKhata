@@ -27,6 +27,15 @@ app.use('/api/*', async (c, next) => {
     if (origin && origin !== self) return c.json({ error: 'Cross-site request blocked' }, 403);
     if (!origin && c.req.header('sec-fetch-site') === 'cross-site') return c.json({ error: 'Cross-site request blocked' }, 403);
   }
+  // Every JSON endpoint expects an object; "null" or a list would otherwise crash as a 500 (and the phone would retry it forever).
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && c.req.header('content-type')?.includes('application/json')) {
+    const text = await c.req.text();
+    if (text) {
+      let body: unknown;
+      try { body = JSON.parse(text); } catch { return c.json({ error: 'Invalid JSON body' }, 400); }
+      if (body === null || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'Invalid request body' }, 400);
+    }
+  }
   await next();
   c.header('cache-control', c.res.headers.get('cache-control') ?? 'no-store');
   c.header('x-content-type-options', 'nosniff');
@@ -44,6 +53,7 @@ app.onError((err, c) => {
   if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
   if (err instanceof SyntaxError) return c.json({ error: 'Invalid JSON body' }, 400);
   const msg = String((err as Error)?.message ?? err);
+  if (/form ?data|multipart|boundary/i.test(msg)) return c.json({ error: 'The upload was incomplete. Please try again.' }, 400);
   if (/UNIQUE constraint failed/i.test(msg)) return c.json({ error: 'This record already exists' }, 409);
   if (/FOREIGN KEY constraint failed/i.test(msg)) return c.json({ error: 'This record is in use by other entries' }, 409);
   console.error(err);

@@ -26,8 +26,10 @@ export async function runScheduledBackups(env: Env) {
   const days = Number(env.BACKUP_RETENTION_DAYS || '30');
   const old = await env.DB.prepare(`SELECT id, r2_key FROM backups WHERE kind = 'scheduled' AND created_at < datetime('now', ?)`).bind(`-${days} days`).all<{ id: number; r2_key: string }>();
   for (const b of old.results) {
-    await env.FILES.delete(b.r2_key);
-    await env.DB.prepare('DELETE FROM backups WHERE id = ?').bind(b.id).run();
+    try { // one bad file must not stop the rest of the nightly clean-up
+      await env.FILES.delete(b.r2_key);
+      await env.DB.prepare('DELETE FROM backups WHERE id = ?').bind(b.id).run();
+    } catch (e) { console.error('backup prune failed', b.id, e); }
   }
   // The change log only needs to cover devices that sync at least monthly; older devices simply re-download everything.
   await env.DB.batch([

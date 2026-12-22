@@ -4,6 +4,7 @@ import * as S from './store.js';
 import { getTheme, setTheme, effectiveTheme, applyTheme, styleScheme } from './theme.js';
 import { currentStyle, ensureThemesCss } from './styles.js';
 import { readHome, homePage } from './home.js';
+import { friendly, recoverFromChunkError, installErrorHandlers } from './errors.js';
 import { MODES, getMode, modeOrDefault, initMode, openModeSheet } from './mode.js';
 import { t as tx, applyLangAttr } from './i18n.js';
 import './device.js';
@@ -155,6 +156,8 @@ window.addEventListener('dk:data', () => {
     const y = scrollY; await route(); scrollTo(0, y);
   }, 200);
 });
+window.addEventListener('dk:storage', () => toast(tx('This phone’s storage is full or blocked. Keep the app open until it says Synced.'), true));
+installErrorHandlers((m) => toast(m, true));
 window.addEventListener('dk:syncfail', (e) => toast(`Couldn’t save: ${e.detail.message}`, true));
 window.addEventListener('dk:unauthorized', () => { if (state.user) { state.user = null; clearSession(); } if (!/^#\/(login|setup)/.test(location.hash)) location.hash = '#/login'; });
 
@@ -311,7 +314,15 @@ function showLanding() {
   else import('./landing-i18n.js').then((m) => m.applyLang()).catch(() => {}); // coming back from the app: restore the landing language and title
 }
 
+/** Full-page message with a way forward, instead of an endless "Loading…". */
+function failScreen(target, e) {
+  mount(target, h('div', { class: 'card empty', role: 'alert' }, h('p', null, friendly(e)), h('button', { class: 'primary', onclick: () => route() }, tx('Try again'))));
+}
 async function route(reloadUser = false) {
+  try { return await drawRoute(reloadUser); }
+  catch (e) { if (!recoverFromChunkError(e)) { console.error(e); failScreen(document.getElementById('main') || app, e); } }
+}
+async function drawRoute(reloadUser = false) {
   const hash = location.hash.replace(/^#\/?/, '') || '';
   const [path, query] = hash.split('?');
   const params = new URLSearchParams(query || '');
@@ -338,7 +349,7 @@ async function route(reloadUser = false) {
       try {
         const me = await netApi('/api/auth/me'); state.user = me.user; if (me.company) state.company = me.company;
         // a different company signing in on this phone must never see the previous one's data
-        const last = localStorage.getItem('dk_last_company');
+        let last = null; try { last = localStorage.getItem('dk_last_company'); } catch { /* storage blocked: nothing to compare */ }
         if (me.user.role !== 'super_admin' && last && last !== String(me.user.company_id)) await S.wipeAll();
         try { if (me.user.company_id) localStorage.setItem('dk_last_company', String(me.user.company_id)); } catch { /* ignore */ }
         saveSession();
@@ -357,7 +368,7 @@ async function route(reloadUser = false) {
     }
     const r = adminRoutes.find((x) => x.path === path) || adminRoutes[0];
     const main = layout(adminRoutes, r.path);
-    try { await r.page(main, params); } catch (e) { toast(e.message, true); }
+    try { await r.page(main, params); } catch (e) { if (!recoverFromChunkError(e)) failScreen(main, e); }
     window.scrollTo(0, 0);
     return;
   }
@@ -374,7 +385,10 @@ async function route(reloadUser = false) {
   }
   if (reloadUser) S.resumeAuth();
   if (ctxLoadedFor !== cid || reloadUser) {
-    try { await loadContext(); ctxLoadedFor = cid; } catch (e) { toast(e.message, true); if (state.viewCompanyId) { setViewCompany(null); location.hash = '#/admin'; } return; }
+    try { await loadContext(); ctxLoadedFor = cid; } catch (e) {
+      if (state.viewCompanyId) { toast(e.message, true); setViewCompany(null); location.hash = '#/admin'; } else if (e.status !== 401) failScreen(app, e);
+      return;
+    }
   }
   initMode(user);
   const seg = path.split('/')[0];
@@ -382,7 +396,7 @@ async function route(reloadUser = false) {
   const r = visibleCompanyRoutes().find((x) => x.path === seg) || companyRoutes.find((x) => x.path === seg && (!x.perm || can(x.perm))) || homeRoute();
   if (r.path !== seg) { location.hash = '#/' + r.path; return; }
   const main = layout(companyRoutes, r.path, { portalOf: state.viewCompanyId, title: routeLabel(r) });
-  try { await r.page(main, params, path.split('/').slice(1)); } catch (e) { toast(e.message, true); mount(main, h('div', { class: 'card empty' }, e.message)); }
+  try { await r.page(main, params, path.split('/').slice(1)); } catch (e) { if (recoverFromChunkError(e)) return; console.error(e); failScreen(main, e); }
   collapseTitle(main);
 }
 

@@ -8,6 +8,7 @@
 // signal), then uploads in the background. The server stays the source of truth: it re-validates and re-calculates
 // everything, and whatever it sends back replaces our provisional copy.
 import { state, ApiError } from './state.js';
+import { fetchWithTimeout } from './errors.js';
 
 export const TABLES = ['products', 'expense_categories', 'purchases', 'expenses', 'collections', 'payments', 'stock_counts', 'day_closings', 'notes', 'bills'];
 const POLL_MS = 40_000;
@@ -50,9 +51,18 @@ function openDb(cid) {
       if (!d.objectStoreNames.contains('outbox')) d.createObjectStore('outbox', { keyPath: 'qid' });
       if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv', { keyPath: 'k' });
     };
-    req.onsuccess = () => { rememberDb(dbName(cid)); resolve(req.result); };
-    req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error('IndexedDB blocked'));
+    let late = false;
+    const giveUp = setTimeout(() => { late = true; reject(new Error('IndexedDB did not answer')); }, 6000); // some iPhones never answer
+    req.onsuccess = () => {
+      clearTimeout(giveUp);
+      const d = req.result;
+      if (late) { d.close(); return; }
+      // another tab signed out (delete) or runs a newer version (upgrade): let go, otherwise that tab waits on us
+      d.onversionchange = (e) => { d.close(); if (db !== d) return; if (e.newVersion === null) { closeStore(); emit('dk:unauthorized'); } else location.reload(); };
+      rememberDb(dbName(cid)); resolve(d);
+    };
+    req.onerror = () => { clearTimeout(giveUp); reject(req.error); };
+    req.onblocked = () => { clearTimeout(giveUp); late = true; reject(new Error('IndexedDB blocked')); };
   });
 }
 function readAll(d, names) {
@@ -63,7 +73,7 @@ function readAll(d, names) {
   });
 }
 /** One atomic write: rows, queue entries and settings together, so a crash can never leave them out of step. */
-function persist({ put = [], del = [], ops = [], opsDel = [], kv = null } = {}) {
+function writeAll({ put = [], del = [], ops = [], opsDel = [], kv = null } = {}) {
   if (!db) return Promise.resolve();
   const names = new Set();
   for (const [t] of put) names.add(t);
@@ -81,6 +91,27 @@ function persist({ put = [], del = [], ops = [], opsDel = [], kv = null } = {}) 
     t.oncomplete = () => resolve(); t.onerror = t.onabort = () => reject(t.error);
   });
 }
+/**
+ * Saves to the phone, and never throws. The change is already in memory and in the upload queue, so when the phone cannot
+ * store it (full, or iOS dropped the connection) it must still upload; an error here made people enter it a second time.
+ * Uploads are idempotent (client_id), so a queue entry that could not be erased is harmless when it is sent again.
+ */
+let storageWarned = 0;
+async function persist(changes) {
+  if (!db) return;
+  try { return await writeAll(changes); } catch { /* try once more on a fresh connection */ }
+  const cid = companyId;
+  try {
+    if (cid === null) return;
+    const fresh = await openDb(cid);
+    if (companyId !== cid) { fresh.close(); return; }
+    try { db?.close(); } catch { /* already closed */ }
+    db = fresh;
+    await writeAll(changes);
+  } catch (e) {
+    if (Date.now() - storageWarned > 120000) { storageWarned = Date.now(); emit('dk:storage', { message: String(e?.message || e) }); }
+  }
+}
 const saveMeta = () => persist({ kv: meta });
 
 // ---------- open / close ----------
@@ -88,9 +119,12 @@ export async function openStore(cid) {
   if (active && companyId === cid) return { first: !meta.synced };
   closeStore();
   try { db = await openDb(cid); } catch { db = null; active = false; return null; }
-  await load();
+  try { await load(); } catch { closeStore(); return null; } // damaged copy: use the online version instead of a blank screen
   companyId = cid; active = true;
-  try { channel = new BroadcastChannel(`dk-${cid}`); channel.onmessage = async () => { await load(); emit('dk:data', { external: true }); }; } catch { /* no BroadcastChannel */ }
+  try { channel = new BroadcastChannel(`dk-${cid}`); channel.onmessage = async () => {
+    if (outbox.some((o) => o.inflight)) return; // mid-upload: reloading now would put the item being sent back in the queue
+    try { await load(); emit('dk:data', { external: true }); } catch { /* keep what we have */ }
+  }; } catch { /* no BroadcastChannel */ }
   navigator.storage?.persist?.().catch(() => {});
   emitStatus();
   return { first: !meta.synced };
@@ -226,9 +260,13 @@ function headersFor() {
   if (state.user?.role === 'super_admin') h['x-company-id'] = String(companyId);
   return h;
 }
+/** Our server always answers JSON. Anything else (Wi-Fi sign-in page, proxy, bot check) means the change did NOT arrive: keep it queued. */
+async function readJson(res) {
+  try { return await res.json(); } catch { throw new Error('Network request failed (not our server)'); }
+}
 async function send(method, url, body) {
-  const res = await fetch(url, { method, headers: headersFor(), body: body !== undefined && method !== 'DELETE' ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
-  let json = null; try { json = await res.json(); } catch { /* empty body */ }
+  const res = await fetchWithTimeout(url, { method, headers: headersFor(), body: body !== undefined && method !== 'DELETE' ? JSON.stringify(body) : undefined, credentials: 'same-origin' }, 30000);
+  const json = await readJson(res);
   if (!res.ok) throw new ApiError(json?.error || `Request failed (${res.status})`, res.status);
   return json;
 }
@@ -254,7 +292,8 @@ export function flush() {
         if (isNetworkError(e)) { syncState = 'offline'; lastError = ''; retryAt = Date.now() + 8000; break; }
         if (e.status === 401) { syncState = 'auth'; lastError = 'Sign in again to sync'; break; }
         if (e.status === 403 && /suspended|disabled/i.test(e.message)) { syncState = 'error'; lastError = e.message; break; }
-        if (e.status === 429 || e.status >= 500) { op.tries++; syncState = 'error'; lastError = 'Server busy, will retry'; retryAt = Date.now() + Math.min(60000, 4000 * 2 ** op.tries); await persist({ ops: [stripRuntime(op)] }); break; }
+        // a change that keeps crashing the server must not block everything behind it: after 10 tries, set it aside for the person
+        if (e.status === 429 || (e.status >= 500 && !(e.status === 500 && (op.tries || 0) >= 10))) { op.tries++; syncState = 'error'; lastError = 'Server busy, will retry'; retryAt = Date.now() + Math.min(60000, 4000 * 2 ** op.tries); await persist({ ops: [stripRuntime(op)] }); break; }
         if (op.method === 'DELETE' && e.status === 404) { await onSuccess(op, null); continue; }
         if (op.method === 'POST' && e.status === 409 && /already exists/i.test(e.message)) { await onSuccess(op, null, true); did = true; continue; }
         // The server refused this change (validation, plan limit…). Keep it visible instead of losing it silently.
@@ -316,8 +355,8 @@ function remapProduct(oldId, newId, put, del) {
 
 // ---------- downloading ----------
 async function getJson(url) {
-  const res = await fetch(url, { headers: headersFor(), credentials: 'same-origin' });
-  let json = null; try { json = await res.json(); } catch { /* ignore */ }
+  const res = await fetchWithTimeout(url, { headers: headersFor(), credentials: 'same-origin' }, 90000);
+  const json = await readJson(res);
   if (!res.ok) throw new ApiError(json?.error || `Request failed (${res.status})`, res.status);
   return json;
 }
@@ -438,12 +477,14 @@ export function status() {
 export const failedOps = () => outbox.filter((o) => o.status === 'failed').map(({ qid, label, error, method, body }) => ({ qid, label, error, method, body }));
 export async function retryFailed(qid) {
   const op = outbox.find((o) => o.qid === qid); if (!op) return;
-  op.status = 'pending'; op.error = ''; await persist({ ops: [stripRuntime(op)] }); syncState = 'idle'; emitStatus(); flushSoon();
+  op.status = 'pending'; op.error = ''; op.tries = 0; await persist({ ops: [stripRuntime(op)] }); syncState = 'idle'; emitStatus(); flushSoon();
 }
 export async function discardFailed(qid) {
   const op = outbox.find((o) => o.qid === qid); if (!op) return;
-  outbox = outbox.filter((o) => o !== op);
-  await persist({ opsDel: [qid] });
+  // edits or deletes of an entry that never reached the server make no sense without it
+  const gone = outbox.filter((o) => o === op || (op.method === 'POST' && op.tempId < 0 && o.table === op.table && o.rowId === op.tempId));
+  outbox = outbox.filter((o) => !gone.includes(o));
+  await persist({ opsDel: gone.map((o) => o.qid) });
   // our optimistic copy is now wrong: realign with the server
   if (op.method === 'POST' && op.tempId < 0 && data[op.table].has(op.tempId)) { data[op.table].delete(op.tempId); await persist({ del: [[op.table, op.tempId]] }); }
   version++; emitStatus(); emit('dk:data', { external: true });

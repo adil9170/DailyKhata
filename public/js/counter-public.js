@@ -2,5 +2,8 @@
 import './device.js';
 import { counterPage } from './pages/counter.js';
 import { applyLangAttr } from './i18n.js';
+import { toast } from './ui.js';
+import { friendly, installErrorHandlers } from './errors.js';
+installErrorHandlers((m) => toast(m, true));
 try { applyLangAttr?.(); } catch { /* optional */ }
-counterPage(document.getElementById('main')).catch((e) => { document.getElementById('main').textContent = e.message; });
+counterPage(document.getElementById('main')).catch((e) => { document.getElementById('main').textContent = friendly(e); });

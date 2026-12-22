@@ -3,7 +3,7 @@
 //  - hashed chunks, fonts, icons   cache-first (they never change under the same URL)
 //  - index.html, app.js, css, manifest   network-first with a short timeout, cache as fallback, so a slow
 //    connection never blocks start-up but a good connection always picks up a new deploy
-const VERSION = 'v45';
+const VERSION = 'v46';
 const CORE = 'dk-core-' + VERSION;
 const STATIC = 'dk-static-' + VERSION;
 const PRECACHE = ['/', '/index.html', '/boot.js', '/css/app.css', '/css/landing.css', '/logo.svg', '/dist/app.js', '/favicon.svg', '/manifest.webmanifest', '/icons/apple-touch-icon.png', '/icons/icon-192.png',
@@ -34,6 +34,8 @@ async function cacheFirst(req) {
   const hit = await caches.match(req);
   if (hit) return hit;
   const res = await fetch(req);
+  // a chunk removed by a newer deploy comes back as the HTML page with status 200: never store or run that
+  if (new URL(req.url).pathname.endsWith('.js') && !/javascript/.test(res.headers.get('content-type') || '')) return new Response('', { status: 404 });
   if (res.ok) (await caches.open(STATIC)).put(req, res.clone());
   return res;
 }
