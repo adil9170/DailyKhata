@@ -1,5 +1,6 @@
 // Editable review table for entries extracted from text or a photo. Nothing is saved until the user confirms.
 import { newClientId } from '../store.js';
+import { saveBulk, bulkDone } from '../bulk.js';
 import { h, mount, money, toast, busy, icon } from '../ui.js';
 import { api, state } from '../api.js';
 
@@ -71,7 +72,6 @@ export function reviewEditor({ parsed, date, documentId = null, onSaved, onCance
         onCancel ? h('button', { onclick: onCancel }, 'Cancel') : null, saveBtn));
     renderTotals();
   }
-  let sentSig = '', sentKey = '';
   const saveBtn = h('button', { class: 'primary' }, 'Confirm & save');
   saveBtn.addEventListener('click', busy(saveBtn, async () => {
     const clean = (s) => String(s ?? '').replace(/,/g, '').trim();
@@ -81,10 +81,8 @@ export function reviewEditor({ parsed, date, documentId = null, onSaved, onCance
       expenses: data.expenses.filter((r) => r.category.trim() && clean(r.amount)).map((r) => ({ category: r.category.trim(), amount: clean(r.amount), payment_mode: r.payment_mode, notes: r.notes })),
       collections: data.collections.filter((r) => clean(r.amount)).map((r) => ({ amount: clean(r.amount), mode: r.mode, customer: r.customer })),
     };
-    // same rows -> same ids: if the answer gets lost and the person taps Save again, nothing is added twice
-    const sig = JSON.stringify(body); if (sig !== sentSig) { sentSig = sig; sentKey = newClientId(); }
-    for (const k of ['purchases', 'expenses', 'collections']) body[k].forEach((r, i) => { r.client_id = `${sentKey}-${k[0]}${i}`; });
-    const res = await api('/api/c/bulk', { method: 'POST', body });
+    const res = await saveBulk(api, newClientId, body);
+    bulkDone();
     toast(`Saved ${res.created} entries`);
     onSaved?.(data.date);
   }));

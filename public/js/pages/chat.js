@@ -6,6 +6,8 @@
 import { h, mount, money, toast, icon, confirmDialog, addDays, fmtDate } from '../ui.js';
 import { api, state, can, todayLocal, navigate } from '../api.js';
 import { rowOrder } from '../state.js';
+import { newClientId } from '../store.js';
+import { saveBulk, bulkDone } from '../bulk.js';
 import { readDump } from '../../../src/lib/dump.ts';
 import { readQuestion, findParty } from '../../../src/lib/chatq.ts';
 import { purchaseForm, expenseForm, collectionForm } from './day.js';
@@ -211,8 +213,9 @@ export async function chatPage(main) {
     r.collections.forEach((c) => put(c.date).collections.push({ amount: String(c.amount), mode: c.mode, customer: c.customer }));
     const before = ids(day);
     try {
-      for (const g of groups.values()) await api('/api/c/bulk', { method: 'POST', body: g });
+      for (const g of groups.values()) await saveBulk(api, newClientId, g);
       await refresh();
+      bulkDone();
     } catch (e) { lastSent = { text: '', at: 0 }; return bubble('bot', h('div', { class: 'neg' }, e.message)); }
     const added = KS.flatMap((k) => day[k].filter((e) => !before.has(keyOf(k, e))).map((e) => [k, e]));
     lastAdded.push(added.map(([k, e]) => keyOf(k, e))); saveUndo(date, lastAdded); syncUndoChip();

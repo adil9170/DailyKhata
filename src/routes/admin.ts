@@ -119,6 +119,7 @@ admin.post('/companies', async (c) => {
   const adminEmail = reqStr(b.admin_email, 'admin email', 120).toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(adminEmail)) fail(422, 'Invalid admin email');
   const pwErr = validatePassword(b.admin_password); if (pwErr) fail(422, pwErr);
+  const adminName = reqStr(b.admin_name, 'admin name', 80); // before anything is written, or a bad name leaves a company nobody can open
   if (await c.env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(adminEmail).first()) fail(409, 'Admin email is already registered');
   let slug = slugify(b.slug || f.name);
   if (await c.env.DB.prepare('SELECT 1 FROM companies WHERE slug = ?').bind(slug).first()) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
@@ -127,7 +128,7 @@ admin.post('/companies', async (c) => {
     .bind(f.name, slug, f.plan_id, f.primary_color, f.accent_color, f.business_type, f.address, f.phone, f.email, f.gstin).first<any>();
   const hash = await hashPassword(b.admin_password);
   await c.env.DB.batch([
-    c.env.DB.prepare(`INSERT INTO users (company_id, email, name, password_hash, role) VALUES (?, ?, ?, ?, 'company_admin')`).bind(co.id, adminEmail, reqStr(b.admin_name, 'admin name', 80), hash),
+    c.env.DB.prepare(`INSERT INTO users (company_id, email, name, password_hash, role) VALUES (?, ?, ?, ?, 'company_admin')`).bind(co.id, adminEmail, adminName, hash),
     ...DEFAULT_CATEGORIES.map((n) => c.env.DB.prepare('INSERT INTO expense_categories (company_id, name) VALUES (?, ?)').bind(co.id, n)),
   ]);
   await audit(c, 'create', 'company', co.id, null, { ...co, admin_email: adminEmail }, co.id);
@@ -138,6 +139,7 @@ admin.put('/companies/:id', async (c) => {
   const before = await c.env.DB.prepare('SELECT * FROM companies WHERE id = ?').bind(id).first();
   if (!before) fail(404, 'Company not found');
   const f = companyFields(b);
+  if (f.plan_id && !(await c.env.DB.prepare('SELECT 1 FROM plans WHERE id = ?').bind(f.plan_id).first())) fail(422, 'Unknown plan');
   const status = oneOf(b.status ?? (before as any).status, ['active', 'suspended'] as const, 'status');
   const r = await c.env.DB.prepare(`UPDATE companies SET name=?, plan_id=?, primary_color=?, accent_color=?, business_type=?, address=?, phone=?, email=?, gstin=?, status=?, updated_at=datetime('now')
     WHERE id = ? RETURNING *`).bind(f.name, f.plan_id, f.primary_color, f.accent_color, f.business_type, f.address, f.phone, f.email, f.gstin, status, id).first();
@@ -162,7 +164,7 @@ admin.delete('/companies/:id', async (c) => {
   } while (cursor);
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE company_id = ?)').bind(id),
-    ...['notes', 'stock_counts', 'day_closings', 'payments', 'collections', 'expenses', 'purchases', 'expense_categories', 'products', 'documents', 'users'].map((t) =>
+    ...['bills', 'notes', 'stock_counts', 'day_closings', 'payments', 'collections', 'expenses', 'purchases', 'expense_categories', 'products', 'documents', 'users'].map((t) =>
       c.env.DB.prepare(`DELETE FROM ${t} WHERE company_id = ?`).bind(id)),
     c.env.DB.prepare('DELETE FROM sync_log WHERE company_id = ?').bind(id),
     c.env.DB.prepare('DELETE FROM companies WHERE id = ?').bind(id),
@@ -193,6 +195,7 @@ admin.put('/users/:id', async (c) => {
   const role = before.role === 'super_admin' ? 'super_admin' : oneOf(b.role ?? before.role, ['company_admin', 'manager', 'staff', 'viewer'] as const, 'role');
   const status = before.role === 'super_admin' ? 'active' : oneOf(b.status ?? before.status, ['active', 'disabled'] as const, 'status');
   let permissions = before.permissions;
+  if (b.permissions != null && !Array.isArray(b.permissions)) fail(422, 'permissions must be a list');
   if (b.permissions !== undefined) permissions = b.permissions === null ? null : JSON.stringify((b.permissions as string[]).filter((p) => (PERMISSIONS as readonly string[]).includes(p)));
   if (role === 'company_admin') permissions = null;
   const stmts = [c.env.DB.prepare('UPDATE users SET name = ?, role = ?, status = ?, permissions = ? WHERE id = ?').bind(b.name ? reqStr(b.name, 'name', 80) : before.name, role, status, permissions, id)];

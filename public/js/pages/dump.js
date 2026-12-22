@@ -3,6 +3,8 @@
 // Untick anything wrong, fix a name or amount, tap Add. "Read with AI" is there for text the quick reader gets wrong.
 import { h, mount, money, toast, icon, busy, fmtDate, pageHead } from '../ui.js';
 import { api, state, can, todayLocal, navigate } from '../api.js';
+import { newClientId } from '../store.js';
+import { saveBulk, bulkDone } from '../bulk.js';
 import { readDump } from '../../../src/lib/dump.ts';
 import { t as tx } from '../i18n.js';
 
@@ -149,7 +151,8 @@ export async function dumpPage(main) {
       else g.collections.push({ amount: String(it.amount), mode: it.mode || 'cash', customer: name });
     }
     let n = 0;
-    for (const g of groups.values()) n += (await api('/api/c/bulk', { method: 'POST', body: g })).created;
+    for (const g of groups.values()) n += (await saveBulk(api, newClientId, g)).created;
+    bulkDone();
     const days = [...groups.keys()];
     ta.value = ''; ai = null; off.clear(); edits.clear(); writeDraft(''); grow();
     paint();
