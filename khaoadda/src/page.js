@@ -1,0 +1,203 @@
+// Turns src/content.js into the HTML of the page. Runs at build time, so every word and
+// link is in the document before any script loads.
+import qrcode from 'qrcode-generator';
+import { clock } from './clock.js';
+import { copy, menu, site } from './content.js';
+import { LOGO } from './logo.js';
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const hours = `${clock(site.hours.open)} – ${clock(site.hours.close)}`;
+const lines = (t) => [].concat(t).map((l) => `<span class="ln"><span>${esc(l)}</span></span>`).join(' ');
+const veg = '<svg class="veg" viewBox="0 0 16 16" role="img" aria-label="Vegetarian"><rect x="1" y="1" width="14" height="14" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8" cy="8" r="3.6" fill="currentColor"/></svg>';
+const out = 'target="_blank" rel="noopener"';
+
+export function logo({ cls = '', sun = 30 } = {}) {
+  const { box, ink, red, bar, arc } = LOGO;
+  const end = (arc.to * Math.PI) / 180;
+  return `<svg class="mark ${cls}" viewBox="${box}" aria-hidden="true" focusable="false"><path class="mark-ink" d="${ink}"/><rect class="mark-ink" x="${bar[0]}" y="${bar[1]}" width="${bar[2]}" height="${bar[3]}" rx="1.5"/><path class="mark-red" d="${red}"/><path class="mark-arc" d="${arc.d}" pathLength="1"/><circle class="mark-sun" cx="${(arc.cx + arc.r * Math.cos(end)).toFixed(1)}" cy="${(arc.cy - arc.r * Math.sin(end)).toFixed(1)}" r="${sun}"/></svg>`;
+}
+
+/** A QR code as one path. The defaults are the site's colours; tools/qr.mjs draws the black and white one for print. */
+export function qr(text, { edge = 3, round = 2, ink = '#1b0e07', paper = '#fff8ec' } = {}) {
+  const q = qrcode(0, 'M');
+  q.addData(text);
+  q.make();
+  const n = q.getModuleCount();
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) { let w = 1; while (x + w < n && q.isDark(y, x + w)) w++; d += `M${x} ${y}h${w}v1h-${w}z`; x += w - 1; }
+  return `<svg class="qr" viewBox="${-edge} ${-edge} ${n + 2 * edge} ${n + 2 * edge}" role="img" aria-label="QR code: Khao Adda on Google Maps" shape-rendering="crispEdges"><rect x="${-edge}" y="${-edge}" width="${n + 2 * edge}" height="${n + 2 * edge}" rx="${round}" fill="${paper}"/><path fill="${ink}" d="${d}"/></svg>`;
+}
+
+const price = (m) => (m.price ? `<span class="price"><span class="rs">₹</span>${esc(m.price)}</span>` : '');
+const kind = '<span><span lang="hi">शाकाहारी</span> / Veg</span>';
+const count = (m) => (m.count ? `<span class="count"><span lang="hi">${m.count.hi}</span> / ${esc(m.count.en)}</span>` : '');
+/** One photograph of the 3D scene per shape of screen: tall phones, most phones, upright tablets (tall again), laptops, wide screens. */
+const still = (name, alt) => `<picture class="still"><source media="(max-aspect-ratio: 11/20)" srcset="/s/${name}-tall.webp"/><source media="(max-aspect-ratio: 7/10)" srcset="/s/${name}-short.webp"/><source media="(max-aspect-ratio: 1/1)" srcset="/s/${name}-tall.webp"/><source media="(max-aspect-ratio: 33/20)" srcset="/s/${name}-mid.webp"/><img src="/s/${name}-wide.webp" alt="${esc(alt)}" loading="lazy" decoding="async" width="1600" height="900"/></picture>`;
+
+const dish = (m) => {
+  const [first, ...rest] = m.en.split(' ');
+  return `
+  <section class="beat dish" id="${m.id}" data-beat="${m.id}" aria-labelledby="${m.id}-name">
+    ${still(m.id, `${m.en}: ${m.line}`)}
+    <div class="copy">
+      <h2 id="${m.id}-name"><span class="hi" lang="hi"><span class="ln"><span>${m.hi}</span></span></span> <span class="en">${lines([first, rest.join(' ')])}</span></h2>
+      <p class="meta">${veg}${count(m) || kind}${price(m)}</p>
+      <p class="lead">${esc(m.line)}</p>
+    </div>
+  </section>`;
+};
+
+const orders = site.orderOnline.map((o) => `<a class="link" href="${esc(o.url)}" ${out}><span class="long">Order on </span>${esc(o.name)}</a>`).join('');
+const contact = [
+  site.phone && `<a class="link" href="tel:${esc(site.phone.replace(/[^+\d]/g, ''))}" aria-label="Call ${esc(site.phone)}"><span class="long">${esc(site.phone)}</span><span class="short">Call</span></a>`,
+  site.instagram && `<a class="link" href="${esc(site.instagram)}" ${out}>Instagram</a>`,
+].filter(Boolean).join('');
+const links = orders || contact ? `<p class="links">${orders}${contact}</p>` : '';
+const road = esc(site.address.lines.slice(1).join(', '));
+
+const body = `
+<a class="skip" href="#bhature" data-menu>Skip to the menu</a>
+<div class="sky" aria-hidden="true"></div>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<header class="top">
+  <a class="logo" href="#top" aria-label="${esc(site.name)}, back to sunrise">${logo()}</a>
+  <p class="now" data-now><i aria-hidden="true"></i><span>Open ${hours}</span></p>
+</header>
+
+<main id="story">
+  <section class="beat hero on" id="top" data-beat="hero" aria-labelledby="title">
+    ${still('hero', 'A golden bhatura rising out of hot oil like the sun out of the sea')}
+    <div class="copy">
+      <h1 id="title">${lines(copy.hero.title)}</h1>
+      <p class="lead">${esc(copy.hero.lead)}</p>
+    </div>
+    <div class="facts">
+      <p class="fact"><b>${hours}</b> <span data-sunrise>${esc(site.tagline)}</span></p>
+      <p class="fact"><b>${esc(site.address.short[0])}<i>, ${esc(site.address.short[1])}</i></b> <span class="alt">${esc(site.address.short[1])}</span> <span>${esc(site.order)}</span></p>
+    </div>
+  </section>
+
+  <section class="beat reveal" id="kadhai" data-beat="reveal" aria-labelledby="reveal-title">
+    ${still('reveal', 'A bhatura puffing up in a black iron kadhai')}
+    <div class="copy">
+      <h2 id="reveal-title">${lines(copy.reveal.title)}</h2>
+      <p class="lead">${esc(copy.reveal.lead)}</p>
+    </div>
+  </section>
+  ${menu.map(dish).join('\n')}
+
+  <section class="beat find" id="find" data-beat="find" aria-labelledby="find-title">
+    ${still('find', 'A plaster model of the streets around Wadala station with one orange shop')}
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="copy">
+      <h2 id="find-title">${lines(copy.find.title)}</h2>
+      <address><span class="where">${esc(copy.find.lead)}</span>${site.address.lines.map(esc).join('<br/>')}</address>
+      <div class="go-row">
+        <a class="go" href="${esc(site.maps.directions)}" ${out}>Get directions</a>
+        <figure class="scan">${qr(site.maps.listing)}<figcaption>Scan to take<br/>the map along</figcaption></figure>
+      </div>
+      ${links}
+    </div>
+  </section>
+
+  <footer class="beat end" id="evening" data-beat="end">
+    ${still('end', 'The sun going down behind Wadala')}
+    <div class="scrim" aria-hidden="true"></div>
+    <a class="crest" href="#top" aria-label="${esc(site.name)}, back to sunrise">${logo({ cls: 'big', sun: 40 })}</a>
+    <div class="copy">
+      <p class="bye">${esc(copy.end.title)}</p>
+    </div>
+    <div class="foot">
+      <p><b>${hours}</b><span>${esc(site.order)}</span></p>
+      <p><b>${esc(site.address.short.join(', '))}</b><span>${road}</span></p>
+      <p><b>${esc(copy.end.lead)}</b><span class="veg-line">${veg}${kind}</span></p>
+      <p class="fine">Street model from map data © <a href="https://www.openstreetmap.org/copyright" ${out}>OpenStreetMap contributors</a></p>
+    </div>
+  </footer>
+</main>
+
+<div class="pin" data-pin aria-hidden="true"><span><b>${esc(site.name)}</b></span></div>
+<p class="hint" data-hint aria-hidden="true">Drag to look around</p>
+
+<nav class="dock" aria-label="Quick links">
+  <a class="dock-side" href="#bhature" data-menu aria-haspopup="dialog">Menu</a>
+  <div class="clock">
+    <svg viewBox="0 0 148 92" aria-hidden="true" focusable="false">
+      <path class="dome" d="M0 34.500H2C16 34.500 23 31 31 25.800A70 70 0 0 1 117 25.800C125 31 132 34.500 146 34.500H148V92H0Z"/>
+      <path class="arc" d="M29.300 48.200A52 52 0 0 1 118.700 48.200" pathLength="1"/>
+      <path class="arc past" d="M29.300 48.200A52 52 0 0 1 118.700 48.200" pathLength="1"/>
+      <circle class="sun" r="6.500" cx="29.300" cy="48.200"/>
+    </svg>
+    <output data-time>6:00 AM</output>
+    <input type="range" min="0" max="1000" value="0" step="1" aria-label="Time of day. Move to travel through the page" data-scrub />
+  </div>
+  <a class="dock-side" href="${esc(site.maps.directions)}" ${out}>Directions</a>
+</nav>
+
+<dialog class="sheet" id="menu" aria-labelledby="sheet-title">
+  <div class="sheet-in">
+    <h2 id="sheet-title">${esc(copy.sheet)}</h2>
+    <ul class="plates">
+      ${menu.map((m) => `<li><a href="#${m.id}" data-go="${m.id}"><img src="/s/plate-${m.id}.webp" alt="" width="640" height="480" loading="lazy" decoding="async"/><span class="names"><span class="hi" lang="hi">${m.hi}</span><span class="en">${esc(m.en)}</span>${count(m)}${price(m)}</span></a></li>`).join('\n      ')}
+    </ul>
+    <div class="know">
+      <p><b>${hours}</b><span>${esc(site.order)}</span></p>
+      <p><b>${esc(site.address.short.join(', '))}</b><span>${road}</span></p>
+      <p class="veg-line">${veg}${kind}</p>
+      <a class="go" href="${esc(site.maps.directions)}" ${out}>Get directions</a>
+    </div>
+    ${links}
+    <form method="dialog"><button class="shut" aria-label="Close menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></form>
+  </div>
+</dialog>
+<div class="track" aria-hidden="true"></div>
+`;
+
+const pad = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const data = {
+  '@context': 'https://schema.org',
+  '@type': 'Restaurant',
+  name: site.name,
+  alternateName: 'खाओ अड्डा',
+  slogan: site.tagline,
+  description: site.description,
+  url: site.url,
+  image: `${site.url}og.jpg`,
+  servesCuisine: ['North Indian', 'Street food'],
+  address: {
+    '@type': 'PostalAddress', streetAddress: site.address.street, addressLocality: site.address.city,
+    addressRegion: site.address.region, postalCode: site.address.postcode, addressCountry: site.address.country,
+  },
+  geo: { '@type': 'GeoCoordinates', latitude: site.geo.lat, longitude: site.geo.lng },
+  hasMap: site.maps.listing,
+  openingHoursSpecification: { '@type': 'OpeningHoursSpecification', ...(site.hours.closedOn && { dayOfWeek: days.filter((d, i) => !site.hours.closedOn.includes(i)) }), opens: pad(site.hours.open), closes: pad(site.hours.close) },
+  ...(site.phone && { telephone: site.phone }),
+  ...(site.instagram && { sameAs: [site.instagram] }),
+  hasMenu: {
+    '@type': 'Menu',
+    hasMenuItem: menu.map((m) => ({
+      '@type': 'MenuItem', name: m.en, alternateName: m.hi, description: m.line, suitableForDiet: 'https://schema.org/VegetarianDiet',
+      ...(m.price && { offers: { '@type': 'Offer', price: m.price, priceCurrency: 'INR' } }),
+    })),
+  },
+};
+
+const head = `<title>${esc(site.title)}</title>
+    <meta name="description" content="${esc(site.description)}" />
+    <meta name="theme-color" content="#f2bb93" />
+    <link rel="canonical" href="${site.url}" />
+    <meta property="og:type" content="restaurant" />
+    <meta property="og:site_name" content="${esc(site.name)}" />
+    <meta property="og:title" content="${esc(copy.hero.title)} ${esc(copy.hero.lead)}" />
+    <meta property="og:description" content="${esc(site.description)}" />
+    <meta property="og:url" content="${site.url}" />
+    <meta property="og:image" content="${site.url}og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="en_IN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+
+export const page = () => ({ head, body });
