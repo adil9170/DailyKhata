@@ -125,10 +125,12 @@ export async function kadhai({ x, tex, mats, shared, small }) {
   const iron = new Mesh(geometry(parts.iron), mats.make(/* glsl */ `
     in vec3 l0, l1; uniform vec2 uLS; uniform float uT; uniform vec3 uLift; out vec3 vL;
     vec3 lin(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }
-    void main() { vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; vN = normal; vL = mix(lin(l0) * uLS.x, lin(l1) * uLS.y, uT) * uLift; gl_Position = projectionMatrix * viewMatrix * w; }`, /* glsl */ `
+    void main() { vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; vN = mat3(modelMatrix) * normal; vL = mix(lin(l0) * uLS.x, lin(l1) * uLS.y, uT) * uLift; gl_Position = projectionMatrix * viewMatrix * w; }`, /* glsl */ `
     in vec3 vL; uniform vec3 uEye; ${IRON}
     void main() { O = iron(vL); }`, { uLS: { value: new Vector2(...parts.iron.ls) }, uT: set.uT, uLift: set.uLift, uEye: set.uEye, uSea }));
   iron.position.copy(pan.position);
+  /** The handles, turned about the middle of the pan. Where it runs off both sides they point straight out of the picture. */
+  set.turn = (angle) => { iron.rotation.z = angle; iron.updateMatrix(); };
   set.group.add(pan, iron);
   const { rows } = parts.kadhai; const wide = Math.max(...rows.map((q) => q[0]));
   set.lip = rows.filter((q) => q[0] > wide - 0.09).map((q) => [q[0], q[1] + pan.position.z + z0]); // its rolled edge, ring by ring: radius, height

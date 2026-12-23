@@ -4,7 +4,10 @@ from pack import *
 from bakelib import fix_holes
 import kit; from kit import F2; from lay import tidy
 BKD=os.environ.get('BKDIR','bake'); Z={}; J={'objects':{}}
-for f in sorted(glob.glob(f'{BKD}/{W}_*.npz')+glob.glob(f'{BKD}/{W}.npz')): z=np.load(f); Z.update({k:z[k] for k in z.files})
+FILES=[np.load(f) for f in sorted(glob.glob(f'{BKD}/{W}_*.npz')+glob.glob(f'{BKD}/{W}.npz'))]
+for z in FILES: Z.update({k:z[k] for k in z.files})
+for z in FILES:                                    # every bake also notes the shapes it did not light: a shape counts only together with its own light
+    for q in [k[:-3] for k in z.files if k.endswith('_s0')]: Z.update({k:z[k] for k in z.files if k.startswith(q+'_')})
 for f in sorted(glob.glob(f'{BKD}/{W}_*.json')+glob.glob(f'{BKD}/{W}.json')): j=json.load(open(f)); o=j.pop('objects',{}); J['objects'].update(o); J.update(j)
 f32=lambda k:np.nan_to_num(np.asarray(Z[k],np.float32)); K=Pack2(); out=dict(light={}); has=lambda k:k in Z
 def scale_of(*a,p=99.85): return float(np.round(max(np.percentile(np.maximum(x,0),p) for x in a)*1.04,4))

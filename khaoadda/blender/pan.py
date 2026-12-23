@@ -10,9 +10,14 @@ def iron(name='iron'):
     cr=m.node('ShaderNodeValToRGB',inp={'Fac':n.outputs[0]}); e=cr.color_ramp.elements; e[0].position=.35; e[1].position=.7; e[0].color=(*hexl('#2a211c'),1); e[1].color=(*hexl('#4a3a30'),1)
     mx=m.node('ShaderNodeMix',data_type='RGBA',inp={0:z.outputs[0]}); mx.inputs[6].default_value=(*hexl('#6b3d1a'),1); m.nt.links.new(cr.outputs[0],mx.inputs[7])                       # seasoned amber band just above the oil
     r=m.node('ShaderNodeMapRange',inp={'Value':n.outputs[0],'To Min':.28,'To Max':.50}); m.set(Base_Color=mx.outputs[2],Metallic=1.,Roughness=r.outputs[0]); b=m.node('ShaderNodeBump',inp={'Strength':.20,'Distance':.03,'Height':v.outputs[0]}); m.nt.links.new(b.outputs[0],m.b.inputs['Normal']); return m
-def handle(a,mat,name):
-    """riveted loop handle at angle a"""
-    t=np.linspace(-1,1,41); R=.92; P=np.stack([KR+.02+np.sqrt(np.maximum(1-t**2,0))*.72,t*R,.40+.34*np.sqrt(np.maximum(1-t**2,0))],1); T=np.gradient(P,axis=0); T/=np.linalg.norm(T,axis=1,keepdims=True); up=np.array([0,0,1.]); B1=np.cross(T,up); B1/=np.linalg.norm(B1,axis=1,keepdims=True)+1e-9; B2=np.cross(B1,T); ph=np.linspace(0,2*np.pi,15); G=P[:,None]+.085*(np.cos(ph)[None,:,None]*B1[:,None]+np.sin(ph)[None,:,None]*B2[:,None]); c,s=math.cos(a),math.sin(a); G=np.stack([G[...,0]*c-G[...,1]*s,G[...,0]*s+G[...,1]*c,G[...,2]],-1); F=tube_faces(41,15); return G,F
+def handle(a,mat,name,rows=41,cols=15,r0=.085,weld=.045,foot=(.12,.07,.035,.010,-.055)):
+    """forged loop at angle a. It leaves the wall level, rises to its middle, and both feet follow the round of the pan into the iron, a little stouter where they are welded on"""
+    f=np.linspace(-1,1,rows)*np.pi/2; u=np.cos(f); P=np.stack([KR+.02+u*.72,np.sin(f)*.92,.38+.36*np.maximum(u,0)**1.5],1)
+    k=int(np.argmax(KAD[:,0])); out=KAD[k:][::-1]; wall=lambda z:np.interp(z,out[:,1],out[:,0]); x_=lambda y,z,g:np.sqrt((wall(z)+g)**2-y**2); n=len(foot); ends=np.array([[x_(.92,.38,g),1,.38] for g in foot])
+    P=np.concatenate([(ends*[1,-.92,1])[::-1],P,ends*[1,.92,1]]); T=np.gradient(P,axis=0); T[:n+1]=(1,0,0); T[-n-1:]=(-1,0,0); T/=np.linalg.norm(T,axis=1,keepdims=True); B1=np.cross(T,[0,0,1.]); B1/=np.linalg.norm(B1,axis=1,keepdims=True); B2=np.cross(B1,T)
+    gap=np.r_[np.array(foot)[::-1],np.full(rows,9.),foot]; rad=r0+weld*np.exp(-(np.maximum(gap,0)/.055)**2); ph=np.linspace(0,2*np.pi,cols); G=P[:,None]+rad[:,None,None]*(np.cos(ph)[None,:,None]*B1[:,None]+np.sin(ph)[None,:,None]*B2[:,None])
+    for q in [*range(n),*range(n+rows,2*n+rows)]: w=np.clip(1-gap[q]/.16,0,1); w=w*w*(3-2*w); G[q,:,0]+=(x_(G[q,:,1],G[q,:,2],gap[q])-G[q,:,0])*w
+    c,s=math.cos(a),math.sin(a); G=np.stack([G[...,0]*c-G[...,1]*s,G[...,0]*s+G[...,1]*c,G[...,2]],-1); return G,tube_faces(*G.shape[:2])
 HCAM=((1.6,-9.6,8.4),(.1,-.7,-.1))
 def build(n=769,web=False):
     mt=mats(); ir=iron(); o={}

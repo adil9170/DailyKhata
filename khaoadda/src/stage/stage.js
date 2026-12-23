@@ -16,7 +16,7 @@ import { Pace } from './pace.js';
 import { near } from './near.js';
 import nearMeta from './near.json';
 import { Track, clamp, damp, mix, smooth } from './track.js';
-import { CUT, HAZE, HOURS, LENGTH, PLACE, frame, shots } from './timeline.js';
+import { CUT, HAZE, HOURS, LENGTH, PLACE, frame, shots, slim } from './timeline.js';
 
 const UP = new Vector3(0, 0, 1);
 const MELT = 0.05; // half-width of the dissolve at the match cut, in screens
@@ -199,10 +199,12 @@ export class Stage {
   // ------------------------------------------------------------------ camera path
   path() {
     if (!this.aspect || !this.sets.k) return;
-    const keys = shots({ macro: this.macro() }).map((k) => ({ s: k.s, hold: k.hold, pass: k.pass, cut: k.cut, v: frame(k, this.width / this.seen, this.seen, this.seen / this.height) }));
+    const aspect = this.width / this.seen;
+    const keys = shots({ macro: this.macro() }).map((k) => ({ s: k.s, hold: k.hold, pass: k.pass, cut: k.cut, v: frame(k, aspect, this.seen, this.seen / this.height) }));
     const cut = keys.findIndex((k) => k.cut);
     this.before = new Track(keys.slice(0, cut));
     this.after = new Track(keys.slice(cut));
+    this.sets.k.turn(slim(aspect) ? -0.16 : 0);
   }
 
   /**

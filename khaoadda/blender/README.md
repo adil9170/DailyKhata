@@ -27,7 +27,9 @@ These stay out of git. The exporters turn them into the small files in `../publi
 Then `node tools/stills.mjs` in the folder above, so that the photographs match the scenes again.
 
 Step 4 depends on step 1, the rest is independent. The parts of step 4 can also be made one by one,
-each writes its own file. For a quick look add a quality at the end, for example `bake_set.py p food 0.25`.
+each writes its own file; `export_set.py` takes every shape from the file that holds its light. When only the
+handles of the kadhai change, `ONLY=iron python bake_opening.py` lights them again and leaves the rest as it
+is. For a quick look add a quality at the end, for example `bake_set.py p food 0.25`.
 `TH=2` limits a script to two processor cores, `BKDIR` names another folder for the light. With two scripts
 side by side at `TH=2`, all the light together took about an hour and a half on four cores.
 
@@ -35,7 +37,9 @@ side by side at `TH=2`, all the light together took about an hour and a half on 
 
 **The food.** `food.py` holds bread, chickpeas, gravy, rice, onion and lemon, all measured in real
 centimetres. `lay.py` seats the coriander on the rice and tidies the grains, `dishes.py` puts the three
-dishes together, `finish.py` adds the last touches that do not change how light falls.
+dishes together, `finish.py` adds the last touches that do not change how light falls. Food touches, it
+never cuts into its neighbour: `SIDE` in `dishes.py` places onion and lemon, `POSE` the bread. After moving
+one of them, make `bread,food,metal` of that dish again, and its picture for the menu.
 
 **The set.** `counter.py` is the counter, the low plaster wall and **the light of the day**: one table of
 hours. `../src/stage/day.js` uses the same table, so what is drawn live agrees with what was baked. Change

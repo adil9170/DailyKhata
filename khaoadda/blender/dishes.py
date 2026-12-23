@@ -48,8 +48,12 @@ def pressed(W,i,n):
 def breads(W,mt,n):
     for i,(s,q) in enumerate(poses(W)):
         b=pressed(W,i,n)[0]; o=grid_obj(f'bread{i}',b['P'],grid_faces(n),mt['bread'],col=b['col'],rough=b['rough']); o.scale=(s[2],)*3; o.rotation_mode='QUATERNION'; o.location=q[:3]; o.rotation_quaternion=q[3:]
-def bhature(mt,n=600): add_lathe('plate',PLT,mt['plate'],256); breads('b',mt,n); bowl_chole(BOWL2['b'],mt); onions((-.62,-.88,.03),mt,-.12,R=.27,dx=.185); lemon((.02,-1.02,.03),mt,-.20)
-def puri(mt,n=460): add_lathe('plate',PLT,mt['plate'],256); breads('p',mt,n); bowl_chole(BOWL2['p'],mt); onions((-.92,-.84,.03),mt,-.30,R=.245,dx=.170); lemon((.72,-.92,.03),mt,.25)
+# onion: place, turn on the plate, size, step from slice to slice, lean. The slices touch the bread, they do not enter it. lemon: place, turn
+SIDE={'b':dict(onion=((-.70,-.985,.03),.02,.27,.185,.69),lemon=((.07,-1.05,.03),-.20)),
+      'p':dict(onion=((-.905,-.93,.03),-.38,.245,.170,.85),lemon=((.72,-.92,.03),.25))}
+def side(W,mt): (at,yaw,R,dx,lean),l=SIDE[W]['onion'],SIDE[W]['lemon']; onions(at,mt,yaw,R=R,dx=dx,lean=lean); lemon(l[0],mt,l[1])
+def bhature(mt,n=600): add_lathe('plate',PLT,mt['plate'],256); breads('b',mt,n); bowl_chole(BOWL2['b'],mt); side('b',mt)
+def puri(mt,n=460): add_lathe('plate',PLT,mt['plate'],256); breads('p',mt,n); bowl_chole(BOWL2['p'],mt); side('p',mt)
 PLTR=np.array(PLT)*[.93,1.]
 def rice(mt,N=11000,n=900):
     add_lathe('plate',PLTR,mt['plate'],256); p,r,lev=F2.plate_chole(); g=F2.plate_gravy(n,p,r,lev); F=grid_faces(*g['P'].shape[:2]); F=F[g['inside'].ravel()[F].all(1)]; grid_obj('gravy',g['P'],F,mt['gravy'],col=g['col'],rough=g['rough']); chickpeas(p,r,lev,5,mt,np.zeros(3),40)

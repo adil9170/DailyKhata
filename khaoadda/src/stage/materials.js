@@ -191,6 +191,7 @@ export function materials(world) {
         float lemon = step(.5, vUv.x) * step(.5, vUv.y), h = lum(alb);
         float seen = ${open('L', '.1', '.7')};
         L = max(L, uTableL * mix(.24, .40, lemon));            // both are full of juice: light gets through to their darkest corner
+        L += uTableL * .18 * (1. - lemon);                     // a slice of onion is thin as well: the sun behind it shines through, and that is what makes it look fresh
         // juice sacs: relief from the colour map
         vec2 g = vec2(dFdx(h), dFdy(h));
         vec3 N = normalize(normalize(vN) + (dFdx(vWP) * g.x + dFdy(vWP) * g.y) * mix(12., 60., lemon));

@@ -1,4 +1,4 @@
-"""usage: bake_opening.py [quality] -> bake/k.npz + k.json   (kadhai, oil, first bhatura; second build)"""
+"""usage: bake_opening.py [quality] -> bake/k.npz + k.json   (kadhai, oil, first bhatura; second build). ONLY=iron bakes stand and handles alone and puts them into the file that is there"""
 import sys,os; os.environ.setdefault('BKDIR','bake'); Q=float(sys.argv[1]) if len(sys.argv)>1 else 1.; sys.argv=['x']
 from kit import *
 import opening as hero2
@@ -13,11 +13,12 @@ k=add_lathe('kadhai',KAD,ir,257); k.data.flip_normals(); k.location=(*KC,0); uv=
 # the visible wall, at full roundness: 257 steps round, every second row of the profile
 a,b_=slice(None),slice(None,None,2); N['kadhai_pos'],N['kadhai_uv'],N['kadhai_nrm']=P[a,b_].reshape(-1,3),uv[a,b_].reshape(-1,2),G[a,b_].reshape(-1,3); N['kadhai_idx']=tube_faces(*P[a,b_].shape[:2])[:,::-1]; N['kad_prof']=np.array(KAD)
 V=[];F=[];c0=0
-for a_ in (math.radians(14),math.radians(194)): Gh,f=handle(a_,ir,'h'); V.append(Gh.reshape(-1,3)); F.append(f+c0); c0+=Gh.shape[0]*Gh.shape[1]
+for a_ in (math.radians(14),math.radians(194)): Gh,f=handle(a_,ir,'h'); V.append(Gh.reshape(-1,3)); F.append(f+c0); hs=Gh.shape[:2]; c0+=hs[0]*hs[1]
 Ps=lathe(STD,129); V.append(Ps.reshape(-1,3)); F.append(tube_faces(129,len(STD))+c0); V,F=np.concatenate(V),np.concatenate(F)
-for a0,a1,kd in ((0,41*15,'h'),(41*15,2*41*15,'h'),(2*41*15,len(V),'s')):
+hn=hs[0]*hs[1]
+for a0,a1,kd in ((0,hn,'h'),(hn,2*hn,'h'),(2*hn,len(V),'s')):
     m=(F>=a0).all(1)&(F<a1).all(1); f=F[m]; n=np.cross(V[f[:,2]]-V[f[:,0]],V[f[:,3]]-V[f[:,1]]); c=V[f].mean(1)
-    if kd=='h': cen=np.repeat(V[a0:a1].reshape(41,15,3)[:,:14].mean(1),15,0); ref=cen[f-a0].mean(1)
+    if kd=='h': cen=np.repeat(V[a0:a1].reshape(*hs,3)[:,:-1].mean(1),hs[1],0); ref=cen[f-a0].mean(1)
     else: ref=np.c_[c[:,:2]/np.hypot(*c[:,:2].T)[:,None]*2.41,c[:,2]*0-1.0]
     if (n*(c-ref)).sum()<0: F[m]=f[:,::-1]
 ip=mesh('iron',V,F); ip.location=(*KC,0); ip.data.materials.append(ir.m); N['iron_pos'],N['iron_idx']=V,F; N['iron_nrm']=get_mesh(ip)[1]
@@ -29,5 +30,8 @@ flat=mesh('flat',[(400,400,0),(402,400,0),(402,402,0),(400,402,0)],[(0,1,2,3)],s
 cam((1.6,-9.6,8.4),(.1,-.7,-.1),42); meta['eye']=[1.6,-9.6,8.4]; log('built k','waterline',min(meta['ring']),max(meta['ring']))
 for si,h in enumerate(HH):
     rig(h); base=bake_vert([flat],3000)[0].mean(0); meta[f'base{si}']=base.tolist(); flame(); t=f'_s{si}'; log('hour',h,'open counter',base.round(3))
+    if os.environ.get('ONLY')=='iron': N['iron'+t]=half(bake_vert([ip],r(240),'C')[0]); log('  iron'); continue
     N['loaf'+t]=half(bake_tex(lo,1024,1024,r(40),'L')); log('  loaf'); N['kadhai'+t]=half(bake_tex(k,1536,512,r(64),'C')); log('  kadhai'); N['iron'+t]=half(bake_vert([ip],r(240),'C')[0]); N['oil'+t]=half(bake_tex(oil,768,768,r(48),'L')); log('  oil'); N['table'+t]=half(bake_tex(rg,768,768,r(64),'L')/base); log('  table')
-json.dump(meta,open(BK+'k.json','w')); np.savez(BK+'k.npz',**N); log('saved k')
+if os.environ.get('ONLY'): old=dict(np.load(BK+'k.npz')); old.update({k:v for k,v in N.items() if k.startswith(os.environ['ONLY'])}); N=old
+else: json.dump(meta,open(BK+'k.json','w'))
+np.savez(BK+'k.npz',**N); log('saved k')

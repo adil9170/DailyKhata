@@ -98,6 +98,9 @@ export function shots({ macro }) {
   });
 }
 
+/** A slim phone: both of its edges cut into the kadhai. On anything stubbier the pan is seen whole, it never just touches them. */
+export const slim = (aspect) => aspect < 0.535;
+
 /**
  * Turn a key into numbers for one screen. The words sit beside the food when it is wide, below when it is tall.
  * aspect and height describe what the visitor can see; `seen` is its share of the canvas, which on a phone
@@ -117,8 +120,7 @@ export function frame(key, aspect, height, seen = 1) {
     }
   }
   if (key.whole && aspect < 1) {
-    // on a slim phone both edges cut into the pan, on a stubbier one it is seen whole: it never just touches them
-    f = aspect < 0.535 ? { ...f, y: f.y + 0.72 * (aspect - 0.5) } : { ...f, ...key.whole, w: key.whole.w - 0.06 * clamp((620 - height) / 70) };
+    f = slim(aspect) ? { ...f, y: f.y + 0.72 * (aspect - 0.5) } : { ...f, ...key.whole, w: key.whole.w - 0.06 * clamp((620 - height) / 70) };
   } else if (key.tall && aspect < 1) {
     // on a short phone the words need the same room as on a long one, so the picture makes way upwards
     const t = clamp((780 - height) / 230);
