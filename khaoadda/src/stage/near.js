@@ -72,7 +72,7 @@ export async function near({ tex, mats, meta }) {
     get active() { return card.visible || pinch.visible; },
     /** s: scroll. clock: 0..1 progress of the pinch. */
     update(s, clock, camera) {
-      card.visible = s > 4.66 && s < 5.72;
+      card.visible = s > 4.7 && s < 5.8;
       if (clock <= 0.001) { uFrom.value.copy(camera.position); uBack.value.setFromMatrixColumn(camera.matrixWorld, 2); }
       pinch.visible = clock > 0.001 && clock < 0.999;
       uClock.value = clock;

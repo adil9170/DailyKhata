@@ -4,8 +4,9 @@ import { geometry, pack } from './load.js';
 import { counterLight } from './day.js';
 import { BRONZE, STEEL } from './materials.js';
 import { turned } from './shapes.js';
+import open from './open.json';
 
-export async function dish({ id, x, tex, mats, shared, small, narrow }) {
+export async function dish({ id, x, tex, mats, shared, small }) {
   const set = {
     id, x, group: new Group(), breads: [],
     uT: { value: 0 },
@@ -17,8 +18,7 @@ export async function dish({ id, x, tex, mats, shared, small, narrow }) {
   };
   if (id === 'r') { set.uSpot = { value: Array.from({ length: 9 }, () => new Vector4(0, 0, 1, 0)) }; set.uBare = { value: 0 }; }
   set.group.position.x = x;
-  const L = narrow ? 'S' : 'L'; // the name comes in two sizes, each in its own files
-  const [head, word] = await Promise.all([pack(id, small), pack(id + L, small)]);
+  const head = await pack(id, small);
   set.times = head.times;
   set.base = head.times.map((h) => counterLight(h, new Vector3()));
   set.uEye.value.set(x + head.eye[0], head.eye[1], head.eye[2]);
@@ -72,19 +72,12 @@ export async function dish({ id, x, tex, mats, shared, small, narrow }) {
     grain(m) { grains[m.name] = geometry(m); },
     rice(m) { set.rice = m; },
     anim(m) { set.fall = m; },
-    async name(m) { set.name = add(m, mats.name(await pair(`name${L}`))); set.width = m.width; },
   };
-  const [floor, ledge] = await Promise.all([
-    tex.get(`${id}_floor${L}`, { light: true, half: true, mips: false }), tex.get(`${id}_ledge${L}`, { light: true, mips: false }),
-    ...[...head.m, ...word.m].map((m) => kinds[m.kind]?.(m)),
-  ]);
+  const [floor] = await Promise.all([tex.get(`${id}_open`, { light: true, half: true, mips: false }), ...head.m.map((m) => kinds[m.kind]?.(m))]);
 
   // the shadows this dish leaves on the counter, for several hours, one above the other in a single picture
-  const [scale, tiles] = head.light[`${id}_floor${L}`];
-  const [x0, y0, x1, y1] = head.region;
-  set.floor = { map: floor, steps: head.steps, scale, tiles, corner: [x + x0, y0, 1 / (x1 - x0), 1 / (y1 - y0)] };
-  set.ledge = { map: ledge, corner: [x + head.ledge.x[0], 1 / (head.ledge.x[1] - head.ledge.x[0])] };
-  set.profile = head.ledge;
+  const { scale, tiles, steps, region: [x0, y0, x1, y1] } = open[id];
+  set.floor = { map: floor, steps, scale, tiles, corner: [x + x0, y0, 1 / (x1 - x0), 1 / (y1 - y0)] };
 
   if (set.rice) {
     // one grain, thousands of times over. While the plate is still on its way in or out, a simpler grain does

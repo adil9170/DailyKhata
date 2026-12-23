@@ -1,26 +1,26 @@
 // Renderer, loading order, scroll-driven scene graph and frame pacing.
 import {
-  DataTexture, LinearSRGBColorSpace, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, Scene,
+  Color, DataTexture, LinearSRGBColorSpace, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, Scene,
   Vector2, Vector3, WebGLRenderTarget, WebGLRenderer,
 } from 'three';
 import { PREMULTIPLIED, materials } from './materials.js';
-import { daylight, newWorld, wallTable } from './day.js';
+import { counterLight, daylight, newWorld, untone } from './day.js';
 import { Textures, patient } from './load.js';
 import { Lens, WIDEST } from './lens.js';
-import { wall } from './shapes.js';
 import { dish } from './dish.js';
 import { kadhai, steam } from './hero.js';
-import { city, skyline } from './city.js';
+import { BACK, LETTERS, PAINT, TABLE, ground, stand } from './set.js';
 import { sky } from './sky.js';
 import { Pace } from './pace.js';
 import { near } from './near.js';
 import nearMeta from './near.json';
 import { Track, clamp, damp, mix, smooth } from './track.js';
-import { CUT, HAZE, HOURS, LENGTH, PLACE, frame, shots, slim } from './timeline.js';
+import { BEATS, CUT, FLIGHT, HAZE, HOURS, LENGTH, PLACE, ROOF, frame, shots, slim } from './timeline.js';
+import { WORD, early, late, steer, word } from '../wadala/flight.js';
 
 const UP = new Vector3(0, 0, 1);
 const MELT = 0.05; // half-width of the dissolve at the match cut, in screens
-const WALL = { from: -30, to: PLACE.r + 2.8 }; // the low wall behind the dishes: where it starts, where its round end begins
+const EDGE = 0.035; // letters keep this share of the width clear on either side
 
 /** What draws the picture, as far as the browser will say. */
 function chip(gl) {
@@ -64,15 +64,19 @@ export class Stage {
     this.camera = new PerspectiveCamera(30, 1, 0.04, 220);
     this.camera.up.copy(UP);
     this.camera.matrixAutoUpdate = false;
+    this.drone = new PerspectiveCamera(36, 1, 1.5, 16000); // the camera over the city, in metres
+    this.drone.matrixAutoUpdate = false;
+    this.eye = this.camera; // whichever of the two is filming
     this.scene = new Scene();
     this.over = new Scene(); // things right in front of the glass: they bring their own blur and are laid over the finished picture
     this.world = newWorld();
-    this.mats = materials(this.world);
+    this.mats = materials(this.world, small);
     this.tex = new Textures(renderer, small);
     this.white = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     this.white.needsUpdate = true;
     this.hours = new Track(HOURS.map(([s, h]) => ({ s, v: [h] })));
     this.haze = new Track(HAZE.map(([s, a, b]) => ({ s, v: [a, b] })));
+    this.flight = new Track(FLIGHT.map(([s, u], i) => ({ s, v: [u], free: i === 0 })));
 
     this.sky = sky({ mats: this.mats });
     this.steam = steam({ mats: this.mats, count: small ? 4 : 6 });
@@ -94,7 +98,7 @@ export class Stage {
       garnish: () => (once.garnish ??= tex.get('garnish_alb', { half: true, aniso: true })),
     };
     tex.plaster = tex.get('plaster', { srgb: false, repeat: true, aniso: true, half: true });
-    const common = { tex, mats, shared, small, narrow: small || innerWidth < innerHeight };   // upright screens get the smaller lettering
+    const common = { tex, mats, shared, small };
 
     this.pump = true;
     this.tick = this.tick.bind(this);
@@ -104,12 +108,16 @@ export class Stage {
     const [k, plaster] = await Promise.all([
       kadhai({ x: PLACE.k, ...common }), tex.plaster,
     ]);
-    this.counter = new Mesh(new PlaneGeometry(240, 240), mats.counter({ plaster, white: this.white }));
+    this.counter = new Mesh(ground(), mats.counter({ plaster, white: this.white, back: BACK }));
     this.counter.matrixAutoUpdate = false;
     this.counter.frustumCulled = false;
     this.counter.renderOrder = -1;
     this.add('k', k);
+    this.counter.material.uniforms.uBoard.value.set(...TABLE);
     this.scene.add(this.counter);
+    this.kitchen = new Mesh(ground(true), this.counter.material); // the same stone, round the corner
+    Object.assign(this.kitchen, { matrixAutoUpdate: false, frustumCulled: false, renderOrder: -1 });
+    this.scene.add(this.kitchen);
     this.path();
     await this.warm(k);
     this.born = this.time;
@@ -119,20 +127,44 @@ export class Stage {
     this.onReady();
 
     // then the counter, one dish at a time, while the first scene plays
-    await this.bring('b', dish({ id: 'b', x: PLACE.b, ...common }).then((b) => { this.build(b, plaster); return b; }));
+    const b = dish({ id: 'b', x: PLACE.b, ...common });
+    await stand({ renderer: this.renderer, upright: innerWidth < innerHeight, counter: this.counter, ...common }).then(async (set) => { await this.warm(set); this.set = set; set.group.visible = false; this.scene.add(set.group); });
+    await this.bring('b', b);
     this.path();
-    this.limit = 4.6;
+    this.limit = 4.9;
     await this.interest; // the rest of the day is for people who stay
     await near({ meta: nearMeta, ...common }).then((n) => { this.close = n; this.over.add(n.group); });
     await this.bring('p', dish({ id: 'p', x: PLACE.p, ...common }));
-    this.limit = 6.7;
+    this.limit = 6.78;
     await this.bring('r', dish({ id: 'r', x: PLACE.r, ...common }));
-    this.limit = 8.6;
-    await this.bring('c', city({ x: PLACE.c[0], y: PLACE.c[1], ...common }));
-    this.far = skyline({ mats, x: PLACE.c[0], y: PLACE.c[1], small });
-    this.scene.add(this.far);
+    this.limit = ROOF - 0.04;
+    const { wadala } = await import('../wadala/wadala.js');
+    const town = await wadala({ renderer: this.renderer, tex, small });
+    await this.settle(town);
     this.limit = Infinity;
     this.done = true;
+  }
+
+  /** The city: shadows once, shaders and geometry to the card before anyone gets there. */
+  async settle(town) {
+    const { renderer, drone } = this;
+    town.stand(...(this.width >= this.seen ? WORD.wide : WORD.tall)); town.rise(1);
+    steer(drone, 2.4, true);
+    for (const o of town.scene.children) { o.userData.cull = o.frustumCulled; o.frustumCulled = false; }
+    await renderer.compileAsync(town.scene, drone).catch(() => {});
+    await new Promise((ok) => { this.warming = () => { town.shadows(); this.onePixel(() => town.draw(drone, this.lens.sharp)); ok(); }; });
+    for (const o of town.scene.children) o.frustumCulled = o.userData.cull;
+    town.rise(0);
+    this.town = town;
+  }
+
+  /** Draw something without anyone seeing it: a single point, right before a real picture. */
+  onePixel(draw) {
+    const { renderer } = this;
+    const size = renderer.getSize(new Vector2());
+    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.autoClear = false;
+    draw();
+    renderer.setRenderTarget(null); renderer.autoClear = true; renderer.setScissorTest(false); renderer.setScissor(0, 0, size.x, size.y);
   }
 
   async bring(id, promise) {
@@ -140,17 +172,6 @@ export class Stage {
     await this.warm(set);
     this.add(id, set);
     return set;
-  }
-
-  /** The low wall the names stand on. It runs behind all three dishes and ends in a half round. */
-  build(b, plaster) {
-    this.light = wallTable();
-    const { prof, s } = b.profile;
-    this.wall = new Mesh(wall(prof, s, WALL.from, WALL.to), this.mats.ledge({ table: this.light.texture, plaster, white: this.white }));
-    this.wall.frustumCulled = false; this.wall.matrixAutoUpdate = false; this.wall.visible = false;
-    this.scene.add(this.wall);
-    const n = prof.length - 1;
-    this.counter.material.uniforms.uWall.value.set(prof[n][0], prof[n][0] - prof[8][0], WALL.to, 0); // no height yet: `shadows` raises it with the wall itself
   }
 
   add(id, set) {
@@ -168,18 +189,7 @@ export class Stage {
     set.group.visible = true;
     scene.add(set.group);
     await renderer.compileAsync(scene, this.camera).catch(() => {});
-    const touch = () => {
-      const size = renderer.getSize(new Vector2());
-      renderer.setScissorTest(true);
-      renderer.setScissor(0, 0, 1, 1);
-      renderer.autoClear = false;
-      renderer.setRenderTarget(this.lens.sharp);
-      renderer.render(scene, this.camera);
-      renderer.setRenderTarget(null);
-      renderer.autoClear = true;
-      renderer.setScissorTest(false);
-      renderer.setScissor(0, 0, size.x, size.y);
-    };
+    const touch = () => this.onePixel(() => { renderer.setRenderTarget(this.lens.sharp); renderer.render(scene, this.camera); });
     // one pixel is enough, but drawing it wipes the canvas: so it happens right before a real frame
     if (this.ready) await new Promise((ok) => { this.warming = () => { touch(); ok(); }; });
     else touch();
@@ -204,6 +214,36 @@ export class Stage {
     this.before = new Track(keys.slice(0, cut));
     this.after = new Track(keys.slice(cut));
     this.sets.k.turn(slim(aspect) ? -0.16 : 0);
+    if (this.set) this.lay();
+    this.town?.stand(...(this.width >= this.seen ? WORD.wide : WORD.tall));
+  }
+
+  /**
+   * The names are set like type on a page: from margin to margin of this very screen, at the moment their dish comes to rest.
+   * From then on they are things in the room, and only the camera moves.
+   */
+  lay() {
+    const { width: W, seen: H } = this; const out = {}; const v = new Vector3(); const wide = W >= H;
+    // name, chapter, height it may have, where its foot stands if it is painted flat, where it begins and ends
+    for (const [id, beat, tallest, base, from, to] of wide
+      ? [['b', 'bhature', 0.42, 0, EDGE, 1 - EDGE], ['p', 'puri', 0.42, 0, 0.255, 1 - EDGE], ['r', 'rice', 0.44, 0.655, EDGE, 1 - EDGE]]
+      : [['b', 'bhature', 0.42, 0, EDGE, 1 - EDGE], ['p', 'puri', 0.40, 0, EDGE, 1 - EDGE], ['r', 'rice', 0.36, 0.34, EDGE, 1 - EDGE]]) {
+      const w = this.set.words[id]; const flat = id === 'r'; this.pose(BEATS[beat], true, 0);
+      const px = (x, y, z) => { this.project(v.set(x, y, z), out); return { x: out.x, y: out.y }; };
+      const y0 = flat ? 1 : LETTERS; let x = PLACE[id] - 3; let y = y0; let k = 1; const left = W * from; const right = W * to;
+      const at = (dx, up) => (flat ? px(x + dx, y + up, 0) : px(x + dx, y, up));
+      const fit = (locked) => { for (let i = 0; i < 9; i++) {
+        const mid = ((w.z0 + w.z1) / 2) * k; const len = (w.x1 - w.x0) * k; const a = at(0, mid).x; const b = at(len, mid).x;
+        if (flat) { const d = at(0, 0).y; y += (d - H * base) / Math.max(1, Math.abs(at(0, 1).y - d)); }
+        if (!locked) k *= clamp((right - left) / Math.max(1, b - a), 0.5, 2);
+        x += (left - at(0, ((w.z0 + w.z1) / 2) * k).x) / Math.max(1, at(1, mid).x - at(0, mid).x);
+      } };
+      fit(false);
+      const high = Math.abs(at(0, w.z0 * k).y - at(0, w.z1 * k).y);
+      if (high > H * tallest) { k *= (H * tallest) / high; fit(true); if (!wide) { const c = at((w.x1 - w.x0) * k, 0).x; x += ((W - c + left) / 2 - left) / Math.max(1, at(1, 0).x - at(0, 0).x); } }
+      this.set.put(id, x, y, k); w.top = at(0, w.z1 * k).y; w.foot = at(0, 0).y; w.left = at(0, 0).x;
+    }
+    this.pose(Math.max(this.cam ?? 0, CUT), true);
   }
 
   /**
@@ -315,6 +355,9 @@ export class Stage {
     this.hour = this.hours.at(this.s)[0];
     if (!this.ready || !this.before) return;
     const h = this.hours.at(s)[0];
+    this.up = s >= ROOF && !!this.town;
+    this.eye = this.up ? this.drone : this.camera;
+    if (this.up) { this.melt = 1; this.fly(s, dt); return; }
 
     // flash of sun through the match cut
     const flare = Math.exp(-(((s - CUT) / 0.16) ** 2));
@@ -324,11 +367,13 @@ export class Stage {
     const hz = this.haze.at(s);
     world.uHaze.value.x = hz[0]; world.uHaze.value.y = hz[1];
 
-    // who is on stage
+    this.room(s);
+
+    // who is on stage: everything comes and goes while it is out of the picture, whatever the shape of the screen
     this.melt = sets.b ? smooth(CUT - MELT, CUT + MELT, s) : 0;
-    // everything comes and goes while it is out of the picture, whatever the shape of the screen
-    const gone = this.gone = this.aspect < 1 ? 9.37 : 9.9;
-    const show = { k: s < CUT + MELT, b: s > CUT - MELT && s < 6.7, p: s > 4.35 && s < 8.6, r: s > 6.7 && s < gone, c: s > 8.6 };
+    const show = { k: s < CUT + MELT, b: s > CUT - MELT && s < 5.44, p: s > 4.92 && s < 7.3, r: s > 6.8 };
+    this.kitchen.visible = show.k; this.counter.visible = show.b || s >= CUT;
+    if (this.set) this.set.group.visible = s > CUT - MELT;
     for (const id in sets) {
       const set = sets[id];
       set.group.visible = show[id];
@@ -340,68 +385,63 @@ export class Stage {
       set.uLift.value.set(L.x / mix(b0.x, b1.x, t), L.y / mix(b0.y, b1.y, t), L.z / mix(b0.z, b1.z, t));
       set.follow?.(L, h);
     }
-    sets.r?.detail?.(s > 7.45 && s < 8.7);
+    sets.r?.detail?.(s > 7.28 && s < 8.3);
     this.shadows(s, h, s >= CUT);
     this.opening(s);
     this.puri(s, dt);
-    if (sets.c && show.c) {
-      sets.c.update(this.time);
-      sets.c.uNight.value = smooth(16.9, 18, h);
-      sets.c.uLamp.value = 0.10 + 0.5 * smooth(16.4, 17.9, h);
-      if (this.far) { const k = smooth(11.1, 11.9, s); this.far.visible = k > 0; this.far.material.uniforms.uShow.value = k; }
-    } else if (this.far) this.far.visible = false;
-    this.sky.uniforms.uDisc.value.x = smooth(10.0, 11.0, s);
     this.air(s);
     this.aim(s, dt);
     const halo = world.uHalo.value;
     halo.w = s < 1.4 && sets.k ? 0.92 * (1 - smooth(0.35, 1.2, s)) : 0;
     if (halo.w > 0) { const v = (this.hv ??= new Vector3()).set(PLACE.k, 0, 1.3 + 0.55).sub(this.camera.position).normalize(); halo.x = v.x; halo.y = v.y; halo.z = v.z; }
     this.garnish(s, dt);
+    this.cover(s);
+  }
+
+  /** Paint keeps its colour whatever the hour, and the kitchen is dark as soon as we stop looking at the sky. */
+  room(s) {
+    const { world, set } = this; const E = world.uExp.value;
+    const paint = (out, hex) => { const c = ((this.tins ??= {})[hex] ??= untone(((q) => [q.r, q.g, q.b])(new Color(hex)))); out.set(c[0] / E.x, c[1] / E.y, c[2] / E.z); };
+    if (s < CUT) {
+      const k = smooth(0.7, 1.32, s); const deep = (this.deep ??= new Vector3()); paint(deep, '#1b0c06');
+      if (k > 0) for (const n of ['uHazeA', 'uHazeB', 'uMid', 'uTop']) world[n].value.lerp(deep, k);
+    }
+    if (!set) return;
+    for (const id in PAINT) { paint(set.walls[id].material.uniforms.uCol.value, PAINT[id].wall); if (id !== 'r') paint(set.words[id].m.material.uniforms.uCol.value, PAINT[id].ink); }
   }
 
   /** A pinch of coriander for the rice. It falls in its own time and never hangs in the air. */
   garnish(s, dt) {
     const { r } = this.sets;
     if (!r) { this.close?.update(s, 0, this.camera); return; }
-    const play = s > 7.12;
+    const play = s > 7.26;
     this.fall = this.still ? +play : clamp((this.fall ?? 0) + (play ? dt / 2.1 : -dt / 0.7));
-    if (s > 9.2) this.fall = 1;
+    if (s > 8.28) this.fall = 1;
     r.uFall.value = Math.max(0.001, clamp((this.fall - 0.16) / 0.84));
     r.land?.(this.fall < 1 ? r.uFall.value : 1, this.world.uSun.value);
     this.close?.update(s, this.fall, this.camera);
   }
 
-  /** Which baked shadows lie on the counter and on the wall. after: on which side of the cut we are. */
+  /** Which shadows lie on the counter. after: on which side of the cut we are. */
   shadows(s, h, after) {
     const c = this.counter?.material.uniforms;
     if (!c) return;
-    const { k, b, p, r, c: town } = this.sets;
-    const w = this.wall?.material.uniforms;
-    const pair = after ? [s < 6.7 ? b : s < this.gone ? r : null, s < 8.6 ? p : town] : [k, null];
-    const place = (set, map, corner, rows, side) => {
+    const { k, b, p, r } = this.sets;
+    const pair = after ? [s < 6.2 ? b : r, p] : [k, null];
+    const place = (set, map, corner, rows) => {
       const f = set?.floor;
       c[map].value = f ? f.map : this.white; c[`${map}c`].value = f ? f.map.tint : this.white;
-      if (f) {
-        let i = f.steps.findIndex((q) => q > h);
-        i = clamp(i < 0 ? f.steps.length - 1 : i, 1, f.steps.length - 1);
-        c[corner].value.set(...f.corner);
-        c[rows].value.set(i - 1, i, clamp((h - f.steps[i - 1]) / (f.steps[i] - f.steps[i - 1])), f.tiles);
-      } else c[rows].value.w = 0;
-      const e = set?.ledge;
-      if (w) {
-        w[map].value = e ? e.map : this.white; w[`${map}c`].value = e ? e.map.tint : this.white;
-        w[side].value.set(e ? e.corner[0] : 0, e ? e.corner[1] : 1, e ? set.uT.value : 0, e ? 1 : 0);
-      }
+      if (!f) { c[rows].value.w = 0; return; }
+      let i = f.steps.findIndex((q) => q > h);
+      i = clamp(i < 0 ? f.steps.length - 1 : i, 1, f.steps.length - 1);
+      c[corner].value.set(...f.corner);
+      c[rows].value.set(i - 1, i, clamp((h - f.steps[i - 1]) / (f.steps[i] - f.steps[i - 1])), f.tiles);
     };
-    place(pair[0], 'tA', 'uAr', 'uAs', 'uA');
-    place(pair[1], 'tB', 'uBr', 'uBs', 'uB');
+    place(pair[0], 'tA', 'uAr', 'uAs');
+    place(pair[1], 'tB', 'uBr', 'uBs');
     c.uAn.value.set(0, 0, pair[0]?.floor?.scale ?? 1, pair[1]?.floor?.scale ?? 1);
-    c.uBn.value.set(p ? p.floor.tiles - 1 : 0, pair[1] && pair[1] === p ? p.uNp.value : 0);
-    if (this.wall) {
-      this.wall.visible = after && s < this.gone;
-      c.uWall.value.w = this.wall.visible ? this.sets.b.profile.prof.at(-1)[1] : 0;
-      w.uRow.value = this.light.row(h);
-    }
+    c.uBn.value.set(p ? p.floor.tiles - 1 : 0, pair[1] ? p.uNp.value : 0);
+    if (this.set) this.set.cast(after ? (s < 5.22 ? 'b' : s < 7.04 ? 'p' : '') : '', this.world.uSun.value);
   }
 
   /** The first minute: dough rises like a sun, then turns out to be breakfast. */
@@ -429,11 +469,11 @@ export class Stage {
     if (!p?.fall) return;
     const { pose: F, frames, objects: n } = p.fall;
     const T = (frames - 1) / 60;
-    const play = s > (this.aspect < 1 ? 5.46 : 5.36); // once most of the plate is in the picture
+    const play = s > 5.44; // once most of the plate is in the picture
     // the fall itself is a quarter of a second: show it the way a food film would, slowed down
     const pace = play ? mix(0.34, 1.0, smooth(0.5, 0.95, this.drop)) : -mix(0.5, 2.2, smooth(0.3, 0.7, this.drop));
     this.drop = this.still ? (play ? T : 0) : clamp(this.drop + dt * pace, 0, T);
-    if (s > 6.9) this.drop = T;
+    if (s > 6.7) this.drop = T;
     if (this.drop === this.dropped) return;
     this.dropped = this.drop;
     const f = this.drop * 60; const i = Math.min(Math.floor(f), frames - 2); const t = f - i;
@@ -458,9 +498,8 @@ export class Stage {
     const u = this.steam.uniforms;
     let amount = 0;
     if (s < CUT) { u.uAt.value.set(PLACE.k, 0.25, 1.3 + 0.62); u.uSize.value.set(1.9, 2.6, 0.46); amount = mix(0.20, 0.34, smooth(0.6, 1.5, s)) * (1 - smooth(2.2, 2.7, s)) * clamp((this.time - this.born - 1.4) / 2); }
-    else if (s < 5.1) { u.uAt.value.set(PLACE.b + 0.5, -0.45, 0.36); u.uSize.value.set(1.15, 1.75, 0.22); amount = 0.40 * smooth(3.3, 3.8, s) * (1 - smooth(4.7, 5.1, s)); }
-    else if (s < 8) { u.uAt.value.set(PLACE.p + 0.08, -0.42, 0.36); u.uSize.value.set(1.15, 1.65, 0.22); amount = 0.36 * smooth(5.4, 5.8, s) * (1 - smooth(6.6, 7.0, s)); }
-    else if (this.sets.c) { u.uAt.value.copy(this.sets.c.steam); u.uSize.value.set(0.062, 0.17, 0.007); amount = 0.9 * smooth(10.0, 10.35, s) * (1 - smooth(11.5, 12.0, s)); }   // and one more kadhai, the size of a grain of rice
+    else if (s < 5.12) { u.uAt.value.set(PLACE.b + 0.5, -0.45, 0.36); u.uSize.value.set(1.15, 1.75, 0.22); amount = 0.34 * smooth(3.2, 3.7, s) * (1 - smooth(4.8, 5.1, s)); }
+    else { u.uAt.value.set(PLACE.p + 0.08, -0.42, 0.36); u.uSize.value.set(1.15, 1.65, 0.22); amount = 0.30 * smooth(5.36, 5.8, s) * (1 - smooth(6.6, 6.94, s)); }
     u.uAmount.value = amount;
     this.steam.mesh.visible = amount > 0.005;
   }
@@ -474,13 +513,13 @@ export class Stage {
   }
 
   /** Put the camera where the script says, on either side of the cut. */
-  pose(s, after) {
+  pose(s, after, hand = 1) {
     const { camera, look, spin, sway } = this;
     const c = (after ? this.after : this.before).at(s);
     const macro = 1 - smooth(0.05, 0.55, Math.abs(s - CUT));
-    const free = 1 - macro;
-    const az = c[3] + (spin.az + look.x * 0.045) * free + Math.sin(this.time * 0.31) * 0.006 * sway;
-    const el = Math.min(1.45, c[4] + (spin.el - look.y * 0.022) * free + Math.sin(this.time * 0.23 + 1) * 0.004 * sway);
+    const free = (1 - macro) * hand;
+    const az = c[3] + (spin.az + look.x * 0.045) * free + Math.sin(this.time * 0.31) * 0.006 * sway * hand;
+    const el = Math.min(1.53, c[4] + (spin.el - look.y * 0.022) * free + Math.sin(this.time * 0.23 + 1) * 0.004 * sway * hand);
     const dist = Math.exp(c[5]);
     const ce = Math.cos(el);
     const o = (this.o ??= new Vector3()).set(Math.sin(az) * ce, -Math.cos(az) * ce, Math.sin(el));
@@ -502,9 +541,41 @@ export class Stage {
     this.world.uLens.value.set(dist * mix(Math.exp(c[10]), 0.40, pull), mix(c[11] / WIDEST, 0.95, pull));
   }
 
+  /** Over the city. The path is written down (see flight.js); wind, a hand on the stick and the visitor's pointer add a little of their own. */
+  fly(s, dt) {
+    const { drone, town, look } = this; const u = (this.u = this.flight.at(s)[0]); const t = this.time; const live = this.still ? 0 : 1;
+    look.x = damp(look.x, look.tx, 2.2, dt); look.y = damp(look.y, look.ty, 2.2, dt);
+    drone.aspect = this.width / this.seen; drone.setViewOffset(this.width, this.seen, 0, 0, this.width, this.height);
+    steer(drone, u, this.width >= this.seen);
+    drone.rotateY((-look.x * 0.030 + Math.sin(t * 0.21) * 0.0028) * live); drone.rotateX((-look.y * 0.016 + Math.sin(t * 0.17 + 2) * 0.0022) * live); drone.rotateZ(Math.sin(t * 0.13 + 1) * 0.0022 * live);
+    drone.updateMatrix(); drone.updateMatrixWorld(true);
+    town.rise(word(u)); town.mood(late(u), early(u)); town.air.uTime.value = t; town.air.uView.value.set(this.width, this.height); town.traffic.drive(t, drone);
+    this.cover(s);
+  }
+
+  /** The awning's cloth, right in front of the lens: it rolls over the picture from the near side, and we come out above it. */
+  cover(s) {
+    const { world } = this;
+    if (!this.cloth) {
+      const uniforms = { uEdge: { value: -2 }, uShow: { value: 0 }, uFine: { value: 1 } };
+      this.cloth = new Mesh(new PlaneGeometry(2, 2), this.mats.make('out vec2 q; void main() { vWP = position; vN = normal; q = position.xy; gl_Position = vec4(position.xy, 0., 1.); }', /* glsl */ `
+        in vec2 q; uniform float uEdge, uShow, uFine;
+        void main() {
+          float x = q.x * uFine * 2.2 + .3, sc = abs(sin(x * 3.14159)) * .11 * uFine, d = uEdge - q.y - sc * step(-9., uEdge), soft = .16;
+          float a = smoothstep(-soft, soft, d) * uShow, fold = .5 + .5 * sin(q.x * 3.1 + q.y * .7 + 1.2);
+          vec3 c = mix(vec3(.80, .185, .006), vec3(.96, .295, .016), fold) * mix(.80, 1.04, smoothstep(0., .5, d));
+          c = mix(c, vec3(.46, .085, .004), smoothstep(.30, .0, d) * .55);
+          O = vec4(pow(c, vec3(.4545)), 1.) * a;
+        }`, uniforms, { ...PREMULTIPLIED, depthTest: false }));
+      this.cloth.frustumCulled = false; this.cloth.renderOrder = 20; this.over.add(this.cloth);
+    }
+    const u = this.cloth.material.uniforms; const k = smooth(ROOF - 0.34, ROOF - 0.03, s);
+    u.uEdge.value = mix(-1.5, 1.5, k); u.uShow.value = 1 - smooth(ROOF + 0.02, ROOF + 0.16, s); this.cloth.visible = k > 0 && u.uShow.value > 0.002;
+  }
+
   /** Where a point of the scene lands on the page, in CSS pixels. */
   project(v, out) {
-    const p = (this.pv ??= new Vector3()).copy(v).project(this.camera);
+    const p = (this.pv ??= new Vector3()).copy(v).project(this.eye);
     out.x = (p.x * 0.5 + 0.5) * this.width; out.y = (0.5 - p.y * 0.5) * this.height; out.front = p.z < 1;
     return out;
   }
@@ -514,9 +585,6 @@ export class Stage {
     const f = (this.fv ??= new Vector3()).copy(this.camera.position).setX(this.camera.position.x - PLACE.b).setZ(0).setLength(1.504);
     return this.project(f.set(f.x + PLACE.b, f.y, 0.13), out);
   }
-
-  /** The sun's place on the page. */
-  sun(out) { return this.project((this.sv ??= new Vector3()).copy(this.world.uSun.value).multiplyScalar(90).add(this.camera.position), out); }
 
   /**
    * Where the kadhai (black iron, deep oil) lies behind a strip of the page. For every column in `xs` it notes at which
@@ -582,13 +650,19 @@ export class Stage {
   draw() {
     const { renderer, scene, over, camera, sets, melt, lens } = this;
     renderer.info.reset();
+    if (this.up) {
+      this.town.draw(this.drone, lens.sharp);
+      lens.show(0);
+      if (this.cloth?.visible) { renderer.autoClear = false; renderer.render(over, camera); renderer.autoClear = true; }
+      return;
+    }
     const melting = melt > 0.001 && melt < 0.999;
     if (melting) {
       // both sides of the cut, same framing, both out of focus, one laid over the other
       const f = this.fader(); const s = this.cam; const h = this.hours.at(s)[0];
-      sets.k.group.visible = false; sets.b.group.visible = true; this.shadows(s, h, true); this.pose(Math.max(s, CUT), true); this.sky.update(camera);
+      sets.k.group.visible = this.kitchen.visible = false; sets.b.group.visible = this.set.group.visible = this.counter.visible = true; this.shadows(s, h, true); this.pose(Math.max(s, CUT), true); this.sky.update(camera);
       renderer.setRenderTarget(f.target); renderer.render(scene, camera);
-      sets.k.group.visible = true; sets.b.group.visible = false; this.shadows(s, h, false); this.pose(Math.min(s, CUT), false);
+      sets.k.group.visible = this.kitchen.visible = true; sets.b.group.visible = this.set.group.visible = this.counter.visible = false; this.shadows(s, h, false); this.pose(Math.min(s, CUT), false);
       f.k.value = melt;
       f.mesh.visible = true;
     } else if (this.fade) this.fade.mesh.visible = false;
@@ -597,7 +671,7 @@ export class Stage {
     renderer.setRenderTarget(lens.sharp);
     renderer.render(scene, camera);
     lens.show(this.world.uLens.value.y * 1.2);
-    if (this.close?.active) { renderer.autoClear = false; renderer.render(over, camera); renderer.autoClear = true; }
+    if (this.close?.active || this.cloth?.visible) { renderer.autoClear = false; renderer.render(over, camera); renderer.autoClear = true; }
   }
 
   fader() {

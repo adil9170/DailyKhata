@@ -1,4 +1,4 @@
-import { Color, CustomBlending, DoubleSide, GLSL3, Matrix3, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, Vector2, Vector3, Vector4, ZeroFactor } from 'three';
+import { Color, CustomBlending, DoubleSide, GLSL3, Matrix3, Matrix4, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, Vector2, Vector3, Vector4, ZeroFactor } from 'three';
 import { COMMON, VERT } from './glsl.js';
 
 /**
@@ -23,7 +23,8 @@ export const STEEL = { rough: 0.2, low: half('#c4bfb8', '#d6d1ca'), high: rgb('#
  * Every material shares the `world` uniforms (sun, sky, haze, exposure, time), so a
  * change of hour reaches the whole counter in one write.
  */
-export function materials(world) {
+export function materials(world, small) {
+  const TAPS = small ? 8 : 14;
   const make = (vertex, fragment, uniforms = {}, options = {}) =>
     new RawShaderMaterial({
       glslVersion: GLSL3,
@@ -57,6 +58,18 @@ export function materials(world) {
       gl_Position = projectionMatrix * viewMatrix * w;
     }`;
   const LIN = 'vec3 lin(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }';
+
+  // The live shadow of a standing word: softer the further it has travelled, as real ones are.
+  const castU = () => ({ tCast: u(null), uCast: u(new Matrix4()), uStand: u(new Vector4(0, 0, 0, 0)), uCastSize: u(new Vector2(1, 1)) });
+  const CAST = /* glsl */ `
+    precision highp sampler2DShadow; uniform sampler2DShadow tCast; uniform mat4 uCast; uniform vec4 uStand; uniform vec2 uCastSize;
+    float inCast(vec3 p) { vec2 q = (uCast * vec4(p, 1.)).xy; vec2 e = smoothstep(vec2(0.), vec2(.04), q) * smoothstep(vec2(1.), vec2(.96), q); return e.x * e.y; }
+    float sunAt(vec3 p, float path) {
+      vec3 q = (uCast * vec4(p, 1.)).xyz; if (any(lessThan(q.xy, vec2(0.))) || any(greaterThan(q.xy, vec2(1.)))) return 1.;
+      vec2 r = path * uStand.y / uCastSize; float a = grain() * 6.2831853, s = 0.;
+      for (int i = 0; i < ${TAPS}; i++) { float k = sqrt((float(i) + .5) / ${TAPS}.), t = a + float(i) * 2.39996; s += texture(tCast, vec3(q.xy + vec2(cos(t), sin(t)) * k * r, q.z - .0009 - .0006 * path)); }
+      return s / ${TAPS}.;
+    }`;
 
   return {
     make,
@@ -184,8 +197,9 @@ export function materials(world) {
 
     /** Onion rings and lemon, from one sheet: onion in three quarters of it, lemon in the last. */
     garnish: (o) => make(plain, /* glsl */ `
-      in vec2 vUv; uniform sampler2D tAlb; uniform float uNp; ${BAKED}
+      in vec2 vUv; uniform sampler2D tAlb; uniform float uNp, uDish; ${BAKED}
       void main() {
+        if (vWP.z < mix(.028, .128, clamp((length(vWP.xy - vec2(uDish, 0.)) - 1.26) / .19, 0., 1.))) discard;   // the wedge lies on the plate and leans against its rim, it does not go through either
         vec3 alb = texture(tAlb, vUv).rgb, L = light(vUv);
         if (uNp > 0.) L = mix(L, max(L, uTableL * .5), uNp);   // before the puri land there is nothing above the onion
         float lemon = step(.5, vUv.x) * step(.5, vUv.y), h = lum(alb);
@@ -198,7 +212,7 @@ export function materials(world) {
         vec3 V = normalize(cameraPosition - vWP); if (dot(N, V) < 0.) N = -N;
         float rough = spread(normalize(vN), mix(.24, .16, lemon)), F = fresnel(max(dot(N, V), 0.), mix(.040, .046, lemon), rough);
         O = done(alb * L * (1. - F) + F * env(reflect(-V, N), rough) * seen * mix(1., 1.2, lemon));
-      }`, { tAlb: u(o.alb), uNp: o.set.uNp ?? u(0), ...baked(o.l0, o.l1, o.ls, o.set) }, { side: DoubleSide }),
+      }`, { tAlb: u(o.alb), uNp: o.set.uNp ?? u(0), uDish: u(o.set.x), ...baked(o.l0, o.l1, o.ls, o.set) }, { side: DoubleSide }),
 
     /** Coriander. Each spray can fall in on its own. */
     leaf: (o) => make(/* glsl */ `
@@ -260,37 +274,54 @@ export function materials(world) {
         O = done(vC * L * 1.06 * (1. - F) + F * env(reflect(-V, N), .34) * ${open('L', '.2', '.85')} * .9);
       }`, { uLS: u(o.ls), uT: o.set.uT, uLift: o.set.uLift, uSpan: u(new Vector2(...o.span)), uHalf: u(o.half), ...landing(o.set) }),
 
-    /** The dish's name in plaster. */
-    name: (o) => make(plain, /* glsl */ `
-      in vec2 vUv; ${BAKED}
+    /** The street behind the walls: a picture of the real one, far out of focus. `from`: what it shows straight ahead of there. Below its lower edge the paving runs on. */
+    street: (o) => make(plain, /* glsl */ `
+      in vec2 vUv; uniform sampler2D tMap; uniform float uFrom;
       void main() {
-        float g = vnoise(vWP.xz * 46.) * .6 + vnoise(vWP.xz * 130.) * .4;
-        O = done(vec3(.947, .888, .799) * light(vUv) * (.985 + .03 * g));
-      }`, baked(o.l0, o.l1, o.ls, o.set)),
+        vec2 q = vec2(abs(fract((vWP.x - uFrom) / 148. + .29) * 2. - 1.), (30. - vWP.z) / 41.6);
+        vec3 c = texture(tMap, vec2(q.x, min(q.y, .985))).rgb, floor_ = vec3(.520, .335, .215);
+        c = mix(c, floor_ * (.9 + .2 * vnoise(vec2(vWP.x * .12, q.y * 9.))), smoothstep(.80, 1.02, q.y));
+        O = vec4(encode(c / uExp), lens());
+      }`, { tMap: u(o.map), uFrom: u(o.from) }),
 
-    /**
-     * The low wall behind the dishes. Its light comes from a table (profile x hour) measured in Blender,
-     * the sun is added by angle, and each dish contributes the shadow its name and plates leave there.
-     */
-    ledge: (o) => make(plain, /* glsl */ `
-      in vec2 vUv; uniform sampler2D tTable, tPlaster, tA, tB, tAc, tBc; uniform float uRow; uniform vec4 uA, uB;   // x0, 1/width, blend of its two hours, on
-      vec3 shade(sampler2D t, sampler2D c, vec4 s, float k) {
-        float q = (vWP.x - s.x) * s.y; if (s.w < .5 || q <= 0. || q >= 1.) return vec3(1.);
-        float v = clamp(vUv.y, .01, .99) * .5;
-        return mix(vec3(1.), mix(lit(t, c, vec2(q, v)), lit(t, c, vec2(q, v + .5)), s.z) * k, smoothstep(0., .03, q) * smoothstep(1., .97, q));
-      }
+    /** Walls, painted by hand: brush marks, a little weather, and the shadow of a palm that never quite stands still. */
+    paint: (o) => make(plain, /* glsl */ `
+      in vec2 vUv; uniform sampler2D tPlaster, tGobo; uniform vec3 uCol; uniform float uShine;
+      float palm(vec2 p, float t) { return texture(tGobo, p + vec2(sin(t * .37 + p.y * 2.) * .010, sin(t * .29) * .006)).r; }
       void main() {
-        vec3 N = normalize(vN);
-        vec3 sun = uSunC * .3183 * max(dot(N, uSun), 0.);
-        vec3 L = uTableL * texture(tTable, vec2(vUv.y, uRow)).rgb + sun;
-        L *= shade(tA, tAc, uA, 1.3) * shade(tB, tBc, uB, 1.3);
-        vec2 p = vec2(vWP.x, vWP.y + vWP.z) + abs(N.x) * vec2(0., vWP.x);
-        vec3 t = texture(tPlaster, p * .23).rgb, t2 = texture(tPlaster, p.yx * .057 + .37).rgb;
-        vec3 alb = STONE * (1. + (t.r - .5) * .05 + (t2.r - .5) * .05);
-        O = done(alb * L * (1. + ((t.b - .5) + (t2.b - .5) * .6) * .10));
-      }`, { tTable: u(o.table), tPlaster: u(o.plaster), tA: u(o.white), tB: u(o.white), tAc: u(o.white), tBc: u(o.white), uA: u(new Vector4(0, 0, 0, 0)), uB: u(new Vector4(0, 0, 0, 0)), uRow: u(0) }),
+        vec3 N = normalize(vN); vec2 p = abs(N.x) > .5 ? vWP.yz : vWP.xz;
+        float brush = (vnoise(vec2(p.x * .8, p.y * 11.)) - .5) * .040 + (vnoise(vec2(p.x * 2.1, p.y * 37.)) - .5) * .030, wear = texture(tPlaster, p * .11).b - .5;
+        float shade = mix(.90, 1.06, smoothstep(-1.5, 5.5, vWP.z)) * (1. + brush + wear * .10);
+        if (abs(N.x) > .5) shade *= N.x < 0. ? 1.12 : .60;
+        else {
+          vec2 q = vec2(vWP.x * .050 + vWP.z * .012, .62 - vWP.z * .062);
+          float a = palm(q, uTime), b = palm(q * .83 + vec2(.37, .05), uTime * .8 + 4.);
+          shade *= mix(.86, 1.075, a * (.55 + .45 * b)) ;
+        }
+        vec3 c = uCol * shade; float m = max(uCol.r, max(uCol.g, uCol.b));
+        c = mix(c, uCol * uCol / m, clamp(1. - shade, 0., 1.) * .6);          // in its own shade a colour gets deeper, not greyer
+        O = vec4(encode(c), mix(.5, lens(), .85));
+      }`, { tPlaster: u(o.plaster), tGobo: u(o.gobo), uCol: u(new Vector3(1, 1, 1)), uShine: u(0) }),
 
-    /** The counter. Two slots of baked shadow, one for each dish that can be in view; the low wall's own shadow is worked out here. */
+    /** The names: painted wood, a hand thick, with the morning behind them. */
+    letters: () => make(/* glsl */ `
+      out float vD;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; vN = normal; vD = position.y; gl_Position = projectionMatrix * viewMatrix * w; }`, /* glsl */ `
+      in float vD; uniform vec3 uCol; uniform float uCrisp; ${CAST}
+      void main() {
+        vec3 N = normalize(vN), V = normalize(cameraPosition - vWP);
+        float nl = max(dot(N, uSun), 0.), sun = nl > 0. ? nl * sunAt(vWP + N * .02, 1.2) : 0.;
+        float up = N.z * .5 + .5, face = smoothstep(.2, 1., -N.y);
+        float shade = mix(.46, 1.0, up) * (1. - face) + face * .985;                     // the sky from above, the bright counter from the front
+        shade *= mix(.66, 1., smoothstep(-.05, .62, vWP.z)); shade += .10 * exp(-max(vWP.z - .12, 0.) * 2.2) * face;
+        shade += sun * 1.05;
+        vec3 c = uCol * shade; float m = max(uCol.r, max(uCol.g, uCol.b)); c = mix(c, uCol * uCol / m, clamp(.92 - shade, 0., 1.) * .7);
+        c += skyAmb(reflect(-V, N), .5) * fresnel(max(dot(N, V), 0.), .035, .45) * .5;
+        O = vec4(encode(c), mix(lens(), .5, uCrisp));
+      }`, { uCol: u(new Vector3(1, 1, 1)), uCrisp: u(1), ...castU() }),
+    dark: () => make('void main() { vWP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }', 'void main() { O = vec4(1.); }', {}, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 }),
+
+    /** The counter. Two slots of baked shadow, one for each dish that can be in view, and the live shadow of the letters. Around the kadhai it is dark stone, under the rice a red painted table. */
     counter: (o) => make(/* glsl */ `
       void main() {
         vec4 w = modelMatrix * vec4(position, 1.);
@@ -302,7 +333,8 @@ export function materials(world) {
       uniform vec4 uAs, uBs;    // two rows of the sheet, how far between them, number of rows (0: no map)
       uniform vec4 uAn;         // brightness of the two sheets in z and w
       uniform vec2 uBn;         // second sheet: row without the puri, and how much of it
-      uniform vec4 uWall;       // the wall: middle line, half width, where its round end begins, height
+      uniform vec4 uBoard; uniform vec3 uRed, uWhite; uniform float uPaint, uKitchen, uBack;
+      ${CAST}
       vec3 row(sampler2D t, sampler2D c, vec2 q, float r, float n) { return lit(t, c, vec2(q.x, (r + clamp(q.y, .004, .996)) / n)); }
       vec3 shade(sampler2D t, sampler2D c, vec4 a, vec4 s, float k, vec2 np) {
         if (s.w < .5) return vec3(1.);
@@ -312,30 +344,41 @@ export function materials(world) {
         vec2 e = smoothstep(vec2(0.), vec2(.05), q) * smoothstep(vec2(1.), vec2(.95, .9999), q);
         return mix(vec3(1.), r * k, e.x * e.y);
       }
-      float wall(vec2 p) { p -= vec2(uWall.z, uWall.x); return length(vec2(max(p.x, 0.), p.y)) - uWall.y; }
       void main() {
-        vec3 L = uTableL, sun = uSunC * .3183 * uSun.z; float clear = 1.;
-        if (uWall.w > 0. && vWP.y > -1.6 && vWP.y < 4.4) {
-          // measured in Blender and fitted to within one percent: what the wall takes from the sky, what its lit face gives back
-          float k = uWall.w * .93, d = max(wall(vWP.xy), 0.), w = uWall.w * .065 / uSun.z;
-          vec2 far = uSun.xy / uSun.z * k;
-          clear = smoothstep(-w, w, min(wall(vWP.xy + far), min(wall(vWP.xy + far * .66), wall(vWP.xy + far * .33))));
-          float F = .5 * (1. - d / sqrt(d * d + uWall.w * uWall.w));
-          L = (L - sun) * (1. - F) + uTableL * .62 * F + sun * clear;
-        }
         vec3 r = shade(tA, tAc, uAr, uAs, uAn.z, vec2(0.)) * shade(tB, tBc, uBr, uBs, uAn.w, uBn);
-        L *= mix(vec3(1.045, 1., .945), vec3(1.), smoothstep(.35, .95, lum(r)));   // shade on warm plaster stays warm
+        float clear = uStand.z > .5 && vWP.y < uStand.x + .5 ? sunAt(vWP, max(uStand.x - vWP.y, .12) / max(uSun.y, .2)) : 1.;
+        vec3 sun = uSunC * .3183 * uSun.z, L = uTableL * r;
+        // at the foot of the letters there is less sky as well
+        float foot = uStand.z > .5 ? 1. - .34 * exp(-max(uStand.x - vWP.y, 0.) * 2.6) * inCast(vec3(vWP.xy, .3)) : 1.;
+        L = mix(min(L, (uTableL - sun) * sqrt(r)) * foot, L * mix(1., foot, .5), clear);
+        L *= mix(vec3(1.045, 1., .945), vec3(1.), smoothstep(.35, .95, lum(r) * mix(.5, 1., clear)));   // shade on warm plaster stays warm
         vec3 p = texture(tPlaster, vWP.xy * .23).rgb, p2 = texture(tPlaster, vWP.yx * .057 + .37).rgb;
         vec2 g = (p.gb - .5) * .8 + (p2.gb - .5) * .5;
         float relief = 1. - dot(g, uSun.xy) / max(uSun.z, .18) * .10 * clear * smoothstep(.2, .9, lum(r));
-        vec3 c = STONE * (1. + (p.r - .5) * .05 + (p2.r - .5) * .05) * L * r * relief;
-        vec3 V = normalize(cameraPosition - vWP);
-        float F = .035 * pow(1. - max(V.z, 0.), 4.);
+        float tone = 1. + (p.r - .5) * .05 + (p2.r - .5) * .05, gloss = .035;
+        vec3 alb = STONE * tone;
+        if (vWP.x < -30.) {                                                         // the kitchen: black stone, light only where the pan is
+          vec2 q = vWP.xy - vec2(-60., 0.); float d = length(q * vec2(1., 1.1));
+          alb = mix(alb, vec3(.105, .058, .036) * (.72 + .7 * p.g * p2.r) , uKitchen); L *= mix(1., .20 + 1.05 * exp(-d * d * .030), uKitchen); gloss = mix(gloss, .05, uKitchen);
+        }
+        vec2 e = min(vWP.xy - uBoard.xz, uBoard.yw - vWP.xy); float b = min(e.x, e.y), w = max(fwidth(b), 1e-4), board = clamp(b / w + .5, 0., 1.);
+        if (board > 0.) {
+          float grainy = vnoise(vec2(vWP.x * 1.3, vWP.y * 26.)) * .6 + vnoise(vec2(vWP.x * 3., vWP.y * 70.)) * .4;
+          vec3 paint = mix(uRed, uWhite, uPaint) * (.90 + .20 * grainy) * (1. + (p.r - .5) * .16);
+          alb = mix(alb, paint, board); gloss = mix(gloss, .06, board); relief = mix(relief, 1., board * .6);
+          L *= 1. + board * .5 * smoothstep(.10, .02, b) * step(e.x, e.y);          // the table's edge catches the light
+        } else L *= 1. - .30 * exp(b * 7.) * step(-1.2, b);                         // and throws a small shadow on what lies below it
+        if (uPaint > .5 && board < .5) discard;
+        float back = max(uBoard.x < vWP.x && vWP.x < uBoard.y ? uBoard.w : uBack, 0.) - vWP.y;   // its far edge, rounded, has the light from behind on it
+        L *= 1. + .34 * smoothstep(.10, .0, back) * step(-30., vWP.x);
+        vec3 c = alb * L * relief, V = normalize(cameraPosition - vWP);
+        float F = gloss * pow(1. - max(V.z, 0.), 4.);
         c += F * skyAmb(reflect(-V, vec3(0, 0, 1)), .5) * lum(r);
         O = done(c);
       }`, {
       tPlaster: u(o.plaster), tA: u(o.white), tB: u(o.white), tAc: u(o.white), tBc: u(o.white),
-      uAr: u(new Vector4(0, 0, 1, 1)), uBr: u(new Vector4(0, 0, 1, 1)), uAs: u(new Vector4(0, 0, 0, 0)), uBs: u(new Vector4(0, 0, 0, 0)), uAn: u(new Vector4(0, 0, 1, 1)), uBn: u(new Vector2()), uWall: u(new Vector4(0, 0, 0, 0)),
+      uAr: u(new Vector4(0, 0, 1, 1)), uBr: u(new Vector4(0, 0, 1, 1)), uAs: u(new Vector4(0, 0, 0, 0)), uBs: u(new Vector4(0, 0, 0, 0)), uAn: u(new Vector4(0, 0, 1, 1)), uBn: u(new Vector2()),
+      uBoard: u(new Vector4(1e4, 1e4, 0, 0)), uRed: u(rgb('#7a1b11')), uWhite: u(rgb('#ffe9c4')), uPaint: u(0), uKitchen: u(1), uBack: u(o.back), ...castU(),
     }, FLOOR),
   };
 }

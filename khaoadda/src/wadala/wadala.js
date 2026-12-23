@@ -163,7 +163,7 @@ export async function wadala({ renderer, tex, small }) {
     }`, { uAt: v(new Matrix4()), uTone: v(new Vector3(0.90, 0.17, 0.006)), uGlow: v(new Vector2(0.10, 0)) }), null);
   const wordShade = shade('uniform mat4 uAt; void main() { gl_Position = projectionMatrix * viewMatrix * uAt * vec4(position, 1.); }', 'precision highp float; out vec4 O; void main() { O = vec4(1.); }', { uAt: word.material.uniforms.uAt }); const foot = { x: 0, y: 0, em: 60, k: -1 };
   /** Stands the word somewhere: middle of its foot, compass direction its face looks to, height of one em. */
-  function stand(x, y, z, az, em) { const k = em / 60; const [adv] = words.words.vadala; const a = (az + 180) * D; const c = Math.cos(-a); const s = Math.sin(-a); const m = word.material.uniforms.uAt.value; m.set(c * k, -s * k, 0, 0, s * k, c * k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1); const o = new Vector3(adv / 2, 8, 0).applyMatrix4(m); m.setPosition(x - o.x, y - o.y, z); Object.assign(foot, { x, y, em, k: -1 }); }
+  function stand(x, y, z, az, em) { const k = em / 60; const [, adv] = words.words.vadala; const a = (az + 180) * D; const c = Math.cos(-a); const s = Math.sin(-a); const m = word.material.uniforms.uAt.value; m.set(c * k, -s * k, 0, 0, s * k, c * k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1); const o = new Vector3(adv / 2, 8, 0).applyMatrix4(m); m.setPosition(x - o.x, y - o.y, z); Object.assign(foot, { x, y, em, k: -1 }); }
   /** 0 = under the ground, 1 = all the way up. Its shadow is drawn again whenever it has moved. */
   function rise(k) {
     if (k === foot.k) return; foot.k = k; const up = k > 0.002; word.visible = up; word.userData.gone = !up; air.uWord.value = up ? 1 : 0; if (!up) return;
@@ -194,12 +194,16 @@ export async function wadala({ renderer, tex, small }) {
     const q = small ? 0.5 : 1;
     cast(0, new Vector3(-4, 0, 0), 72, 4096 * q, 2048 * q, 500); cast(1, new Vector3(90, 130, 0), 470, 4096 * q, 2048 * q, 900); cast(2, new Vector3(450, -50, 0), 2900, 4096 * q, 1024 * q, 4000);
   }
-  // ---------------------------------------------------------------- from the last sun to the first lamps
-  const DUSK = { uSunCol: [0, 0, 0], uUp: [0.055, 0.082, 0.20], uSide: [0.10, 0.060, 0.088], uBounce: [0.032, 0.026, 0.036], uCool: [0.255, 0.165, 0.260], uWarm: [0.62, 0.27, 0.15], uHigh: [0.024, 0.046, 0.150], uCloud: [0.30, 0.125, 0.13], uMist: [0.00018, 120, 0.35, 1.55] };
-  const GOLD = Object.fromEntries(Object.keys(DUSK).map((k) => [k, air[k].value.toArray()]));
-  function mood(k) {
-    const e = k * k * (3 - 2 * k); for (const n in DUSK) air[n].value.fromArray(GOLD[n].map((a, i) => { const b = DUSK[n][i]; return n === 'uSunCol' ? a * Math.max(0, 1 - k * 1.7) ** 1.5 : a + (b - a) * e; }));
-    const lamps = Math.min(1, Math.max(0, (k - 0.3) / 0.5)); air.uDusk.value = lamps * lamps * (3 - 2 * lamps); adda.uLamps.value = 0.45 + 1.25 * air.uDusk.value; adda.uShade.value.set(1 - 0.93 * e, 1 - 0.89 * e, 1 - 0.80 * e); cars_.uHead.value = air.uDusk.value; cars_.uDeep.value = Math.max(0, 1 - k * 1.7);
+  // ---------------------------------------------------------------- a bright afternoon, the last sun, the first lamps
+  const GOLD = {}; const NOON = { uSunCol: [9.0, 6.8, 4.3], uUp: [1.18, 1.34, 1.62], uSide: [0.74, 0.60, 0.48], uBounce: [0.68, 0.55, 0.40], uCool: [0.62, 0.66, 0.78], uWarm: [1.5, 0.98, 0.56], uHigh: [0.22, 0.40, 0.78], uCloud: [1.8, 1.45, 1.1], uMist: [0.00016, 130, 0.9, 1.18] };
+  const DUSK = { uSunCol: [0, 0, 0], uUp: [0.070, 0.105, 0.25], uSide: [0.13, 0.078, 0.110], uBounce: [0.045, 0.036, 0.048], uCool: [0.285, 0.185, 0.290], uWarm: [0.80, 0.34, 0.18], uHigh: [0.030, 0.058, 0.185], uCloud: [0.40, 0.165, 0.16], uMist: [0.00018, 120, 0.40, 1.75] };
+  for (const k in DUSK) GOLD[k] = air[k].value.toArray();
+  const soft = (t) => t * t * (3 - 2 * t);
+  /** k: from the golden hour (0) to dusk (1). early: how much of the afternoon is left (1 = all of it). */
+  function mood(k, early = 0) {
+    const e = soft(k); const d = soft(early);
+    for (const n in DUSK) air[n].value.fromArray(GOLD[n].map((a, i) => { const g = a + (NOON[n][i] - a) * d; return n === 'uSunCol' ? g * Math.max(0, 1 - k * 1.7) ** 1.5 : g + (DUSK[n][i] - g) * e; }));
+    const lamps = Math.min(1, Math.max(0, (k - 0.3) / 0.5)); air.uDusk.value = soft(lamps); adda.uLamps.value = 0.45 + 1.55 * air.uDusk.value; adda.uShade.value.set(1 - 0.93 * e, 1 - 0.89 * e, 1 - 0.80 * e).multiplyScalar(1 + 0.6 * d); cars_.uHead.value = air.uDusk.value; cars_.uDeep.value = Math.max(0, 1 - k * 1.7);
   }
   return { scene, air, shadows, head, adda, word, stand, rise, mood, traffic: cars_, draw(camera, target = null) { uUn.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); renderer.setRenderTarget(target); renderer.render(scene, camera); } };
 }

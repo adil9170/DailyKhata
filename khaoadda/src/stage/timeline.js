@@ -4,42 +4,44 @@
 import { clamp, mix } from './track.js';
 
 /** Where each chapter rests. Links and the clock jump to these. */
-export const BEATS = { hero: 0, reveal: 1.8, bhature: 3.95, puri: 5.95, rice: 7.95, find: 10.4, end: 12.3 };
+export const BEATS = { hero: 0, reveal: 1.86, bhature: 3.92, puri: 5.92, rice: 7.72, air: 10.56, find: 14.2, end: 15.45 };
 /** The chapter nearest to a place in the story. */
 export const chapter = (s) => Object.keys(BEATS).reduce((a, b) => (Math.abs(BEATS[b] - s) < Math.abs(BEATS[a] - s) ? b : a));
 
-/** The match cut: sun-coloured crust in the kadhai becomes the same crust on plate one. */
+/** The first match cut: sun-coloured crust in the kadhai becomes the same crust on plate one. */
 export const CUT = 2.95;
-export const LENGTH = 12.3;
+/** The second: straight up from the last plate, through the orange awning. Its cloth from below is its cloth from above. */
+export const ROOF = 8.6;
+export const LENGTH = 15.45;
 
-/** Copy: fade in from a to b, out from c to d. The words are gone before the camera leans in and the plate takes their place. */
+/** Copy: fade in from a to b, out from c to d. */
 export const COPY = {
-  hero: [-1, -0.5, 0.3, 0.68],
-  reveal: [1.22, 1.55, 1.94, 2.2],
-  bhature: [3.42, 3.76, 4.2, 4.46],
-  puri: [5.48, 5.8, 6.2, 6.46],
-  rice: [7.46, 7.79, 8.17, 8.43],
-  find: [9.9, 10.26, 11.12, 11.4],
-  end: [11.6, 12.02, 99, 100],
+  hero: [-1, -0.5, 0.34, 0.74],
+  reveal: [1.2, 1.5, 2.2, 2.52],
+  bhature: [3.5, 3.8, 4.16, 4.44],
+  puri: [5.52, 5.8, 6.18, 6.46],
+  rice: [7.34, 7.62, 7.98, 8.22],
+  air1: [8.88, 9.12, 9.42, 9.68],
+  air2: [10.18, 10.46, 10.98, 11.26],
+  air3: [12.2, 12.46, 12.78, 13.06],
+  find: [13.68, 14.02, 14.56, 14.82],
+  end: [14.98, 15.28, 99, 100],
 };
 
 /** Hour of the day at each point of the scroll. */
 export const HOURS = [
-  [0, 6.0], [0.5, 6.15], [1.0, 6.45], [1.42, 6.65], [1.8, 6.75], [2.7, 6.95], [3.2, 7.45], [3.95, 8.1], [4.7, 9.1], [5.4, 10.2], [5.95, 10.9],
-  [6.7, 11.9], [7.4, 12.75], [7.95, 13.3], [8.6, 14.4], [9.8, 16.4], [10.4, 17.0], [11.2, 17.45], [12.3, 18.0],
+  [0, 6.0], [0.5, 6.15], [1.0, 6.45], [1.42, 6.65], [1.86, 6.75], [2.7, 6.95], [3.2, 7.45], [3.92, 8.1], [4.6, 9.0], [5.3, 10.1], [5.92, 10.9],
+  [6.6, 11.9], [7.15, 12.75], [7.72, 13.3], [8.2, 14.2], [8.6, 15.4], [9.56, 16.4], [10.56, 17.0], [12.86, 17.35], [14.2, 17.6], [15.45, 18.4],
 ];
 
-/** Haze: distance where it starts, density. */
-export const HAZE = [
-  [0, 3.6, 0.62], [0.55, 3.9, 0.5], [1.15, 9, 0.12], [1.8, 16, 0.05], [2.9, 16, 0.05], [4, 12, 0.05], [7, 12, 0.045],
-  [8.4, 12, 0.045], [9.7, 21, 0.045], [10.3, 6.6, 0.095], [11.1, 5.3, 0.1], [11.6, 5.2, 0.088], [12.3, 5, 0.09],
-];
+/** Haze: distance where it starts, density. On the counter the walls stand too close for any. */
+export const HAZE = [[0, 3.6, 0.62], [0.55, 3.9, 0.5], [1.15, 14, 0.05], [2.9, 16, 0.04], [2.96, 60, 0.01], [8.6, 60, 0.01]];
 
-/**
- * Where things stand on the counter. The kadhai is around the corner: nothing of the day is in its picture yet.
- * The plates stand far enough apart that a resting view never shows the one before: not its name, not even the shadow of it.
- */
-export const PLACE = { k: -60, b: 0, p: 9.65, r: 18.95, c: [32.45, 3] };
+/** Where things stand on the counter. The kadhai is around the corner: nothing of the day is in its picture yet. */
+export const PLACE = { k: -60, b: 0, p: 18.4, r: 32 };
+
+/** How far the drone has flown (see wadala/flight.js) at each point of the scroll. */
+export const FLIGHT = [[8.6, 0], [9.16, 0.62], [9.76, 1.42], [10.26, 2.16], [11.01, 2.78], [11.56, 3.36], [11.98, 3.8], [12.56, 4.44], [13.26, 5.2], [13.76, 5.82], [14.56, 6.62], [15.45, 7.6]];
 
 const D = Math.PI / 180;
 
@@ -59,9 +61,8 @@ const D = Math.PI / 180;
  * lens is: the blur of something infinitely far away, as a share of the picture's height.
  */
 export function shots({ macro }) {
-  const { k, b, p, r, c: [cx, cy] } = PLACE;
+  const { k, b, p, r } = PLACE;
   const oil = 1.3;
-  const top = 0.17; // the model is a slab this thick
   return [
     // ---- before the cut: the kadhai
     { s: 0, at: [k, 0, oil + 0.60], az: 0, el: -4.2, dist: 3.96, focus: 0.8, f: 0.0045, size: [2.95, 2.2], wide: { w: 0.42, h: 0.68, x: 0, y: -0.27 }, low: { size: 0.86, y: -0.055 }, tall: { w: 0.80, h: 0.36, x: 0, y: -0.20 } },
@@ -71,28 +72,28 @@ export function shots({ macro }) {
     { s: CUT, macro: 'a', hold: true },
     // ---- after the cut: the counter
     { s: CUT, macro: 'b', hold: true, cut: true },
-    // each dish: arrive, rest beside its name, then lean in close before moving on
-    { s: 3.72, at: [b, 0.1, 0.5], az: -7, el: 22.5, dist: 7.9, focus: 0.55, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.61, h: 0.70, x: 0.34, y: -0.07 }, low: { size: 1.09, x: 0.05, y: 0 }, tall: { w: 1.25, h: 0.51, x: 0, y: 0.243 }, short: { w: 0.94, h: 0.42, y: 0.35 } },
-    { s: 4.26, at: [b + 0.04, 0.1, 0.5], az: 3, el: 25, dist: 7.75, focus: 0.55, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.61, h: 0.70, x: 0.34, y: -0.07 }, low: { size: 1.09, x: 0.05, y: 0 }, tall: { w: 1.25, h: 0.51, x: 0, y: 0.243 }, short: { w: 0.94, h: 0.42, y: 0.35 } },
-    // the chole, glossy, over the rim of the bowl
-    { s: 4.76, at: [b + 0.56, -0.62, 0.36], az: 15, el: 33, dist: 4.9, focus: 0.12, f: 0.028, size: [1.75, 1.2], wide: { w: 0.6, h: 0.86, x: 0.08, y: 0.0 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
-    { s: 5.24, pass: 1.5, at: [(b + p) / 2 + 0.15, 0.45, 0.5], az: 13, el: 27, dist: 9.4, focus: 0.4, f: 0.013, size: [7.4, 3.0], wide: { w: 0.78, h: 0.8, x: 0.12, y: 0 }, tall: { w: 1.1, h: 0.5, x: 0, y: 0.14 } },
-    { s: 5.72, at: [p + 0.03, 0.1, 0.43], az: 2, el: 26.5, dist: 8.2, focus: 0.5, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.58, h: 0.665, x: 0.34, y: -0.115 }, low: { size: 1.15, x: 0.05, y: 0.045 }, tall: { w: 1.22, h: 0.475, x: -0.045, y: 0.20 }, short: { w: 0.95, h: 0.40, y: 0.295 } },
-    { s: 6.26, at: [p + 0.05, 0.1, 0.43], az: -4, el: 28, dist: 8.0, focus: 0.5, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.58, h: 0.665, x: 0.34, y: -0.115 }, low: { size: 1.15, x: 0.05, y: 0.045 }, tall: { w: 1.20, h: 0.475, x: -0.045, y: 0.20 }, short: { w: 0.95, h: 0.40, y: 0.295 } },
-    // low, along the crust of the puri
-    { s: 6.76, at: [p - 0.08, 0.05, 0.42], az: -20, el: 17, dist: 5.2, focus: 0.25, f: 0.026, size: [2.2, 1.35], wide: { w: 0.6, h: 0.86, x: 0.04, y: -0.04 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
-    { s: 7.24, pass: 1.5, at: [(p + r) / 2, 0.45, 0.35], az: 4, el: 31, dist: 9.8, focus: 0.4, f: 0.013, size: [7.0, 3.0], wide: { w: 0.78, h: 0.84, x: 0.1, y: 0 }, tall: { w: 1.34, h: 0.58, x: 0.03, y: 0.12 } },
-    // the 45 degree food angle, kept a little low: any higher and the noon sun would mirror in the gravy
-    { s: 7.74, at: [r, 0.31, 0.36], az: -1, el: 33, dist: 8.4, focus: 0.35, f: 0.0095, size: [3.8, 2.8], wide: { w: 0.54, h: 0.70, x: 0.33, y: -0.02 }, low: { size: 1.08, x: 0.008, y: 0.02 }, tall: { w: 1.08, h: 0.48, x: 0, y: 0.23 }, short: { w: 0.80, h: 0.40, y: 0.31 } },
-    { s: 8.24, at: [r, 0.29, 0.36], az: 2, el: 36, dist: 8.2, focus: 0.35, f: 0.0095, size: [3.7, 2.75], wide: { w: 0.54, h: 0.70, x: 0.33, y: -0.02 }, low: { size: 1.08, x: 0.008, y: 0.02 }, tall: { w: 1.08, h: 0.48, x: 0, y: 0.23 }, short: { w: 0.80, h: 0.40, y: 0.31 } },
-    // where the chole meets the rice
-    { s: 8.7, at: [r - 0.04, -0.32, 0.24], az: -12, el: 31, dist: 5.4, focus: 0.1, f: 0.026, size: [2.0, 1.35], wide: { w: 0.6, h: 0.86, x: 0.02, y: 0.02 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
-    // up and over: the last plate on the counter is the neighbourhood itself, whole, with its rim
-    { s: 9.7, at: [cx - 0.3, cy - 0.3, top], az: -52, el: 41, dist: 23, focus: 0, f: 0.006, size: [14.8, 9.8], wide: { w: 0.90, h: 0.79, x: 0.03, y: 0.10 }, tall: { w: 1.0, h: 0.6, x: 0, y: 0.03, el: 54 } },
-    // then down to the station
-    { s: 10.25, at: [cx + 0.18, cy + 0.02, top + 0.10], az: -80, el: 29, dist: 5.6, focus: 0.05, f: 0.016, size: [3.5, 1.9], wide: { w: 0.78, h: 0.7, x: 0.12, y: 0.25 }, low: { size: 0.97, y: 0.085 }, tall: { w: 1.30, h: 0.42, x: 0, y: 0.33 }, short: { w: 1.1, y: 0.56 } },
-    { s: 11.05, at: [cx + 0.02, cy, top + 0.09], az: -72, el: 23, dist: 4.2, focus: 0.03, f: 0.016, size: [2.5, 1.35], wide: { w: 0.78, h: 0.7, x: 0.12, y: 0.23 }, low: { size: 0.97, y: 0.085 }, tall: { w: 1.26, h: 0.42, x: 0, y: 0.33 }, short: { w: 1.1, y: 0.56 } },
-    { s: 12.3, at: [cx + 1.2, cy + 0.5, top + 0.62], az: -70, el: 6.5, dist: 6.2, focus: 0, f: 0.010, size: [4.6, 2.6], wide: { w: 0.8, h: 0.62, x: 0, y: -0.44 }, tall: { w: 1.25, h: 0.42, x: 0, y: -0.10 }, hold: true },
+    // plate one, from as low as the bread is tall. The lens travels round it the whole time: name, wall and street slide behind it, each at its own pace
+    { s: 3.46, at: [b - 0.05, 0.05, 0.58], az: -21, el: 15, dist: 8.4, focus: 0.5, f: 0.012, size: [4.3, 2.5], wide: { w: 0.66, h: 0.80, x: 0.30, y: -0.20 }, tall: { w: 1.36, h: 0.56, x: 0.02, y: 0.0 } },
+    { s: 3.92, at: [b, 0.1, 0.52], az: -7, el: 12, dist: 10, focus: 0.5, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.62, h: 0.76, x: 0.32, y: -0.255 }, tall: { w: 1.24, h: 0.5, x: 0, y: 0.03 } },
+    { s: 4.36, at: [b + 0.06, 0.1, 0.52], az: 9, el: 14, dist: 9.6, focus: 0.5, f: 0.0105, size: [4.2, 2.5], wide: { w: 0.62, h: 0.76, x: 0.26, y: -0.2 }, tall: { w: 1.24, h: 0.5, x: 0, y: 0.03 } },
+    // up over the rim of the bowl: the chole, glossy
+    { s: 4.76, at: [b + 0.56, -0.62, 0.36], az: 21, el: 31, dist: 5.4, focus: 0.12, f: 0.028, size: [1.75, 1.2], wide: { w: 0.6, h: 0.86, x: 0.10, y: 0.0 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
+    // down again, and past the gap in the walls: the street
+    { s: 5.20, pass: 1.3, at: [(b + p) / 2 - 0.9, 1.4, 0.95], az: 8, el: 5.5, dist: 10.8, focus: -1.4, f: 0.015, size: [6.4, 3.2], wide: { w: 0.72, h: 0.8, x: 0.04, y: -0.18 }, tall: { w: 1.4, h: 0.5, x: 0, y: 0.02 } },
+    // plate two, at eye level
+    { s: 5.56, at: [p - 0.06, 0.1, 0.5], az: -13, el: 10, dist: 10.8, focus: 0.5, f: 0.0105, size: [4.3, 2.5], wide: { w: 0.58, h: 0.70, x: 0.34, y: -0.24 }, tall: { w: 1.24, h: 0.5, x: 0, y: 0.03 } },
+    { s: 5.92, at: [p, 0.1, 0.46], az: -3, el: 13.5, dist: 10, focus: 0.5, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.60, h: 0.74, x: 0.32, y: -0.255 }, tall: { w: 1.22, h: 0.5, x: 0, y: 0.03 } },
+    { s: 6.38, at: [p + 0.05, 0.1, 0.46], az: 12, el: 17, dist: 9.5, focus: 0.5, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.62, h: 0.74, x: 0.26, y: -0.2 }, tall: { w: 1.22, h: 0.5, x: 0, y: 0.03 } },
+    // low, along the crust
+    { s: 6.72, at: [p + 0.25, -0.05, 0.46], az: 27, el: 20, dist: 5.4, focus: 0.2, f: 0.026, size: [2.2, 1.35], wide: { w: 0.6, h: 0.86, x: 0.08, y: -0.04 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
+    // the second gap, already on the way up
+    { s: 7.10, pass: 1.4, at: [(p + r) / 2 + 0.6, 0.9, 0.5], az: 9, el: 27, dist: 11.6, focus: 0.2, f: 0.014, size: [6.2, 3.4], wide: { w: 0.74, h: 0.84, x: 0.06, y: -0.05 }, tall: { w: 1.4, h: 0.55, x: 0, y: 0.05 } },
+    // plate three, straight from above: rice, chole and the border between them, on the red table
+    { s: 7.50, at: [r - 0.02, 0.12, 0.2], az: -3, el: 66, dist: 12.2, focus: 0.3, f: 0.0095, size: [3.9, 3.6], wide: { w: 0.55, h: 0.86, x: 0.34, y: -0.08 }, tall: { w: 1.12, h: 0.52, x: 0, y: 0.05 } },
+    { s: 7.72, at: [r, 0.1, 0.2], az: 0, el: 76, dist: 12.6, focus: 0.3, f: 0.0095, size: [3.8, 3.7], wide: { w: 0.54, h: 0.84, x: 0.33, y: -0.07 }, tall: { w: 1.10, h: 0.52, x: 0, y: 0.05 } },
+    { s: 8.08, at: [r, 0.18, 0.2], az: 5, el: 82, dist: 12.4, focus: 0.3, f: 0.0095, size: [3.8, 3.7], wide: { w: 0.56, h: 0.88, x: 0.27, y: -0.03 }, tall: { w: 1.14, h: 0.54, x: 0, y: 0.04 } },
+    // and up, through the roof
+    { s: ROOF, at: [r - 0.6, 2.6, 0.2], az: 8, el: 86, dist: 44, focus: 0, f: 0.004, size: [9, 9], wide: { w: 0.6, h: 0.84, x: 0, y: 0 }, tall: { w: 1.0, h: 0.6, x: 0, y: 0 }, free: true },
   ].map((key) => {
     if (!key.macro) return { ...key, az: key.az * D, el: key.el * D, roll: 0 };
     return { focus: 0, f: 0.012, ...key, ...macro[key.macro] };

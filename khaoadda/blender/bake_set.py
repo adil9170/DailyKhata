@@ -1,4 +1,5 @@
-"""usage: bake_set.py b|p|r part [quality] -> bake/<set>_<part>.npz + .json.   parts: food, bread, metal, name, floor, rice (several joined by commas)"""
+"""usage: bake_set.py b|p|r part [quality] -> bake/<set>_<part>.npz + .json.   parts: food, bread, metal, name, floor, rice, open (several joined by commas)
+open: the counter with nothing on it but the dish. Its sheets say what the dish alone takes from the light; walls and letters add their shadows live"""
 import sys,os
 W=sys.argv[1]; PART=sys.argv[2].split(','); Q=float(sys.argv[3]) if len(sys.argv)>3 else 1.; sys.argv=['x']; os.environ.setdefault('BKDIR','bake'); SIZES=os.environ.get('SIZES','LS')
 from kit import *
@@ -8,7 +9,7 @@ def deep(d): C.diffuse_bounces=d; C.max_bounces=max(12,d+6)
 deep(8); obj=lambda name,o,**k:meta['objects'].__setitem__(name,dict(matrix=[list(x) for x in o.matrix_world],**k)); half=lambda a:np.nan_to_num(a).astype(np.float16)
 def sheet(name,like):
     """same surface, colour from the garnish sheet"""
-    m=like.m.copy(); t=m.node_tree; i=t.nodes.new('ShaderNodeTexImage'); i.image=bpy.data.images.load(B+'maps/garnish_alb.webp',check_existing=True); b=[n for n in t.nodes if n.type=='BSDF_PRINCIPLED'][0]; t.links.new(i.outputs[0],b.inputs['Base Color']); m.name=name; return m
+    m=like.m.copy(); t=m.node_tree; i=t.nodes.new('ShaderNodeTexImage'); i.image=bpy.data.images.load(B+'../public/a/garnish_alb.webp',check_existing=True); b=[n for n in t.nodes if n.type=='BSDF_PRINCIPLED'][0]; t.links.new(i.outputs[0],b.inputs['Base Color']); m.name=name; return m
 # ---------------------------------------------------------------- metal
 P_=PLTR if W=='r' else np.array(PLT); mp=plain_spun('plateB','#8a5c40','#a97953',.36,.085,.140,'#dcae80'); mb=plain_spun('bowlB','#c4bfb8','#d6d1ca',.20,.30,.38,'#efece6'); pl,info=turned('plate',P_,mp); obj('plate',pl); [N.__setitem__('plate_'+k,v) for k,v in info.items()]
 if W in 'bp': bo,info=turned('bowl',np.array(KAT),mb); bo.location=BOWL2[W]; bpy.context.view_layer.update(); obj('bowl',bo); [N.__setitem__('bowl_'+k,v) for k,v in info.items()]
@@ -49,9 +50,10 @@ lv=mesh('leaves',V,F,{'col':CO}); lv.data.materials.append(mt['leaf'].m); N['lea
 ground3(mt); led=[]
 def strip(x0,x1,cap,name,uv=False):
     nx=max(2,int((x1-x0)/.25)) if not uv else 160; Pm,q=ledge_mesh(x0,x1,nx); Pm=Pm if cap else Pm[:nx]; s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; s/=s[-1]; U,V=np.meshgrid(np.linspace(0,1,len(Pm)),s,indexing='ij'); o=mesh(name,Pm,tube_faces(*Pm.shape[:2])[:,::-1],None,np.stack([U,V],-1)); o.data.materials.append(lime('stone_'+name).m); outward(o,lambda c:np.stack([c[:,0]*0,c[:,1]*0-1,c[:,2]*0+1],1) if not cap else c-np.array([x1,LEDGE['y']+LEDGE['d']/2,.2])); Bk=Pm[:nx].copy(); Bk[...,1]=2*(LEDGE['y']+LEDGE['d']/2)-Bk[...,1]; b=mesh(name+'b',Bk,tube_faces(*Bk.shape[:2])); b.data.materials.append(mt['stone'].m); return o,b,q,s
-xr=min(REG[1],X1); a=strip(-30,REG[0],False,'ledA'); b=strip(REG[0],xr,False,'ledR',True); c=strip(xr,X1,True,'ledB') if X1-xr>1e-3 else strip(xr-.01,X1,True,'ledB'); ledR=b[0]; meta['ledge']=dict(x=[REG[0],xr],prof=b[2].tolist(),s=b[3].tolist())
+OPEN='open' in PART
+if not OPEN: xr=min(REG[1],X1); a=strip(-30,REG[0],False,'ledA'); b=strip(REG[0],xr,False,'ledR',True); c=strip(xr,X1,True,'ledB') if X1-xr>1e-3 else strip(xr-.01,X1,True,'ledB'); ledR=b[0]; meta['ledge']=dict(x=[REG[0],xr],prof=b[2].tolist(),s=b[3].tolist())
 rg=mesh('region',[(REG[0],Y0,.0004),(REG[1],Y0,.0004),(REG[1],LEDGE['y'],.0004),(REG[0],LEDGE['y'],.0004)],[(0,1,2,3)],None,[(0,0),(1,0),(1,1),(0,1)],smooth=False); rg.data.materials.append(lime('regionm').m)
-names=[name_web(W,mt['name'],s) for s in (0,1)]
+names=[] if OPEN else [name_web(W,mt['name'],s) for s in (0,1)]
 for t,(o,d) in zip('LS',names): [N.__setitem__(f'name{t}_{k}',d[k]) for k in('pos','uv','idx')]; obj('name'+t,o,width=d['width'],z=d['z'])
 pr=[]
 KK=int(np.argmax(KATORI[:,1]))-3
@@ -112,4 +114,10 @@ if has('floor'):
             if first: N[f'ledge{q}_{HRS.index(h)}']=half(bake_tex(ledR,lx,ly,r(96),'L',2)/lb)
             if W=='p' and k==1: show(q,True,False); N[f'floor{q}_np']=half(bake_tex(rg,tw,th,r(28),'L')/lone)
         log('  floor step',k,h)
+if OPEN:
+    deep(5); tw=896 if W=='r' else 1024; th=int(round(tw*(LEDGE['y']-Y0)/(REG[1]-REG[0])/8)*8); meta['floor']=[tw,th]
+    for k,h in enumerate(STEPS):
+        base=light(h); meta[f'step{k}']=base.tolist(); show('L'); N[f'open_{k}']=half(bake_tex(rg,tw,th,r(56),'L')/base)
+        if W=='p' and k==1: show('L',True,False); N['open_np']=half(bake_tex(rg,tw,th,r(56),'L')/base)
+        log('  open step',k,h)
 nm='_'.join(PART); json.dump(meta,open(BK+f'{W}_{nm}.json','w')); np.savez(BK+f'{W}_{nm}.npz',**N); log('saved',W,nm)

@@ -54,6 +54,8 @@ const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 /** How far the word has come up, and how late it is. */
 export const word = (u) => (u > 3.96 ? 0 : ease(1.02, 1.62, u));
 export const late = (u) => ease(6.55, 7.35, u);
+/** How much of the afternoon is left. */
+export const early = (u) => 1 - ease(0.7, 2.05, u);
 
 /** Points a three.js camera along the path. */
 export function steer(camera, u, wide) {
