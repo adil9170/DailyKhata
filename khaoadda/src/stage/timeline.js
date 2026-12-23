@@ -4,7 +4,7 @@
 import { clamp, mix } from './track.js';
 
 /** Where each chapter rests. Links and the clock jump to these. */
-export const BEATS = { hero: 0, reveal: 1.86, bhature: 3.92, puri: 5.92, rice: 7.72, air: 10.56, find: 14.2, end: 15.45 };
+export const BEATS = { hero: 0, reveal: 1.86, bhature: 3.92, puri: 5.92, rice: 7.72, air: 10.56, find: 14.9, end: 16.2 };
 /** The chapter nearest to a place in the story. */
 export const chapter = (s) => Object.keys(BEATS).reduce((a, b) => (Math.abs(BEATS[b] - s) < Math.abs(BEATS[a] - s) ? b : a));
 
@@ -12,26 +12,32 @@ export const chapter = (s) => Object.keys(BEATS).reduce((a, b) => (Math.abs(BEAT
 export const CUT = 2.95;
 /** The second: straight up from the last plate, through the orange awning. Its cloth from below is its cloth from above. */
 export const ROOF = 8.6;
-export const LENGTH = 15.45;
+export const LENGTH = 16.2;
 
-/** Copy: fade in from a to b, out from c to d. */
+/** Words: in from a to b, out from c to d. A chapter can speak more than once; each of these is one breath. */
 export const COPY = {
-  hero: [-1, -0.5, 0.34, 0.74],
-  reveal: [1.2, 1.5, 2.2, 2.52],
-  bhature: [3.5, 3.8, 4.16, 4.44],
-  puri: [5.52, 5.8, 6.18, 6.46],
-  rice: [7.34, 7.62, 7.98, 8.22],
-  air1: [8.88, 9.12, 9.42, 9.68],
-  air2: [10.18, 10.46, 10.98, 11.26],
-  air3: [12.2, 12.46, 12.78, 13.06],
-  find: [13.68, 14.02, 14.56, 14.82],
-  end: [14.98, 15.28, 99, 100],
+  hero: [-1, -0.5, 0.30, 0.66],
+  joke: [0.74, 0.92, 1.0, 1.14],
+  joke1: [1.1, 1.28, 1.4, 1.56],
+  reveal: [1.56, 1.82, 2.2, 2.5],
+  chole: [3.44, 3.7, 8.02, 8.24],
+  bhature: [3.52, 3.82, 4.16, 4.42],
+  how: [4.44, 4.86, 4.94, 5.08],
+  puri: [5.54, 5.82, 6.2, 6.46],
+  rice: [7.36, 7.64, 8.0, 8.24],
+  rise: [8.94, 9.2, 9.46, 9.7],
+  place: [10.2, 10.46, 10.94, 11.2],
+  people: [12.02, 12.28, 12.66, 12.92],
+  adda: [13.16, 13.42, 13.86, 14.1],
+  find: [14.36, 14.72, 15.18, 15.46],
+  end: [15.66, 16.0, 99, 100],
+  credit: [9.3, 9.6, 15.3, 15.56],
 };
 
 /** Hour of the day at each point of the scroll. */
 export const HOURS = [
   [0, 6.0], [0.5, 6.15], [1.0, 6.45], [1.42, 6.65], [1.86, 6.75], [2.7, 6.95], [3.2, 7.45], [3.92, 8.1], [4.6, 9.0], [5.3, 10.1], [5.92, 10.9],
-  [6.6, 11.9], [7.15, 12.75], [7.72, 13.3], [8.2, 14.2], [8.6, 15.4], [9.56, 16.4], [10.56, 17.0], [12.86, 17.35], [14.2, 17.6], [15.45, 18.4],
+  [6.6, 11.9], [7.15, 12.75], [7.72, 13.3], [8.2, 14.0], [8.6, 14.8], [9.56, 15.9], [10.56, 16.6], [12.86, 17.1], [14.9, 17.5], [16.2, 18.4],
 ];
 
 /** Haze: distance where it starts, density. On the counter the walls stand too close for any. */
@@ -41,7 +47,7 @@ export const HAZE = [[0, 3.6, 0.62], [0.55, 3.9, 0.5], [1.15, 14, 0.05], [2.9, 1
 export const PLACE = { k: -60, b: 0, p: 18.4, r: 32 };
 
 /** How far the drone has flown (see wadala/flight.js) at each point of the scroll. */
-export const FLIGHT = [[8.6, 0], [9.16, 0.62], [9.76, 1.42], [10.26, 2.16], [11.01, 2.78], [11.56, 3.36], [11.98, 3.8], [12.56, 4.44], [13.26, 5.2], [13.76, 5.82], [14.56, 6.62], [15.45, 7.6]];
+export const FLIGHT = [[8.6, 0], [9.16, 0.62], [9.76, 1.42], [10.26, 2.16], [11.01, 2.78], [11.56, 3.36], [11.98, 3.8], [12.56, 4.44], [13.2, 5.12], [13.86, 5.62], [14.5, 6.12], [15.3, 6.66], [16.2, 7.6]];
 
 const D = Math.PI / 180;
 
@@ -89,9 +95,9 @@ export function shots({ macro }) {
     // the second gap, already on the way up
     { s: 7.10, pass: 1.4, at: [(p + r) / 2 + 0.6, 0.9, 0.5], az: 9, el: 27, dist: 11.6, focus: 0.2, f: 0.014, size: [6.2, 3.4], wide: { w: 0.74, h: 0.84, x: 0.06, y: -0.05 }, tall: { w: 1.4, h: 0.55, x: 0, y: 0.05 } },
     // plate three, straight from above: rice, chole and the border between them, on the red table
-    { s: 7.50, at: [r - 0.02, 0.12, 0.2], az: -3, el: 66, dist: 12.2, focus: 0.3, f: 0.0095, size: [3.9, 3.6], wide: { w: 0.55, h: 0.86, x: 0.34, y: -0.08 }, tall: { w: 1.12, h: 0.52, x: 0, y: 0.05 } },
-    { s: 7.72, at: [r, 0.1, 0.2], az: 0, el: 76, dist: 12.6, focus: 0.3, f: 0.0095, size: [3.8, 3.7], wide: { w: 0.54, h: 0.84, x: 0.33, y: -0.07 }, tall: { w: 1.10, h: 0.52, x: 0, y: 0.05 } },
-    { s: 8.08, at: [r, 0.18, 0.2], az: 5, el: 82, dist: 12.4, focus: 0.3, f: 0.0095, size: [3.8, 3.7], wide: { w: 0.56, h: 0.88, x: 0.27, y: -0.03 }, tall: { w: 1.14, h: 0.54, x: 0, y: 0.04 } },
+    { s: 7.50, at: [r - 0.02, 0.12, 0.2], az: -3, el: 66, dist: 12.2, focus: 0.3, f: 0.0095, size: [3.9, 3.6], wide: { w: 0.55, h: 0.86, x: 0.52, y: -0.08 }, tall: { w: 1.12, h: 0.52, x: 0, y: 0.05 } },
+    { s: 7.72, at: [r, 0.1, 0.2], az: 0, el: 76, dist: 12.6, focus: 0.3, f: 0.0095, size: [3.8, 3.7], wide: { w: 0.54, h: 0.84, x: 0.48, y: -0.07 }, tall: { w: 1.10, h: 0.52, x: 0, y: 0.05 } },
+    { s: 8.08, at: [r, 0.18, 0.2], az: 5, el: 82, dist: 12.4, focus: 0.3, f: 0.0095, size: [3.8, 3.7], wide: { w: 0.56, h: 0.88, x: 0.38, y: -0.03 }, tall: { w: 1.14, h: 0.54, x: 0, y: 0.04 } },
     // and up, through the roof
     { s: ROOF, at: [r - 0.6, 2.6, 0.2], az: 8, el: 86, dist: 44, focus: 0, f: 0.004, size: [9, 9], wide: { w: 0.6, h: 0.84, x: 0, y: 0 }, tall: { w: 1.0, h: 0.6, x: 0, y: 0 }, free: true },
   ].map((key) => {

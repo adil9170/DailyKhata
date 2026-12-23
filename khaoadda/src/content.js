@@ -49,6 +49,9 @@ export const menu = [
     hi: 'छोले भटूरे',
     en: 'Chole Bhature',
     count: { hi: '२ भटूरे', en: '2 bhature' },
+    deck: 'The main character.',
+    story: 'Two bhature the size of your face, and a bowl of chole that has been on since before you woke up.',
+    how: ['Tear.', 'Scoop.', 'Onion.', 'Lemon.', 'Repeat.'], // one word at a time, while the camera leans over the bowl
     line: ['Two big bhature, garma garam chole,', 'onion and lemon. Our number one.'],
   },
   {
@@ -56,6 +59,8 @@ export const menu = [
     hi: 'छोले पूरी',
     en: 'Chole Puri',
     count: { hi: '५ पूरी', en: '5 puri' },
+    deck: 'The lighter cousin.',
+    story: 'Five small puri, same chole. You’ll tell yourself you’re stopping at three. Nobody has yet.',
     line: ['Five small puri, same chole.', 'The lighter cousin.'],
   },
   {
@@ -63,17 +68,28 @@ export const menu = [
     hi: 'छोले राइस',
     en: 'Chole Rice',
     count: null,
-    line: ['Rice on one side, chole on the other.', 'The one you eat with a spoon.'],
+    deck: 'The one with a spoon.',
+    story: 'Rice on one side, chole on the other. The best bite is on the border. And you can still go back to work after.',
+    line: ['Rice on one side, chole on the other.', 'The one with a spoon.'],
   },
 ];
 
 export const copy = {
-  hero: { title: 'Wadala’s other sunrise.', lead: `Chole bhature, hot from ${from}.` },
+  // the page replaces the lead with today's real sunrise (src/ui/now.js)
+  hero: { title: ['Wadala’s', 'other', 'sunrise.'], lead: ['The sun takes its time.', `Ours is up at ${clock(open, { half: false })}.`], what: `Chole bhature from ${from}` },
   reveal: {
-    title: ['That glow?', 'A bhatura.'],
-    lead: ['Wadala is still asleep.', 'One orange counter isn’t.', 'The kadhai is already hot.'],
+    title: [['That’s not', 'the sun.'], ['That’s', 'breakfast.']],
+    shout: { hi: 'फूल गया!', say: 'Phool gaya!', en: 'It puffed!' }, // stands in the scene in letters of dough
+    lead: 'It goes in flat, sinks, sulks for a second, and comes up round, golden and a little full of itself.',
   },
-  find: { title: ['Find the', 'orange counter.'], lead: 'By Wadala station, on the west side.' },
-  end: { title: 'See you at sunrise.', lead: 'Adda #1. Many more on the way.' }, // no word about the evening: it would read as a closing time
-  sheet: 'One chole, three ways.',
+  air: {
+    name: { hi: 'वडाळा', en: 'Wadala' }, // stands in the rail yard, as tall as its houses
+    rise: ['Every plate', 'has an address.'],
+    place: 'Old trees, salt pans, two kinds of trains, and one smell you can follow.',
+    people: 'Everyone down there is going somewhere. We’re the ten minutes in between.',
+    adda: { hi: 'अड्डा', say: 'adda, noun', text: 'The corner where everybody ends up. Ours is orange.' },
+  },
+  find: { title: ['Find the', 'orange counter.'], board: ['वडाळा रोड', 'Wadala Road'] }, // the board is the one on the platform
+  end: { title: ['See you', 'at sunrise.'], lead: 'Adda #1. Many more on the way.' }, // no word about the evening: it would read as a closing time
+  sheet: ['One chole,', 'three ways.'],
 };

@@ -48,16 +48,21 @@ export const dawn = (d = mumbai()) => sunrise(d.getUTCHours() < 12 ? d : new Dat
 
 export function keepTime() {
   const now = document.querySelector('[data-now]');
-  const fact = document.querySelector('[data-sunrise]');
-  const say = (el, html) => { if (el.innerHTML !== html) el.innerHTML = html; };
+  const lead = document.querySelector('[data-sunrise]');
+  const say = (el, html) => { if (el.innerHTML !== html) { el.innerHTML = html; el.dispatchEvent(new Event('said')); } };
+  const phrases = (...p) => p.map((l) => `<span class="own">${l}</span>`).join(' ');
+  let told = '';
   const tick = () => {
-    const { text, wait } = status();
-    const up = dawn();
+    const d = mumbai();
+    const { text, wait } = status(d);
+    const up = dawn(d);
+    const ours = clock(open, { half: false });
     const sun = clock(up, { full: true, half: false });
     say(now, wait ? `${text}<span class="more">, in ${wait}</span>` : text);
-    say(fact, wait
-      ? `<b>We open in ${wait}</b> <span>The sun is up at ${sun}.</span>`
-      : `<b>Sunrise at ${sun}</b> <span>${up > open ? `Ours is at ${clock(open, { half: false })}.` : site.tagline}</span>`);
+    // today's real sunrise, and from noon on the next one. For a few days in June it is as early as we are
+    const day = d.getUTCHours() < 12 ? 'Today' : 'Tomorrow';
+    const line = [`${day} the sun comes up at ${sun}.`, Math.round(up * 60) > Math.round(open * 60) ? `Ours is up at ${ours}.` : 'So does ours.'];
+    if (told !== line.join()) { told = line.join(); say(lead, phrases(...line)); }
   };
   tick();
   setInterval(tick, 15000);

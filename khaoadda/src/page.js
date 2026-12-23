@@ -9,10 +9,10 @@ import { Track } from './stage/track.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const from = `Open from ${clock(site.hours.open)}`;
-// White space a letter carries on its left, in em, for headline weight and width. Each headline line is pulled
+// White space a letter carries on its left, in em, in Eczar's heaviest weight. Each headline line is pulled
 // out by exactly that much, so that every edge on the left of the page is one straight line.
-const BEARING = { A: 0.010, B: 0.048, C: 0.033, D: 0.048, F: 0.048, M: 0.044, O: 0.033, P: 0.048, R: 0.048, S: 0.023, T: 0.021, W: 0.016, o: 0.029 };
-const lines = (t) => [].concat(t).map((l) => `<span class="ln" style="--o:-${BEARING[l[0]] ?? 0.03}em"><span>${esc(l)}</span></span>`).join(' ');
+const BEARING = { C: 0.008, E: 0.022, F: 0.022, O: 0.008, S: 0.048, T: 0.006, W: -0.004, a: 0.024, b: -0.024, h: 0.006, o: 0.008, s: 0.015, t: -0.004 };
+const lines = (t) => [].concat(t).map((l) => `<span class="ln" style="--o:${-(BEARING[l[0]] ?? 0)}em"><span>${esc(l)}</span></span>`).join(' ');
 /** A line in phrases, each kept in one piece (see content.js); and the same line as plain text. */
 const say = (t) => [].concat(t).map((p) => `<span class="own">${esc(p)}</span>`).join(' ');
 const plain = (t) => [].concat(t).join(' ');
@@ -41,16 +41,20 @@ const count = (m) => (m.count ? `<span class="count"><span lang="hi">${m.count.h
 /** One photograph of the 3D scene per shape of screen: phones on their side, slim phones, most phones, upright tablets, 16:10, the low window of a laptop, 16:9. */
 const still = (name, alt) => `<picture class="still"><source media="(min-aspect-ratio: 1/1) and (max-height: 480px)" srcset="/s/${name}-low.webp"/><source media="(max-aspect-ratio: 11/20)" srcset="/s/${name}-tall.webp"/><source media="(max-aspect-ratio: 7/10)" srcset="/s/${name}-short.webp"/><source media="(max-aspect-ratio: 1/1)" srcset="/s/${name}-tablet.webp"/><source media="(max-aspect-ratio: 33/20)" srcset="/s/${name}-mid.webp"/><source media="(min-aspect-ratio: 19/10)" srcset="/s/${name}-laptop.webp"/><img src="/s/${name}-wide.webp" alt="${esc(alt)}" loading="lazy" decoding="async" width="1600" height="900"/></picture>`;
 
+const deck = (hi, en) => `<p class="deck"><span class="ln"><span><b lang="hi">${hi}</b> ${esc(en)}</span></span></p>`;
+/** Where the scene spells the name in letters as tall as the bread, the page keeps it for everybody who cannot see them. */
 const dish = (m) => {
   const [first, ...rest] = m.en.split(' ');
   return `
   <section class="beat dish" id="${m.id}" data-beat="${m.id}" aria-labelledby="${m.id}-name">
     ${still(m.id, `${m.en}: ${plain(m.line)}`)}
-    <div class="copy">
-      <h2 id="${m.id}-name"><span class="hi" lang="hi"><span class="ln"><span>${m.hi}</span></span></span> <span class="en">${lines([first, rest.join(' ')])}</span></h2>
+    <div class="copy" data-say="${m.id}">
+      <h2 id="${m.id}-name"><span class="one">${esc(first)}</span> <span class="two ln"><span>${esc(rest.join(' '))}</span></span></h2>
+      ${deck(m.hi, m.deck)}
+      <p class="story">${esc(m.story)}</p>
       <p class="meta">${veg}${count(m) || kind}</p>
-      <p class="lead">${say(m.line)}</p>
     </div>
+    ${m.how ? `<p class="how" data-say="how">${m.how.map((w) => `<span class="ln"><span>${esc(w)}</span></span>`).join(' ')}</p>` : ''}
   </section>`;
 };
 
@@ -86,56 +90,60 @@ const body = `
 <main id="story">
   <section class="beat hero on" id="top" data-beat="hero" aria-labelledby="title">
     ${still('hero', 'A golden bhatura rising out of hot oil like the sun out of the sea')}
-    <div class="copy">
+    <div class="copy" data-say="hero">
       <h1 id="title">${lines(copy.hero.title)}</h1>
-      <p class="lead">${esc(copy.hero.lead)}</p>
-    </div>
-    <div class="facts">
-      <p class="fact" data-sunrise><b>${from}</b> <span>${esc(site.tagline)}</span></p>
-      ${place(esc(site.order))}
+      <p class="lead" data-sunrise>${say(copy.hero.lead)}</p>
+      <p class="fact"><b>${esc(copy.hero.what)}</b> <span>${esc(site.address.short.join(', '))}</span></p>
     </div>
   </section>
 
   <section class="beat reveal" id="kadhai" data-beat="reveal" aria-labelledby="reveal-title">
-    ${still('reveal', 'A bhatura puffing up in a black iron kadhai')}
-    <div class="copy">
-      <h2 id="reveal-title">${lines(copy.reveal.title)}</h2>
-      <p class="lead">${say(copy.reveal.lead)}</p>
+    ${still('reveal', `A bhatura puffing up in a black iron kadhai. Behind it, in letters of dough: ${copy.reveal.shout.say}`)}
+    <h2 class="joke" id="reveal-title">${copy.reveal.title.map((t, i) => `<span data-say="joke${i || ''}">${lines(t)}</span>`).join(' ')}</h2>
+    <div class="copy" data-say="reveal">
+      ${deck(copy.reveal.shout.hi, copy.reveal.shout.en)}
+      <p class="story">${esc(copy.reveal.lead)}</p>
     </div>
   </section>
   ${menu.map(dish).join('\n')}
 
+  <section class="beat air" id="wadala" data-beat="air" aria-labelledby="air-title">
+    ${still('air', 'Wadala from the air in the evening sun: rail yard, monorail station, houses and old trees')}
+    <h2 class="rise" id="air-title" data-say="rise">${lines(copy.air.rise)}</h2>
+    <p class="story place" data-say="place">${esc(copy.air.place)}</p>
+    <p class="story people" data-say="people">${esc(copy.air.people)}</p>
+    <p class="adda" data-say="adda"><b lang="hi">${copy.air.adda.hi}</b> <i>${esc(copy.air.adda.say)}</i> <span class="story">${esc(copy.air.adda.text)}</span></p>
+  </section>
+
   <section class="beat find" id="find" data-beat="find" aria-labelledby="find-title">
-    ${still('find', 'A plaster model of the streets around Wadala station with one orange shop')}
-    <div class="scrim" aria-hidden="true"></div>
-    <div class="copy">
+    ${still('find', 'The orange counter of Khao Adda under the monorail station at Wadala')}
+    <div class="copy" data-say="find">
       <h2 id="find-title">${lines(copy.find.title)}</h2>
-      <address><span class="where">${esc(copy.find.lead)}</span>${site.address.lines.map(esc).join('<br/>')}</address>
-      <div class="go-row">
-        <a class="go" href="${esc(site.maps.directions)}" ${out}>Get directions${arrow}</a>
-        <figure class="scan">${qr(site.maps.listing)}<figcaption>Scan to take<br/>the map along</figcaption></figure>
+      <div class="board">
+        <p class="stn" aria-hidden="true"><span lang="mr">${esc(copy.find.board[0])}</span><span>${esc(copy.find.board[1])}</span></p>
+        <address>${site.address.lines.map((l) => `<span class="own">${esc(l)}</span>`).join(' ')}</address>
+        <figure class="scan">${qr(site.maps.listing, { edge: 0, round: 0, ink: '#17120a', paper: 'none' })}<figcaption>Scan to take the map along</figcaption></figure>
       </div>
-      <p class="credit"><span>Map data </span>©&nbsp;<a href="https://www.openstreetmap.org/copyright" ${out}>OpenStreetMap contributors</a></p>
+      <p class="go-row"><a class="go" href="${esc(site.maps.directions)}" ${out}>Get directions${arrow}</a><span class="fact"><b>${from}</b> <span>${esc(site.order)}</span></span></p>
       ${links}
     </div>
   </section>
 
   <footer class="beat end" id="evening" data-beat="end">
-    ${still('end', 'The sun going down behind Wadala')}
-    <div class="scrim" aria-hidden="true"></div>
-    <a class="crest" href="#top" aria-label="${esc(site.name)}, back to sunrise">${logo({ cls: 'big', sun: 40 })}</a>
-    <div class="copy">
-      <p class="bye">${esc(copy.end.title)}</p>
-      <p class="more">${esc(copy.end.lead)}</p>
+    ${still('end', 'Dusk over Wadala. The lamps of the orange counter are on')}
+    <div class="copy" data-say="end">
+      <p class="bye">${lines(copy.end.title)}</p>
+      <p class="lead">${esc(copy.end.lead)}</p>
     </div>
-    <div class="facts">
+    <div class="facts" data-say="end">
       <p class="fact"><b>${from}</b> <span>${esc(site.order)}</span></p>
-      ${place(esc(copy.end.lead))}
+      ${place(road)}
     </div>
   </footer>
 </main>
 
-<div class="pin" data-pin aria-hidden="true"><span><b>${esc(site.name)}</b></span></div>
+<p class="chole" aria-hidden="true" data-say="chole"><span class="ln"><span>${esc(menu[0].en.split(' ')[0])}</span></span></p>
+<p class="credit" data-say="credit">Map data ©&nbsp;<a href="https://www.openstreetmap.org/copyright" ${out}>OpenStreetMap contributors</a>, <a href="https://sites.research.google/open-buildings/" ${out}>Google Open Buildings</a></p>
 <p class="hint" data-hint aria-hidden="true"><svg viewBox="0 0 30 12"><path d="M6 1 1 6l5 5M24 1l5 5-5 5M1.500 6h27" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>Drag to look around</p>
 
 <nav class="dock" aria-label="Quick links">
@@ -156,7 +164,7 @@ const body = `
 
 <dialog class="sheet" id="menu" aria-labelledby="sheet-title">
   <div class="sheet-in">
-    <h2 id="sheet-title" tabindex="-1" autofocus>${esc(copy.sheet)}</h2>
+    <h2 id="sheet-title" tabindex="-1" autofocus>${lines(copy.sheet)}</h2>
     <ul class="plates">
       ${menu.map((m) => `<li><a href="#${m.id}" data-go="${m.id}"><img src="/s/plate-${m.id}.webp" srcset="/s/plate-${m.id}.m.webp 640w, /s/plate-${m.id}.webp 1080w" sizes="(max-aspect-ratio: 1/1) 56vw, 400px" alt="" width="1080" height="810" loading="lazy" decoding="async"/><span class="names"><span class="hi" lang="hi">${m.hi}</span><span class="en">${esc(m.en)}</span>${count(m)}<span class="line">${say(m.line)}</span></span></a></li>`).join('\n      ')}
     </ul>
@@ -208,7 +216,7 @@ const head = `<title>${esc(site.title)}</title>
     <link rel="canonical" href="${site.url}" />
     <meta property="og:type" content="restaurant" />
     <meta property="og:site_name" content="${esc(site.name)}" />
-    <meta property="og:title" content="${esc(copy.hero.title)} ${esc(copy.hero.lead)}" />
+    <meta property="og:title" content="${esc(plain(copy.hero.title))} ${esc(plain(copy.hero.lead))}" />
     <meta property="og:description" content="${esc(site.description)}" />
     <meta property="og:url" content="${site.url}" />
     <meta property="og:image" content="${site.url}og.jpg" />

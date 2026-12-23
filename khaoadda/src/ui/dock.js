@@ -6,7 +6,7 @@ import { LOGO } from '../logo.js';
 import { clock } from '../clock.js';
 
 const D = Math.PI / 180;
-const NAMES = { hero: 'Sunrise', reveal: 'The kadhai', bhature: 'Chole Bhature', puri: 'Chole Puri', rice: 'Chole Rice', find: 'Find us', end: 'Sunset' };
+const NAMES = { hero: 'Sunrise', reveal: 'The kadhai', bhature: 'Chole Bhature', puri: 'Chole Puri', rice: 'Chole Rice', air: 'Wadala', find: 'Find us', end: 'Sunset' };
 
 export function dock({ hours, seek, go }) {
   const el = document.querySelector('.clock');

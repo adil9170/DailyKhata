@@ -17,7 +17,7 @@ const STREET = 130;
 /** Colour of each stretch of wall and of the letters in front of it, exactly as the eye should see them. */
 export const PAINT = {
   b: { wall: '#f5dcae', ink: '#c5300c', x: [PLACE.b - 22, PLACE.b + 5.8] },
-  p: { wall: '#f08a14', ink: '#fff0d6', x: [PLACE.p - 7.8, PLACE.p + 5.9] },
+  p: { wall: '#f08a14', ink: '#fff0d6', x: [PLACE.p - 8.3, PLACE.p + 5.9] },
   r: { wall: '#7d1a0e', ink: '#ffe2b0', x: [PLACE.r - 4.8, PLACE.r + 20] },
 };
 /** The painted table top the rice stands on: x from and to, y from and to. */

@@ -218,19 +218,27 @@ export class Stage {
     this.town?.stand(...(this.width >= this.seen ? WORD.wide : WORD.tall));
   }
 
+  /** Where the page keeps the word that stays while the dishes change. */
+  keep({ left, top, right, bottom }) {
+    if (this.free && Math.abs(this.free.right - right) < 1 && Math.abs(this.free.bottom - bottom) < 1) return;
+    this.free = { left, top, right, bottom }; if (this.set) this.lay();
+  }
+
   /**
    * The names are set like type on a page: from margin to margin of this very screen, at the moment their dish comes to rest.
    * From then on they are things in the room, and only the camera moves.
    */
   lay() {
     const { width: W, seen: H } = this; const out = {}; const v = new Vector3(); const wide = W >= H;
-    // name, chapter, height it may have, where its foot stands if it is painted flat, where it begins and ends
+    // name, chapter, height it may have, where its foot stands if it is painted flat, where it begins and ends. "Chole" stays above the first and
+    // the third and in front of the second; the third runs under the plate, but no further than its last letter can still be read
+    const kept = this.free ?? { right: W * 0.28, bottom: H * 0.29 };
     for (const [id, beat, tallest, base, from, to] of wide
-      ? [['b', 'bhature', 0.42, 0, EDGE, 1 - EDGE], ['p', 'puri', 0.42, 0, 0.255, 1 - EDGE], ['r', 'rice', 0.44, 0.655, EDGE, 1 - EDGE]]
+      ? [['b', 'bhature', 0.42, 0, EDGE, 1 - EDGE], ['p', 'puri', 0.42, 0, kept.right / W + 0.012, 1 - EDGE], ['r', 'rice', 0.44, 0.655, EDGE, 0]]
       : [['b', 'bhature', 0.42, 0, EDGE, 1 - EDGE], ['p', 'puri', 0.40, 0, EDGE, 1 - EDGE], ['r', 'rice', 0.36, 0.34, EDGE, 1 - EDGE]]) {
       const w = this.set.words[id]; const flat = id === 'r'; this.pose(BEATS[beat], true, 0);
       const px = (x, y, z) => { this.project(v.set(x, y, z), out); return { x: out.x, y: out.y }; };
-      const y0 = flat ? 1 : LETTERS; let x = PLACE[id] - 3; let y = y0; let k = 1; const left = W * from; const right = W * to;
+      const y0 = flat ? 1 : LETTERS; let x = PLACE[id] - 3; let y = y0; let k = 1; const left = W * from; const right = to ? W * to : px(PLACE[id] - 1.18, 0, 0.1).x;
       const at = (dx, up) => (flat ? px(x + dx, y + up, 0) : px(x + dx, y, up));
       const fit = (locked) => { for (let i = 0; i < 9; i++) {
         const mid = ((w.z0 + w.z1) / 2) * k; const len = (w.x1 - w.x0) * k; const a = at(0, mid).x; const b = at(len, mid).x;
@@ -584,35 +592,6 @@ export class Stage {
   front(out) {
     const f = (this.fv ??= new Vector3()).copy(this.camera.position).setX(this.camera.position.x - PLACE.b).setZ(0).setLength(1.504);
     return this.project(f.set(f.x + PLACE.b, f.y, 0.13), out);
-  }
-
-  /**
-   * Where the kadhai (black iron, deep oil) lies behind a strip of the page. For every column in `xs` it notes at which
-   * height the iron begins and at which the bhatura covers it again. The header asks, and its ink follows that line.
-   */
-  iron({ xs, top, end, from, to }) {
-    const { k } = this.sets;
-    if (!k?.group.visible) return false;
-    const { elements: P } = this.camera.projectionMatrix; const { elements: M } = this.camera.matrixWorld;
-    const c = this.camera.position;
-    const pan = (px, py) => {
-      const x = ((px / this.width) * 2 - 1 + P[8]) / P[0]; const y = (1 - (py / this.height) * 2 + P[9]) / P[5];
-      const dz = M[2] * x + M[6] * y - M[10];
-      if (dz > -0.01) return false;
-      const dx = M[0] * x + M[4] * y - M[8]; const dy = M[1] * x + M[5] * y - M[9];
-      return k.lip.some(([r, z]) => { const t = (z - c.z) / dz; return Math.hypot(c.x + dx * t - k.centre[0], c.y + dy * t - k.centre[1]) < r; });
-    };
-    const edge = (inside, px, a, b) => { // from outside to inside, somewhere between two heights
-      if (inside(px, a)) return a;
-      if (!inside(px, b)) return b;
-      for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (inside(px, m)) b = m; else a = m; }
-      return b;
-    };
-    let any = false;
-    for (let i = 0; i < xs.length; i++) { from[i] = edge(pan, xs[i], top, end); to[i] = end; any ||= from[i] < end; }
-    if (!any) return false;
-    if (this.s > 2.4) { const loaf = this.loaf(); for (let i = 0; i < xs.length; i++) to[i] = Math.max(from[i], edge(loaf, xs[i], top, end)); }
-    return true;
   }
 
   /** The outline of the bhatura in the oil as the lens sees it: how far it reaches from its middle in 90 directions. */

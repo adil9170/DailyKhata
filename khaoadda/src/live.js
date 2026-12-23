@@ -2,7 +2,6 @@
 import { Stage } from './stage/stage.js';
 import { BEATS, CUT, LENGTH, chapter } from './stage/timeline.js';
 import { clamp, smooth } from './stage/track.js';
-import { LOGO } from './logo.js';
 import { words } from './ui/copy.js';
 import { dock } from './ui/dock.js';
 import { rim } from './ui/rim.js';
@@ -13,22 +12,19 @@ export async function live() {
   const root = document.documentElement;
   const story = $('#story');
   const plate = $('#bhature .copy');
+  const chole = $('.chole');
   const canvas = $('#stage');
   const track = $('.track');
   const sky = $('.sky');
-  const crest = $('.crest');
-  const logo = $('.logo');
   const note = $('.now');
-  const bye = $('.end .copy');
-  const pin = $('[data-pin]');
   const hint = $('[data-hint]');
   const bar = $('.dock');
   const coarse = matchMedia('(pointer: coarse)').matches;
   const { small, insist } = window.opening; // decided in index.html
 
-  const say = words();
   const point = { x: 0, y: 0, front: true };
   let unit = 700;
+  const say = words(() => unit);
   let width = 0;
   let height = 0;
   let seen = 0; // height never covered by the browser's own bars: words and picture are laid out in it
@@ -55,7 +51,8 @@ export async function live() {
   const lvh = () => { const p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;height:100lvh;width:0'; document.body.append(p); const h = p.offsetHeight; p.remove(); return h || innerHeight; };
   // everything that hangs on the size of words
   function align() {
-    crest.w = crest.offsetWidth;
+    say.measure();
+    const c = chole.getBoundingClientRect(); stage.keep(c); // the lettering makes room for the word that stays
     gap = plate.getBoundingClientRect().top;
     // the invitation keeps one place per window, or it would jump while the camera moves. Wide windows: on the line of the dock,
     // below the opening hours, if both fit. Upright ones: at the end of the line under the name, or between plate and name
@@ -84,6 +81,7 @@ export async function live() {
   measure(true);
   addEventListener('resize', () => measure());
   document.fonts?.ready.then(align); // on a slow line the words arrive in another typeface first
+  $('[data-sunrise]').addEventListener('said', align);
 
   stage.read = () => {
     if (glide) {
@@ -111,7 +109,7 @@ export async function live() {
     }
     glide = { t0: performance.now(), ms: 900 + far * 650, a: scrollY / unit, b: s };
   }
-  const beatOf = (hash) => ({ top: 'hero', kadhai: 'reveal', evening: 'end' })[hash] ?? hash;
+  const beatOf = (hash) => ({ top: 'hero', kadhai: 'reveal', wadala: 'air', evening: 'end' })[hash] ?? hash;
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (!a || a.matches('[data-menu], [data-go]')) return;
@@ -190,7 +188,7 @@ export async function live() {
     say(s);
     tell(s, hour);
     set('turn', canTurn(s), (v) => canvas.classList.toggle('can-turn', v));
-    head.step(stage.ready && s > 1.4 && stage.melt < 1, stage.melt);
+    head.step();
     set('blocked', stage.ready && stage.blocked, (v) => {
       canvas.classList.toggle('dip', v);
       root.classList.toggle('wait', v);
@@ -209,12 +207,7 @@ export async function live() {
     // and to show what it means, the plate turns a little by itself, once
     if (q > 0.98 && Math.abs(stage.goal - s) < 0.01) { const before = shown; shown += dt; if (before < 0.9 && shown >= 0.9) stage.spin.vaz = -0.62; }
 
-    // one mark at a time: the header clears before the big one comes up with the dusk
-    const clear = 1 - smooth(14.76, 14.98, s);
-    set('logo', clear.toFixed(2), (v) => { logo.style.opacity = v; logo.style.visibility = v > 0 ? '' : 'hidden'; });
-    set('note', (clear * smooth(0.62, 0.86, s)).toFixed(2), (v) => { note.style.opacity = v; });
-    const e = smooth(14.96, 15.3, s);
-    set('crest', e.toFixed(3), (v) => { crest.style.opacity = v; });
+    set('note', smooth(0.62, 0.86, s).toFixed(2), (v) => { note.style.opacity = v; }); // the first screen says it in larger letters
   }
 
   let covering;
