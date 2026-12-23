@@ -60,7 +60,7 @@ const contact = [
   site.instagram && `<a class="link" href="${esc(site.instagram)}" ${out}>Instagram</a>`,
 ].filter(Boolean).join('');
 const links = orders || contact ? `<p class="links">${orders}${contact}</p>` : '';
-const road = esc(site.address.lines.slice(1).join(', '));
+const road = esc(site.address.lines.slice(1).join(', ')).replace(/ (?=\d{6}$)/, '&nbsp;'); // the pin code stays with its city
 const arrow = '<svg class="ne" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M3.4 2H10v6.6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
 /** Where: the shop on one line where there is room, over two lines on a phone. */
 const place = (line) => `<p class="fact"><b>${esc(site.address.short[0])}<i>, ${esc(site.address.short[1])}</i></b> <span class="alt">${esc(site.address.short[1])}</span> <span class="wide">${line}</span></p>`;
