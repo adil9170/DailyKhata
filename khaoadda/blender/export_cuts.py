@@ -9,6 +9,10 @@ def neutral(c):
 def srgb(o): return np.where(o<.0031308,o*12.92,1.055*np.maximum(o,1e-9)**(1/2.4)-.055)
 def lin(h): c=np.array([int(h[i:i+2],16) for i in (1,3,5)])/255; return np.where(c<.04045,c/12.92,((c+.055)/1.055)**2.4)
 BOWL={'b':(.663,.617,.158,.126),'p':(.536,.617,.158,.126)}      # where the chole is: middle and half axes, in parts of the picture
+def white(C,w,h,W):
+    """rice as white as on the live plate: on cream paper it would otherwise look grey"""
+    if w!='r': return 1.
+    x=(np.mgrid[0:h,0:W][1]+.5)/W; m=C.max(-1); sat=(m-C.min(-1))/np.maximum(m,1e-6); t=np.clip((.42-sat)/.14,0,1)*np.clip((.52-x)/.03,0,1); t=cv2.GaussianBlur(t.astype(np.float32),(0,0),1.6)[...,None]; r=m/np.percentile(m[t[...,0]>.9],80); d=np.clip((.95-r)/.45,0,1)[...,None]; return 1+t*(np.array([1.14,1.135,1.12])*(1-d)+np.array([1.17,1.10,1.0])*d-1)      # its shaded side takes warmth from the chole next to it
 def golden(C,w,h,W):
     """the chole of the live plates: turmeric before tomato (materials.js multiplies its colour in the same way)"""
     if w=='e': return 1.
@@ -24,7 +28,7 @@ for w,name in (('b','bhature'),('p','puri'),('r','rice'),('e','empty')):
     solid=np.clip((C.max(-1)/np.maximum(A,1e-4)-.004)/.02,0,1)                        # shadow = black with alpha; food never is
     y,x=np.mgrid[0:h,0:W]; e=np.minimum.reduce([(x+.5)/W,1-(x+.5)/W,(y+.5)/h,1-(y+.5)/h]); k=np.clip(e/.13,0,1); k=k*k*(3-2*k)
     sh=np.clip((A-.03)/(1-.03),0,1)*.80*k; A2=A*solid+sh*(1-solid)
-    C=C*golden(C,w,h,W)
+    C=C*golden(C,w,h,W)*white(C,w,h,W)
     c=srgb(np.clip(neutral(np.maximum(C/np.maximum(A,1e-4)[...,None]*E,0)),0,1)); c=c*solid[...,None]+np.array([42,18,6])/255*(1-solid[...,None])
     p=np.dstack([c*A2[...,None],A2]).astype(np.float32)
     ys,xs=np.where(solid*A>.5); print(name,'food box',round(xs.min()/W,3),round(xs.max()/W,3),round(ys.min()/h,3),round(ys.max()/h,3))

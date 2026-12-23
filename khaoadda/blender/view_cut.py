@@ -1,3 +1,4 @@
+"""reads the renders (OpenEXR) and lays them over a colour to look at"""
 import numpy as np,cv2,OpenEXR
 def exr(p):
     f=OpenEXR.File(p); c=f.channels(); k=[q for q in ('RGBA','ViewLayer.Combined.RGBA','Combined.RGBA') if q in c]

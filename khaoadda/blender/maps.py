@@ -1,4 +1,4 @@
-"""colour, relief and roughness maps straight from the models. usage: maps.py job   (B9 B5 H P7 P8 P9 chick gb gr garnish plaster dapple)"""
+"""colour, relief and roughness maps straight from the models. usage: maps.py job   (B9 B5 H P7 P8 P9 chick gb gr garnish plaster)"""
 import sys,time,json; t=time.time()
 from webio import *
 import food as F2
@@ -40,15 +40,4 @@ elif J=='plaster':
         for i in range(o): q=np.stack([np.cos(u)*f/6.28*2,np.sin(u)*f/6.28*2,np.cos(v)*f/6.28*2+sd],-1); q2=np.stack([np.sin(v)*f/6.28*2+sd*3,q[...,0]*.7+11,q[...,1]*.7+q[...,2]],-1); s=s+a*(perlin(q+i*7)+perlin(q2+i*13))*.7; tt+=a; a*=.5; f*=2.03
         return s/tt
     h=tn(6,4,3)*.55+.30*tn(34,3,9)+.30*tn(110,2,5); d=np.random.RandomState(3).normal(size=(T,T)); from scipy.ndimage import gaussian_filter as gf; pores=np.clip(gf(d,1.6,mode='wrap')/gf(d,1.6,mode='wrap').std()-2.2,0,2); h=h-.16*pores; dx=np.roll(h,-1,1)-np.roll(h,1,1); dy=np.roll(h,-1,0)-np.roll(h,1,0); img('plaster',np.stack([np.clip(.5+h*.40,0,1),np.clip(.5+dx*2.0,0,1),np.clip(.5+dy*2.0,0,1)],-1),82)
-elif J=='dapple':
-    """sunlight that has come through a neem tree: the gaps throw round images of the sun. tiles, 0 shade .. 1 sun"""
-    T=512; rs=np.random.RandomState(12); a=np.ones((T,T),np.float32); import cv2
-    for k in range(150):                                                       # twigs with leaflets on both sides
-        x,y,an=rs.uniform(0,T),rs.uniform(0,T),rs.uniform(0,2*np.pi); L=rs.uniform(46,92); n=rs.randint(5,9)
-        for i in range(n):
-            for sd in (-1,1):
-                q=i/n; cx,cy=x+np.cos(an)*L*q,y+np.sin(an)*L*q; b=an+sd*rs.uniform(.7,1.1); l=rs.uniform(13,22)*(1-.35*q); c=(cx+np.cos(b)*l*.55,cy+np.sin(b)*l*.55)
-                for ox in (-T,0,T):
-                    for oy in (-T,0,T): cv2.ellipse(a,(int((c[0]+ox)*16),int((c[1]+oy)*16)),(int(l*.55*16),int(l*.17*16)),float(np.degrees(b)),0,360,0.,-1,cv2.LINE_AA,4)
-    y,x=np.mgrid[-11:12,-11:12]; d=np.clip(9.5-np.hypot(x,y),0,1).astype(np.float32); d/=d.sum(); b=cv2.filter2D(np.tile(a,(3,3)),-1,d)[T:2*T,T:2*T]; far=cv2.GaussianBlur(np.tile(a,(3,3)),(0,0),17)[T:2*T,T:2*T]; o=np.clip(b*.62+far*.38,0,1); o=(o-o.min())/(np.percentile(o,99)-o.min()); s=cv2.resize(np.clip(o,0,1),(256,256),interpolation=cv2.INTER_AREA); img('dapple',np.repeat(s[...,None],3,-1),80,False); print('mean',s.mean())
 json.dump(sizes,open(f'sizes_{J}.json','w')); print(J,round(time.time()-t,1),'s',{k:f'{v/1e3:.0f}K' for k,v in sizes.items()},flush=True)

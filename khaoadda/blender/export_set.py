@@ -143,7 +143,7 @@ if W in 'bpr':
     # ------------------------------------------------ the name, the counter's shadows, the ledge (one set of files for wide screens, one for upright ones)
     for t in 'LS':
         if f'floor{t}_0' in Z:
-            tl=[clean_floor(f32(f'floor{t}_{k}')) for k in range(len(J['steps']))]+([clean_floor(f32(f'floor{t}_np'))] if has(f'floor{t}_np') else []); sheet(f'{W}_floor{t}',tl,1.16,80)
+            tl=[clean_floor(f32(f'floor{t}_{k}')) for k in range(len(J['steps']))]+([clean_floor(f32(f'floor{t}_np'))] if has(f'floor{t}_np') else []); sheet(f'{W}_floor{t}',tl,1.16,80,mobile=t=='S')
             sheet(f'{W}_ledge{t}',[clean_ledge(f32(f'ledge{t}_{i}')) for i in (0,1)],1.3,84,False)
         if f'name{t}_s0' in Z:
             P=Pack2(); o=J['objects']['name'+t]; V,F=Z[f'name{t}_pos'],Z[f'name{t}_idx']; P.mesh('name'+t,'name',V,F,o['matrix'],uv=(Z[f'name{t}_uv'],'uv')).update(width=round(o['width'],4),z=o['z']); P.write(f'{W}{t}.bin'); light(f'{W}_name{t}',soft_floor(f32(f'name{t}_s0')),soft_floor(f32(f'name{t}_s1')),q=84,mobile=False)

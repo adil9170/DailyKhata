@@ -4,7 +4,9 @@ dist/
 .dev.vars
 
 # Blender: raw light, test renders and the Python environment
+blender/maps/
 blender/bake/
 blender/out/
 blender/venv/
+blender/sizes*.json
 __pycache__/

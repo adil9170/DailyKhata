@@ -1,31 +1,52 @@
 # How the 3D was made
 
 Everything the site shows in 3D is modelled, lit and exported by these scripts, with Blender 5.3 as a
-Python module (Cycles on the processor, no graphics card needed).
+Python module. Cycles runs on the processor: no graphics card is needed.
 
 ```bash
 python3.13 -m venv venv && . venv/bin/activate
 pip install bpy==5.3.1 oidn numpy scipy opencv-python-headless pillow fonttools brotli uharfbuzz shapely OpenEXR
 ```
 
-Run from this folder. `bake/` (large, not in git) keeps the raw light; the exporters turn it into the
-small files in `../public/a`.
+Run everything from this folder. Colour and relief go to `maps/`, raw light to `bake/`, renders to `out/`.
+These stay out of git. The exporters turn them into the small files in `../public/a`.
 
-| Scene | Bake the light | Export |
+## From nothing to the finished files, in this order
+
+| Step | Make | Send to the site |
 | --- | --- | --- |
-| Kadhai, 6 AM | `bake_hero.py` | `export_scene.py k` |
-| Chole Bhature / Puri / Rice | `bake_set.py b`, `p`, `r` | `export_set.py b`, `p`, `r` |
-| Wadala model | `bake_city.py` | `export_scene.py c` |
-| Colour and surface maps | – | `maps.py B1 B5 H P1 P2 P3 chick gb gr plaster` (one at a time) |
-| Blurred foreground (steel jug, coriander) | `cut.py jug 960 72 cut_jug.exr`, `cut.py leaf 1280 48 cut_leaf.exr` | `export_near.py` |
-| Menu pictures, and the empty plate of the 404 page | `cut.py b 1080 56 cut_b.png` (also `p`, `r`, `e`) | `export_cuts.py` |
+| 1. Colour, relief, roughness | `maps.py` with `chick`, `gb`, `gr`, `garnish`, `plaster`, `P7`, `P8`, `P9`, `H`, `B9`, `B5`, one at a time | `ship_maps.py` |
+| 2. How the bread comes to rest | `phys.py b`, `phys.py p`, then `fall.py` for the five puri that drop | read by step 4 |
+| 3. Light of the opening, 6 AM | `bake_opening.py` | `export_set.py k` |
+| 4. Light of the three dishes | `bake_set.py b bread,food,metal,name,floor`, the same with `p`, then `bake_set.py r food,metal,rice,name,floor` | `export_set.py b`, `p`, `r` |
+| 5. Light of the open counter through the day | `bake_day.py` | `export_day.py` |
+| 6. The streets of Wadala, 5 PM to sunset | `bake_city.py` | `export_city.py` |
+| 7. The jug and the coriander close to the lens | `near.py jug 900 160`, `near.py leaf 1280 96` | `export_near.py` |
+| 8. Plates of the menu and of the 404 page | `cut.py b 1280 64`, also `p`, `r`, `e` | `export_cuts.py` |
 
-A quick low-quality bake: add a quality, for example `bake_set.py b 0.25`.
+Then `node tools/stills.mjs` in the folder above, so that the photographs match the scenes again.
 
-- `foodlib.py` builds the food: blistered bread, chickpeas, gravy, onion, lemon, coriander, rice.
-- `world.py` holds the light of the day. `../src/stage/day.js` uses the same table, so the reflections
-  drawn live always agree with the baked light. Change both together.
-- `phys.py` lets the bread settle on the plate; the five puri on the site replay that recording.
-- `osm.py`, `city.py` turn OpenStreetMap data (`data/osm.json.gz`) into the plaster model.
+Steps 2 and 4 depend on step 1, the rest is independent. The parts of step 4 can also be made one by one,
+each writes its own file. For a quick look add a quality at the end, for example `bake_set.py p food 0.25`.
+`TH=2` limits a script to two processor cores, `BKDIR` names another folder for the light. With two scripts
+side by side at `TH=2`, all the light together took about an hour and a half on four cores.
+
+## What is where
+
+**The food.** `food.py` holds bread, chickpeas, gravy, rice, onion and lemon, all measured in real
+centimetres. `lay.py` seats the coriander on the rice and tidies the grains, `dishes.py` puts the three
+dishes together, `finish.py` adds the last touches that do not change how light falls.
+
+**The set.** `counter.py` is the counter, the low plaster wall and **the light of the day**: one table of
+hours. `../src/stage/day.js` uses the same table, so what is drawn live agrees with what was baked. Change
+both together. `letters.py` turns the Hindi names into plaster, `opening.py` and `pan.py` are the kadhai.
+
+**The streets.** `osm.py` reads the OpenStreetMap extract in `data/`, `city.py` builds the plaster model
+at 1:400, `city_bl.py` lights it, `paths.py` lays the way of trains and taxis.
+
+**The way to the browser.** `kit.py` makes the light versions of every object, `bakelib.py` and
+`oidnlm.py` bake and clean the light, `rice_fit.py` gives every grain its own, `pack.py` and `webio.py`
+write the files that `../src/stage/unpack.worker.js` opens. `bake_strip.py` and `fit_strip.py` measured
+how the counter darkens towards the wall; the result stands in `../src/stage/materials.js`.
 
 Units: 1 = 10 cm, z points up.

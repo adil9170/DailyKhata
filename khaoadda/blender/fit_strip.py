@@ -1,3 +1,4 @@
+"""fits the four numbers with which the site darkens the counter towards the low wall. They stand in ../src/stage/materials.js"""
 import json,numpy as np
 from scipy.optimize import least_squares
 from counter import day,LEDGE
