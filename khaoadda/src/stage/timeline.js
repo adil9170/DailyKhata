@@ -63,8 +63,8 @@ export function shots({ macro }) {
     // ---- before the cut: the kadhai
     { s: 0, at: [k, 0, oil + 0.60], az: 0, el: -4.2, dist: 3.96, focus: 0.8, f: 0.0045, size: [2.95, 2.2], wide: { w: 0.42, h: 0.68, x: 0, y: -0.27 }, low: { size: 0.86, y: -0.055 }, tall: { w: 0.80, h: 0.36, x: 0, y: -0.20 } },
     { s: 0.62, at: [k, 0, oil + 0.60], az: 1.5, el: 1.5, dist: 3.9, focus: 0.8, f: 0.006, size: [2.95, 2.2], wide: { w: 0.46, h: 0.76, x: 0.04, y: -0.16 }, tall: { w: 0.90, h: 0.4, x: 0, y: -0.04 } },
-    { s: 1.42, at: [k + 0.05, -0.75, oil - 0.05], az: 7, el: 43, dist: 10.6, focus: 0.2, f: 0.012, size: [7.9, 6.6], wide: { w: 0.57, h: 1.04, bleed: 0.14, y: -0.03 }, tall: { w: 1.02, h: 0.49, x: 0, y: 0.363 }, whole: { w: 0.72, h: 0.44, x: 0.04, y: 0.43 } },
-    { s: 2.12, at: [k + 0.05, -0.65, oil - 0.02], az: 3, el: 45, dist: 9.9, focus: 0.2, f: 0.012, size: [7.4, 6.2], wide: { w: 0.57, h: 1.04, bleed: 0.13, y: -0.03 }, tall: { w: 1.04, h: 0.5, x: 0, y: 0.363 }, whole: { w: 0.72, h: 0.44, x: 0.04, y: 0.43 } },
+    { s: 1.42, at: [k + 0.05, -0.75, oil - 0.05], az: 7, el: 43, dist: 10.6, focus: 0.2, f: 0.012, size: [7.9, 6.6], wide: { w: 0.57, h: 1.04, bleed: 0.14, y: -0.03 }, low: { size: 0.96, y: -0.12 }, tall: { w: 1.02, h: 0.49, x: 0, y: 0.363 }, whole: { w: 0.72, h: 0.44, x: 0.04, y: 0.43 } },
+    { s: 2.12, at: [k + 0.05, -0.65, oil - 0.02], az: 3, el: 45, dist: 9.9, focus: 0.2, f: 0.012, size: [7.4, 6.2], wide: { w: 0.57, h: 1.04, bleed: 0.13, y: -0.03 }, low: { size: 0.94, y: -0.13 }, tall: { w: 1.04, h: 0.5, x: 0, y: 0.363 }, whole: { w: 0.69, h: 0.42, x: 0.04, y: 0.44 } },
     { s: CUT, macro: 'a', hold: true },
     // ---- after the cut: the counter
     { s: CUT, macro: 'b', hold: true, cut: true },
