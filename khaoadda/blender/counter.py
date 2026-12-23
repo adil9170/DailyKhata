@@ -36,7 +36,7 @@ def lime(name,col=STONE,rough=.66,spec=.32):
     m=M(name); m.set(Base_Color=tuple(hexl(col)),Roughness=rough,Specular_IOR_Level=spec); return m
 LEDGE=dict(y=2.24,h=.48,d=1.10,r=.055)
 NAME={'b':(.80,.62),'p':(.80,.62),'r':(.72,.60)}; NAMEX={'b':.16,'p':.16,'r':-.06}
-XEND=18.35; PLACE={'b':0.,'p':7.5,'r':15.}
+XEND=22.3; PLACE={'b':0.,'p':9.65,'r':18.95}
 def ledge_profile(n=10):
     """front foot, face, rounded edge, top, rounded edge, back. (y,z)"""
     y0,h,d,r=[LEDGE[k] for k in 'yhdr']; a=np.linspace(0,np.pi/2,n); f=.022                                    # f: a small cove where it meets the counter
@@ -52,15 +52,13 @@ def ledge_mesh(x0,x1,nx,na=24):
     p=ledge_profile(); h=LEDGE['d']/2; ym=LEDGE['y']+h; k=np.where(p[:,0]<=ym+1e-6)[0]; q=np.vstack([p[k],[[ym,LEDGE['h']]]]); off=ym-q[:,0]; c,n=ledge_path(x0,x1,nx,na); P=np.stack([c[:,None,0]+n[:,None,0]*off,c[:,None,1]+n[:,None,1]*off,np.broadcast_to(q[:,1],(len(c),len(q)))],-1); return P,q
 def ledge(mt,x0=-30,x1=XEND-.55,nx=121):
     P,q=ledge_mesh(x0,x1,nx); B=P[:nx].copy(); B[...,1]=2*(LEDGE['y']+LEDGE['d']/2)-B[...,1]; o=mesh('ledge',P,tube_faces(*P.shape[:2])[:,::-1]); o.data.materials.append(mt['stone'].m); b=mesh('ledgeback',B,tube_faces(*B.shape[:2])); b.data.materials.append(mt['stone'].m); return o,b
-TUMBLER=smooth_profile([(.0001,.0),(.22,.0),(.285,.008),(.300,.030),(.318,.30),(.345,.80),(.372,1.120),(.384,1.142),(.394,1.136),(.392,1.118),(.364,.80),(.336,.30),(.318,.02),(.300,-.012),(.22,-.02),(.0001,-.02)],110)
 KATORI=np.array(KAT)*[.80,.86]
-def props(mt,which='gk',dx=0.):
-    """what stands ready on the ledge between two dishes: water glasses, bowls"""
-    h=LEDGE['h']; o=[]; inv=lambda P,z:np.c_[P[:,0],z-P[:,1]][::-1]
-    if 'g' in which:
-        for i,(x,y) in enumerate(((3.36,2.86),(4.16,2.92),(3.80,2.56))): q=add_lathe(f'glass{i}',inv(TUMBLER,1.142),mt['bowl'],96); q.location=(x+dx,y,h); o.append(q)
-    if 'k' in which:
-        for i,(x,y,z,s) in enumerate(((10.92,2.80,0,1.),(10.92,2.80,.105,1.),(10.92,2.80,.21,1.),(10.92,2.80,.315,1.),(11.98,2.76,0,1.),(11.98,2.76,.105,1.))): q=add_lathe(f'kat{i}',inv(KATORI,KATORI[:,1].max()),mt['bowl'],96); q.location=(x+dx,y,h+z); o.append(q)
+# names at the back, food in the middle, tableware at the front: bowls between puri and rice, where only the ride past sees them. x, y (from the puri), how many
+STACKS=((3.74,-1.25,4),(4.42,-2.08,2)) # x, y seen from the puri, and how many: the only place on the counter no resting view reaches
+def props(mt):
+    o=[]; inv=lambda P,z:np.c_[P[:,0],z-P[:,1]][::-1]
+    for i,(x,y,n) in enumerate(STACKS):
+        for j in range(n): q=add_lathe(f'kat{i}{j}',inv(KATORI,KATORI[:,1].max()),mt['bowl'],96); q.location=(PLACE['p']+x,y,.105*j); o.append(q)
     return o
 def placed(fn,dx):
     a=set(bpy.context.scene.objects); fn()
@@ -83,7 +81,7 @@ def ground3(mt,L=60): o=mesh('ground',[(-L,-L,0),(L,-L,0),(L,L,0),(-L,L,0)],[(0,
 def sitecam(at,az,el,dist,size,f,aspect):
     """same framing rule as timeline.js: a box of `size` fills w x h of the screen with its middle at x,y"""
     w,h=size; tan=max(h/2/dist/f['h'],w/2/dist/(f['w']*aspect)); a,e=math.radians(az),math.radians(el); o=np.array([math.sin(a)*math.cos(e),-math.cos(a)*math.cos(e),math.sin(e)]); c=cam(np.array(at)+o*dist,at,50); d=c.data; d.sensor_fit='HORIZONTAL'; d.sensor_width=36; d.lens=36/(2*tan*aspect); d.shift_x=-f['x']*.5; d.shift_y=-f['y']*.5/aspect; return c
-VIEWS={'bp':dict(at=(3.9,.45,.5),az=13,el=27,dist=9.4,size=(6.6,3.0),f=dict(w=.78,h=.8,x=.12,y=0)),'pr':dict(at=(11.4,.45,.35),az=4,el=31,dist=9.8,size=(6.4,3.0),f=dict(w=.78,h=.84,x=.1,y=0)),'rc':dict(at=(20.2,1.8,.25),az=-46,el=22,dist=9.6,size=(8,4.4),f=dict(w=.8,h=.8,x=.1,y=0)),
+VIEWS={'bp':dict(at=(4.975,.45,.5),az=13,el=27,dist=9.4,size=(7.4,3.0),f=dict(w=.78,h=.8,x=.12,y=0)),'pr':dict(at=(14.3,.45,.35),az=4,el=31,dist=9.8,size=(7.0,3.0),f=dict(w=.78,h=.84,x=.1,y=0)),'rc':dict(at=(24.15,1.8,.25),az=-46,el=22,dist=9.6,size=(8,4.4),f=dict(w=.8,h=.8,x=.1,y=0)),
        'b':dict(at=(0.04,.1,.5),az=2,el=25,dist=7.8,size=(4.2,2.5),f=dict(w=.61,h=.80,x=.34,y=-.07)),'p':dict(at=(.02,.1,.43),az=-3,el=28,dist=8.0,size=(4.2,2.5),f=dict(w=.61,h=.80,x=.34,y=-.07)),'r':dict(at=(.0,.30,.36),az=1,el=35,dist=8.2,size=(3.7,2.75),f=dict(w=.56,h=.80,x=.30,y=-.03)),
        'bt':dict(at=(0.04,.1,.5),az=2,el=22.5,dist=7.8,size=(4.4,2.5),f=dict(w=1.06,h=.52,x=0,y=.25))}
 HOUR={'b':(8.1,9.2),'p':(10.9,12.0),'r':(13.3,14.6)}

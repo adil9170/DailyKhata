@@ -20,7 +20,7 @@ import { CUT, HAZE, HOURS, LENGTH, PLACE, frame, shots } from './timeline.js';
 
 const UP = new Vector3(0, 0, 1);
 const MELT = 0.05; // half-width of the dissolve at the match cut, in screens
-const WALL = { from: -30, to: 17.8 }; // the low wall behind the dishes: where it starts, where its round end begins
+const WALL = { from: -30, to: PLACE.r + 2.8 }; // the low wall behind the dishes: where it starts, where its round end begins
 
 /** What draws the picture, as far as the browser will say. */
 function chip(gl) {

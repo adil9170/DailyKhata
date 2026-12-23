@@ -46,7 +46,7 @@ export async function dish({ id, x, tex, mats, shared, small, narrow }) {
       const origin = new Vector3(x + m.matrix[12], m.matrix[13], m.matrix[14]);
       return add(m, mats.metal({ ...(await pair(m.name, false, false)), ...(plate ? BRONZE : STEEL), origin, np }), turned(m.rows, around));
     },
-    /** What stands ready on the wall is only passed by: one hour of light is enough for it. */
+    /** The bowls at the front of the counter are only passed by: one hour of light is enough for them. */
     async props(m) {
       const { base, eye, scale } = head.props;
       const l = await tex.get(`${id}_props`, { half: true });

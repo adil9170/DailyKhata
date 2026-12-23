@@ -16,7 +16,7 @@ These stay out of git. The exporters turn them into the small files in `../publi
 | Step | Make | Send to the site |
 | --- | --- | --- |
 | 1. Colour, relief, roughness | `maps.py` with `chick`, `gb`, `gr`, `garnish`, `plaster`, `P7`, `P8`, `P9`, `H`, `B9`, `B5`, one at a time | `ship_maps.py` |
-| 2. How the bread comes to rest | `phys.py b`, `phys.py p`, then `fall.py` for the five puri that drop | read by step 4 |
+| 2. How the five puri fall into their places | `fall.py`, again whenever a puri in `dishes.py` is moved | read by `export_set.py p` |
 | 3. Light of the opening, 6 AM | `bake_opening.py` | `export_set.py k` |
 | 4. Light of the three dishes | `bake_set.py b bread,food,metal,name,floor`, the same with `p`, then `bake_set.py r food,metal,rice,name,floor` | `export_set.py b`, `p`, `r` |
 | 5. Light of the open counter through the day | `bake_day.py` | `export_day.py` |
@@ -26,7 +26,7 @@ These stay out of git. The exporters turn them into the small files in `../publi
 
 Then `node tools/stills.mjs` in the folder above, so that the photographs match the scenes again.
 
-Steps 2 and 4 depend on step 1, the rest is independent. The parts of step 4 can also be made one by one,
+Step 4 depends on step 1, the rest is independent. The parts of step 4 can also be made one by one,
 each writes its own file. For a quick look add a quality at the end, for example `bake_set.py p food 0.25`.
 `TH=2` limits a script to two processor cores, `BKDIR` names another folder for the light. With two scripts
 side by side at `TH=2`, all the light together took about an hour and a half on four cores.
@@ -39,7 +39,10 @@ dishes together, `finish.py` adds the last touches that do not change how light 
 
 **The set.** `counter.py` is the counter, the low plaster wall and **the light of the day**: one table of
 hours. `../src/stage/day.js` uses the same table, so what is drawn live agrees with what was baked. Change
-both together. `letters.py` turns the Hindi names into plaster, `opening.py` and `pan.py` are the kadhai.
+both together. Names stand at the back, food in the middle, tableware at the front, where only the ride from
+one plate to the next passes it. The plates stand far enough apart that a resting view never shows its
+neighbour: `PLACE` here and in `../src/stage/timeline.js`. `letters.py` turns the Hindi names into plaster,
+`opening.py` and `pan.py` are the kadhai.
 
 **The streets.** `osm.py` reads the OpenStreetMap extract in `data/`, `city.py` builds the plaster model
 at 1:400, `city_bl.py` lights it, `paths.py` lays the way of trains and taxis.

@@ -24,7 +24,8 @@ export function words() {
       b.lines.forEach((line, i) => {
         const k = n > 1 ? i / (n - 1) : 0;
         const t0 = outCubic(clamp((s - a - (z - a) * 0.4 * k) / ((z - a) * 0.6)));
-        const t1 = inCubic(clamp((s - c - (d - c) * 0.3 * k) / ((d - c) * 0.7)));
+        // last in, first out: the details go first, the headline stays longest and leaves in one piece
+        const t1 = inCubic(clamp((s - c - (d - c) * 0.3 * (line.masked ? 1 : 1 - k)) / ((d - c) * 0.7)));
         const key = Math.round((t0 - t1) * 2000);
         if (key === line.key) return;
         line.key = key;

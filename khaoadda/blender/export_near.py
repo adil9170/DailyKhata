@@ -17,5 +17,5 @@ j=exr('out/cut2_jug.exr').astype(np.float32); h,w=j.shape[:2]; j[...,3]=np.clip(
 y,x=np.mgrid[0:h,0:w]; e=np.minimum.reduce([x/w,1-x/w,y/h,1-y/h]); f=np.clip(e/.13,0,1); f=f*f*(3-2*f); j*=f[...,None].astype(np.float32)
 j=cv2.GaussianBlur(j,(0,0),1.6); j=cv2.resize(j,(640,576),interpolation=cv2.INTER_AREA); sj=save('near_jug',j[...,:3],j[...,3],86)
 l=exr('out/cut2_leaf.exr').astype(np.float32); l[...,3]=np.clip(l[...,3],0,1); l=cv2.filter2D(l,-1,disc(9.),borderType=cv2.BORDER_CONSTANT); l=cv2.resize(l,(640,160),interpolation=cv2.INTER_AREA); sl=save('near_leaf',l[...,:3],l[...,3],80)
-json.dump(dict(jug=dict(at=[4.1,-3.72,.72],size=[4.3,round(4.3*h/w,4)],scale=sj),leaf=dict(scale=sl)),open(J,'w')); print(open(J).read())
+json.dump(dict(jug=dict(at=[5.175,-3.72,.72],size=[4.3,round(4.3*h/w,4)],scale=sj),leaf=dict(scale=sl)),open(J,'w')); print(open(J).read())
 prev=np.hstack([np.vstack([np.sqrt(np.clip(j[...,:3],0,1))+(1-j[...,3:])*np.array([.93,.84,.72])]),cv2.copyMakeBorder(np.sqrt(np.clip(l[...,:3],0,1))+(1-l[...,3:])*np.array([.93,.88,.8]),0,416,0,0,cv2.BORDER_CONSTANT,value=(1,1,1))]); cv2.imwrite('out/near_view.png',(np.clip(prev,0,1)*255)[...,::-1])

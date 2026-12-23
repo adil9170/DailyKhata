@@ -86,7 +86,7 @@ export function materials(world) {
         O = done(alb * L * (1. - F) + F * env(reflect(-V, N), rough) * ${open('L', '.10', '.80')} * .82);
       }`, { tAlb: u(o.alb), tNrm: u(o.nrm), uRot: u(o.rot ?? new Matrix3()), uAir: u(0), ...baked(o.l0, o.l1, o.ls, o.set) }),
 
-    /** Plate, bowls and glasses. The bake holds what they mirror from one camera; moving adds the difference. */
+    /** Plates and bowls. The bake holds what they mirror from one camera; moving adds the difference. */
     metal: (o) => make(plain, /* glsl */ `
       in vec2 vUv;
       uniform float uRough; uniform vec3 uEye, uLow, uHigh, uOrigin; uniform vec2 uLip, uRings;
@@ -112,8 +112,9 @@ export function materials(world) {
         vec3 q = vWP - uOrigin;
         vec3 tint = mix(uLow, uHigh, smoothstep(uLip.x, uLip.y, q.z));
         float occ = smoothstep(.02, .55, lum(B) / max(lum(tint * uTableL), 1e-3));
-        // moving light changes brightness, never the hue of the metal
-        vec3 m = tint * (env(reflect(-V, N), uRough) - env(reflect(-V0, N), uRough)) * occ * .8; float l = lum(m); vec3 up = max(m, 0.);
+        // moving light changes brightness, never the hue of the metal. The sun's glint only ever adds: taken away where the bake has it, it would leave a grey scar
+        vec3 R = reflect(-V, N), R0 = reflect(-V0, N);
+        vec3 m = tint * (around(R, uRough) - around(R0, uRough) + uSunC * max(glint(R, uRough) - glint(R0, uRough), 0.)) * occ * .8; float l = lum(m); vec3 up = max(m, 0.);
         vec3 c = B + (l < 0. ? B * max(l / max(lum(B), 1e-4), -.65) : up * l / max(lum(up), 1e-5));
         // fine rings left by the lathe; they melt away before they get too small to draw
         float r = (length(q.xy) + q.z * .6) * uRings.x;
@@ -194,7 +195,7 @@ export function materials(world) {
         vec2 g = vec2(dFdx(h), dFdy(h));
         vec3 N = normalize(normalize(vN) + (dFdx(vWP) * g.x + dFdy(vWP) * g.y) * mix(12., 60., lemon));
         vec3 V = normalize(cameraPosition - vWP); if (dot(N, V) < 0.) N = -N;
-        float rough = mix(.24, .16, lemon), F = fresnel(max(dot(N, V), 0.), mix(.040, .046, lemon), rough);
+        float rough = spread(normalize(vN), mix(.24, .16, lemon)), F = fresnel(max(dot(N, V), 0.), mix(.040, .046, lemon), rough);
         O = done(alb * L * (1. - F) + F * env(reflect(-V, N), rough) * seen * mix(1., 1.2, lemon));
       }`, { tAlb: u(o.alb), uNp: o.set.uNp ?? u(0), ...baked(o.l0, o.l1, o.ls, o.set) }, { side: DoubleSide }),
 
@@ -229,8 +230,8 @@ export function materials(world) {
         vec3 alb = vC * (1. + .55 * vein) * (.94 + .12 * vnoise(vUv * vec2(40., 12.)));
         // a leaf is thin: sun on its far side comes through, yellower
         float through = max(-side * dot(normalize(vN), uSun), 0.) * uSunC.r * .3183 * smoothstep(.15, .6, lum(L) / lum(uTableL));
-        float F = fresnel(max(dot(N, V), 0.), .045, .3);
-        O = done(alb * L * 1.12 * (1. - F) + vC * vec3(1.25, 1.05, .35) * through * .55 + F * env(reflect(-V, N), .3) * ${open('L', '.1', '.6')});
+        float rough = spread(normalize(vN), .3), F = fresnel(max(dot(N, V), 0.), .045, rough);
+        O = done(alb * L * 1.12 * (1. - F) + vC * vec3(1.25, 1.05, .35) * through * .55 + F * env(reflect(-V, N), rough) * ${open('L', '.1', '.6')});
       }`, { uLS: u(o.ls), uT: o.set.uT, uLift: o.set.uLift, uFall: o.set.uFall }, { side: DoubleSide }),
 
     /** Rice: one grain, instanced. */

@@ -2,7 +2,7 @@
 import sys,os
 W=sys.argv[1]; PART=sys.argv[2].split(','); Q=float(sys.argv[3]) if len(sys.argv)>3 else 1.; sys.argv=['x']; os.environ.setdefault('BKDIR','bake')
 from kit import *
-r=lambda a:max(4,int(round(a*Q))); STEPS={'b':(7.5,8.1,8.65,9.2),'p':(10.3,10.9,11.45,12.0),'r':(12.9,13.1,13.3,13.95,14.6,15.5,16.4)}[W]; HRS=HOUR[W]; REG={'b':(-3.6,5.6),'p':(-2.6,6.4),'r':(-3.7,4.6)}[W]; Y0=-2.7; X1=XEND-.55-PLACE[W]
+r=lambda a:max(4,int(round(a*Q))); STEPS={'b':(7.5,8.1,8.65,9.2),'p':(10.3,10.9,11.45,12.0),'r':(12.9,13.1,13.3,13.95,14.6,15.5,16.4)}[W]; HRS=HOUR[W]; REG={'b':(-3.6,5.6),'p':(-2.6,6.4),'r':(-3.7,4.6)}[W]; Y0={'b':-2.7,'p':-3.1,'r':-2.7}[W]; X1=XEND-.55-PLACE[W]
 reset(64,64,16); mt=mats3(); mt['rice'].set(Subsurface_Weight=0.); N={}; meta=dict(set=W,hours=HRS,steps=STEPS,region=[REG[0],Y0,REG[1],LEDGE['y']],objects={}); has=lambda *a:any(q in PART for q in a); C=S().cycles
 def deep(d): C.diffuse_bounces=d; C.max_bounces=max(12,d+6)
 deep(8); obj=lambda name,o,**k:meta['objects'].__setitem__(name,dict(matrix=[list(x) for x in o.matrix_world],**k)); half=lambda a:np.nan_to_num(a).astype(np.float16)
@@ -54,15 +54,12 @@ rg=mesh('region',[(REG[0],Y0,.0004),(REG[1],Y0,.0004),(REG[1],LEDGE['y'],.0004),
 names=[name_web(W,mt['name'],s) for s in (0,1)]
 for t,(o,d) in zip('LS',names): [N.__setitem__(f'name{t}_{k}',d[k]) for k in('pos','uv','idx')]; obj('name'+t,o,width=d['width'],z=d['z'])
 pr=[]
-TK=int(np.argmax(TUMBLER[:,1]))+4; KK=int(np.argmax(KATORI[:,1]))-3
-if W=='b':
-    for i,(x,y) in enumerate(((3.36,2.86),(4.16,2.92),(3.80,2.56))): o,info=turned(f'glass{i}',np.c_[TUMBLER[:TK,0],1.142-TUMBLER[:TK,1]][::-1],mb); o.location=(x,y,LEDGE['h']); pr.append(o); bpy.context.view_layer.update(); obj(f'glass{i}',o)
-    [N.__setitem__('glass_'+k,v) for k,v in info.items()]
+KK=int(np.argmax(KATORI[:,1]))-3
 if W=='p':
     kt=KATORI[:,1].max()
-    for i,(x,y,cnt) in enumerate(((3.42,2.80,4),(4.48,2.76,2))):
+    for i,(x,y,cnt) in enumerate(STACKS):
         inv=np.c_[KATORI[KK:,0],kt-KATORI[KK:,1]][::-1]
-        for j in range(cnt): o,info=turned(f'kat{i}{j}',inv,mb); o.location=(x,y,LEDGE['h']+.105*j); pr.append(o); bpy.context.view_layer.update(); obj(f'kat{i}{j}',o)
+        for j in range(cnt): o,info=turned(f'kat{i}{j}',inv,mb); o.location=(x,y,.105*j); pr.append(o); bpy.context.view_layer.update(); obj(f'kat{i}{j}',o)
     [N.__setitem__('kat_'+k,v) for k,v in info.items()]
 flat=mesh('flat',[(400,400,0),(402,400,0),(402,402,0),(400,402,0)],[(0,1,2,3)],None,[(0,0),(1,0),(1,1),(0,1)],smooth=False); flat.data.materials.append(rg.data.materials[0]); gf=mesh('gflat',[(340,340,-.0005),(460,340,-.0005),(460,460,-.0005),(340,460,-.0005)],[(0,1,2,3)],smooth=False); gf.data.materials.append(mt['stone'].m)
 plates=[pl]+([bo] if W in 'bp' else [])
@@ -98,8 +95,8 @@ for si,h in enumerate(HRS):
             show('L',True,False); N['plate_np']=half(bake_tex(pl,1024,256,r(64),'C')); show('L'); log('   plate before the puri land')
     if has('name'):
         for q,(o,_) in zip('LS',names): show(q); N[f'name{q}{t}']=half(bake_tex(o,1024,512,r(48),'L',4)); log('  name',q)
-if has('metal') and pr:                                                # what stands on the ledge is only seen in passing: one hour is enough
-    h={'b':9.8,'p':12.4}[W]; meta['baseP']=light(h).tolist(); meta['hourP']=h; show('L'); cv=VIEWS[{'b':'bp','p':'pr'}[W]]; at=np.array(cv['at'])-[PLACE[W],0,0]; sitecam(**{**cv,'at':at},aspect=1.6); meta['eyeP']=list(S().camera.location)
+if has('metal') and pr:                                                # tableware is only seen in passing: one hour is enough
+    h=12.5; meta['baseP']=light(h).tolist(); meta['hourP']=h; show('L'); cv=VIEWS['pr']; at=np.array(cv['at'])-[PLACE[W],0,0]; sitecam(**{**cv,'at':at},aspect=1.6); meta['eyeP']=list(S().camera.location)
     for o in pr: N[o.name+'_p']=half(bake_tex(o,512,256,r(64),'C')); log('  ',o.name)
     S().camera=cam0
 if has('floor'):

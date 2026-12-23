@@ -22,6 +22,7 @@ export async function live() {
   const bye = $('.end .copy');
   const pin = $('[data-pin]');
   const hint = $('[data-hint]');
+  const bar = $('.dock');
   const coarse = matchMedia('(pointer: coarse)').matches;
   const { small, insist } = window.opening; // decided in index.html
 
@@ -32,6 +33,7 @@ export async function live() {
   let height = 0;
   let seen = 0; // height never covered by the browser's own bars: words and picture are laid out in it
   let gap = 0; // top of the words under the first plate
+  let corner = false; // is there room for a line of text between the dock and the right margin?
   let turned = false; // has the visitor found out that plates can be turned?
   let shown = 0; // how long the invitation to try has been on screen, in seconds
   let glide = null;
@@ -62,6 +64,7 @@ export async function live() {
     stage.resize(w, h, v);
     crest.w = crest.offsetWidth;
     gap = plate.getBoundingClientRect().top;
+    corner = w > v && note.getBoundingClientRect().right - bar.getBoundingClientRect().right > hint.offsetWidth + 48;
     head.measure();
     if (s !== null) scrollTo({ top: s * unit, behavior: 'instant' });
   }
@@ -190,11 +193,13 @@ export async function live() {
     let q = stage.ready && !turned ? smooth(3.8, 3.95, s) * (1 - smooth(4.2, 4.34, s)) : 0;
     if (q > 0) {
       stage.project(stage.front, point);
-      // under the plate, clear of the words and of the dock; if there is no such place, not at all
-      const floor = width < seen ? gap - 30 : Math.abs(point.x - width / 2) < 290 ? seen - 122 : seen - 40;
-      const y = Math.min(point.y + 18, floor);
-      if (y < point.y + 3) q = 0;
-      hint.style.transform = `translate3d(${point.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translateX(-50%)`;
+      // under the plate, clear of the words and of the dock. A low window has no such place: there it stands in the corner,
+      // below the opening hours and on the line of the dock, or, on a phone held sideways, not at all
+      const y = Math.min(point.y + 18, width < seen ? gap - 30 : seen - 122);
+      const under = y > point.y + 3;
+      if (!under && !corner) q = 0;
+      set('corner', !under, (v) => hint.classList.toggle('corner', v));
+      hint.style.transform = under ? `translate3d(${point.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translateX(-50%)` : 'none';
     }
     set('hint', q.toFixed(2), (v) => { hint.style.opacity = v; });
     // and to show what it means, the plate turns a little by itself, once

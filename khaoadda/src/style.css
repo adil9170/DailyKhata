@@ -58,7 +58,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .ln { display: block; overflow: clip; padding: .07em .1em .14em .06em; margin: -.07em 0 -.14em calc(var(--o, 0em) - .06em); }
 .ln > span { display: block; }
 .copy .lead { margin-top: 1.05em; max-width: 24em; text-wrap: balance; }
-.own { display: inline-block; } #kadhai .own { display: block; } /* three short sentences, three lines */
+.own { display: inline-block; } :is(#kadhai, .dish) .own { display: block; } /* one thought, one line: every dish gets the same quiet block of two */
 
 .hero { align-items: start; justify-items: center; text-align: center; padding-top: clamp(92px, 15.5svh, 190px); }
 .hero .copy { width: auto; }
@@ -77,6 +77,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .meta { display: flex; align-items: center; flex-wrap: wrap; gap: .5em .8em; margin-top: 1.35em; font-size: calc(var(--lead) * .96); font-weight: 600; }
 .count { white-space: nowrap; }
 .dish .count { padding: .20em .82em .12em; border: 2px solid var(--orange); border-radius: 2em; }
+.dish .meta { min-height: calc(1lh + .32em + 4px); } /* as high as the pill, with or without one: all three names stand on the same line */
 .dish .lead { margin-top: .95em; }
 
 .find { align-items: end; padding-bottom: calc(var(--dock-gap) + 112px); }
@@ -241,6 +242,7 @@ html:not(.live) .clock { display: none; }
 .pin b { display: block; padding: .46em .66em .34em .56em; background: var(--orange); color: var(--ink); border-radius: 0 5px 5px 0; white-space: nowrap; font-size: calc(var(--lead) * .92); line-height: 1; }
 .hint { align-items: center; gap: .6em; font-size: var(--note); font-weight: 600; white-space: nowrap; }
 .live .hint { display: flex; }
+.live .hint.corner { left: auto; right: var(--pad); top: auto; bottom: calc(var(--dock-gap) + 29px); translate: 0 50%; }
 .hint svg { width: 30px; height: 12px; margin-top: -.1em; }
 /* the header's cream double, for the moment the black pan is behind it (ui/rim.js) */
 .top .twin { position: absolute; inset: 0; color: #fff3e0; visibility: hidden; }

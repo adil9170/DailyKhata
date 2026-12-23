@@ -1,4 +1,4 @@
-"""steel, plate and bowl for the bread to settle on, see phys.py"""
+"""the bronze plate and the steel bowl: their outlines, and the lathe that turns them"""
 from bl import *
 import mathutils
 def steel(name='steel',col=(.74,.72,.69),rough=.20,scale=140):

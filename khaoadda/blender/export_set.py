@@ -83,9 +83,9 @@ if W in 'bpr':
         if nm+'_prof' in Z: K.add(name=nm,kind='metal',rows=lathe_rows(Z[nm+'_prof'],Z[nm+'_s'],Z[nm+'_nrm']),matrix=[round(float(x),6) for x in np.asarray(J['objects'][nm]['matrix']).T.ravel()]); fix=mend if nm=='bowl' else (lambda a:a); light(f'{W}_{nm}',fix(f32(nm+'_s0')),fix(f32(nm+'_s1')),q=88,mobile=False,metal=True)
     if has('plate_np'): img(f'{W}_plate_np',enc_light(shine(f32('plate_np'),out['light'][f'{W}_plate']),out['light'][f'{W}_plate']),88,False)
     if os.environ.get('ONLY')=='metal': print(out['light']); sys.exit()
-    pr=[k for k in J['objects'] if k.startswith(('glass','kat'))]
+    pr=[k for k in J['objects'] if k.startswith('kat') and has(k+'_p')]
     if pr:
-        base='glass' if W=='b' else 'kat'; tiles=[f32(k+'_p') for k in pr]; s=scale_of(*tiles,p=99.6); img(f'{W}_props',enc_light(np.concatenate(tiles),s),86); K.add(name='props',kind='props',rows=lathe_rows(Z[base+'_prof'],Z[base+'_s'],Z[base+'_nrm']),at=[[round(J['objects'][k]['matrix'][i][3],4) for i in range(3)] for k in pr]); out.update(props=dict(scale=s,base=J['baseP'],eye=J['eyeP'],hour=J['hourP']))
+        tiles=[f32(k+'_p') for k in pr]; s=scale_of(*tiles,p=99.6); img(f'{W}_props',enc_light(np.concatenate(tiles),s),86); K.add(name='props',kind='props',rows=lathe_rows(Z['kat_prof'],Z['kat_s'],Z['kat_nrm']),at=[[round(J['objects'][k]['matrix'][i][3],4) for i in range(3)] for k in pr]); out.update(props=dict(scale=s,base=J['baseP'],eye=J['eyeP'],hour=J['hourP']))
     # ------------------------------------------------ bread
     for nm in [k for k in J['objects'] if k.startswith('bread')]:
         o=J['objects'][nm]; P=clear_of_steel(Z[nm+'_pos'].astype(float),np.array(o['matrix'])); K.grid(nm,'bread',P,o['matrix'],bits=12 if W=='b' else 11,tri='octa',flip=not facing(P,P),uv='octa',map=o['map'],pose=[round(x,5) for x in o['pose']]); has(nm+'_s0') and light(f'{W}_{nm}',f32(nm+'_s0'),f32(nm+'_s1'),q=84,holes=True)

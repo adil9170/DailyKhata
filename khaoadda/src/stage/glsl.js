@@ -53,17 +53,26 @@ vec3 skyAmb(vec3 d, float soft) {
   return mix(uHor, uZen, clamp((d.z + .3) / 1.3, 0., 1.)) + uFront * smoothstep(.42 - soft * .5, .80 + soft * .2, dot(d, vec3(0., -.8, .6)));
 }
 
-// What a surface of a given roughness sees in direction R: sky, counter and a hazy sun.
-vec3 env(vec3 R, float rough) {
+// What a surface of a given roughness sees in direction R: sky and counter, and a hazy sun.
+vec3 around(vec3 R, float rough) {
   float s = .10 + rough * .55;
-  vec3 c = mix(uTableL * STONE, skyAmb(R, rough), smoothstep(-s, s, R.z));
-  float a = rough * rough;
-  float k = 1. / (.0046 + 2. * a * a);
-  return c + uSunC * (k * .1592) * exp(k * (dot(R, uSun) - 1.));
+  return mix(uTableL * STONE, skyAmb(R, rough), smoothstep(-s, s, R.z));
 }
+float glint(vec3 R, float rough) {
+  float a = rough * rough, k = 1. / (.0046 + 2. * a * a);
+  return k * .1592 * exp(k * (dot(R, uSun) - 1.));
+}
+vec3 env(vec3 R, float rough) { return around(R, rough) + uSunC * glint(R, rough); }
+// Where a rounded edge turns within a single pixel its glint has to spread out, or it breaks into a row of dots.
+float spread(vec3 N, float rough) {
+  vec3 a = dFdx(N), b = dFdy(N);
+  return sqrt(sqrt(min(rough * rough * rough * rough + min(.5 * (dot(a, a) + dot(b, b)), .22), 1.)));
+}
+// How much of its surroundings a surface mirrors: little from the front, more from the side, and the rougher the less of that
+// (Karis' fit to the full integral). Crust stays crust right up to its outline.
 float fresnel(float nv, float f0, float rough) {
-  float x = 1. - nv, x2 = x * x;
-  return f0 + (max(1. - rough, f0) - f0) * x2 * x2 * x;
+  float x = 1. - rough, a = 1.04 * (min(x * x, exp2(-9.28 * nv)) * x + .0425 - .0275 * rough);
+  return f0 * (1.04 - .572 * rough - a) + a - .04 + .022 * rough;
 }
 
 vec3 hazeCol(vec3 d) {

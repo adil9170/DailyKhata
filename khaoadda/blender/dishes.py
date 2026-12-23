@@ -40,7 +40,7 @@ def lemon(at,mt,yaw=-.28,tilt=-1.02,k=1.06):
     for p in F2.lemon_quarter(): P=F2.rot_z(F2.rot_x(p['P']*k,tilt),yaw)+np.array(at)+[0,0,.205*k-.03]; grid_obj('lem',P,tube_faces(*P.shape[:2]),mt['lemon'],col=p['col'])
 def euler(x,y,z): q=mathutils.Euler((x,y,z)).to_quaternion(); return [q.w,q.x,q.y,q.z]
 POSE={'b':[(('bhatura',5,.78),(.64,.86,.440),(.34,-.04,.55)),(('bhatura',9,.86),(-.66,.30,.450),(.36,.05,.30))],
-      'p':[(('puri',9,1.),(.06,1.04,.430),(.50,.02,1.7)),(('puri',8,1.),(-.84,.74,.400),(.46,.08,2.6)),(('puri',7,1.),(.92,.76,.400),(.46,-.08,5.6)),(('puri',7,.98),(-.92,-.06,.400),(.38,.08,.35)),(('puri',8,.98),(1.06,-.02,.400),(.38,-.10,-.25))]}
+      'p':[(('puri',9,1.),(.06,1.04,.430),(.50,.02,1.7)),(('puri',8,1.),(-.84,.74,.400),(.46,.08,2.6)),(('puri',7,1.),(.92,.76,.400),(.46,-.08,5.6)),(('puri',7,.98),(-.92,-.06,.400),(.38,.08,.35)),(('puri',8,.98),(1.126,-.02,.400),(.38,-.10,-.25))]}
 def poses(W): return [(s,[*p,*euler(*e)]) for s,p,e in POSE[W]]
 def pressed(W,i,n):
     """bread number i of a plate, giving way where it leans on metal. returns the loaf in its own space, and its pose"""

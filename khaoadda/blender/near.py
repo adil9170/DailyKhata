@@ -13,6 +13,7 @@ def jug(loc,yaw,mt,H):
     P=lathe(pr,260); th=np.arctan2(P[...,1],P[...,0]); up=np.clip((P[...,2]-1.36)/.34,0,1)**2; lip=np.exp(-(th/.42)**2)*up; P[...,0]+=lip*.17; P[...,2]+=lip*.035*(up**2); P*=k
     put(mesh('jug',P,tube_faces(260,len(pr)),smooth=True))
     h=np.vstack([bez((-.40,0,1.55),(-.74,0,1.66),(-.93,0,1.40),(-.90,0,1.05)),bez((-.90,0,1.05),(-.87,0,.78),(-.68,0,.60),(-.50,0,.52))[1:]])*k; put(mesh('handle',tube(h,(.030*k,.062*k)),tube_faces(len(h),36)))
+TUMBLER=smooth_profile([(.0001,.0),(.22,.0),(.285,.008),(.300,.030),(.318,.30),(.345,.80),(.372,1.120),(.384,1.142),(.394,1.136),(.392,1.118),(.364,.80),(.336,.30),(.318,.02),(.300,-.012),(.22,-.02),(.0001,-.02)],110)
 def seen_in_steel(o): o.visible_camera=False; o.visible_shadow=False; o.visible_diffuse=False
 if w=='jug':
     reset(W_,W_*9//10,spp,exposure=0); bounces(8); bpy.context.scene.render.film_transparent=True; mt=mats3(); g=ground3(mt); g.is_shadow_catcher=True; ledge(mt); rig(9.7)
@@ -24,13 +25,13 @@ if w=='jug':
             bpy.ops.mesh.primitive_uv_sphere_add(segments=48,ring_count=24,radius=1,location=(x+dx,dy,.62)); s=bpy.context.object; s.scale=(r,r*.9,r*.62); s.data.materials.append(m.m); bpy.ops.object.shade_smooth(); seen_in_steel(s)
     st=spun('steel_jug','#c3c0bd','#d6d3d0',.13,.0,.2,'#ebe8e4',40.,.05)
     # polished steel is only as good as what it mirrors. Seen from above it mirrors the table, so dark cloths lie on the table, out of the picture: they draw the long streaks that say 'steel'
-    bk=M('cloth'); bk.set(Base_Color=(.020,.012,.008,1),Roughness=1.); J0=np.array([3.55,-3.62,0]); T0=J0+np.array([.90,-.34,0])
+    bk=M('cloth'); bk.set(Base_Color=(.020,.012,.008,1),Roughness=1.); J0=np.array([4.625,-3.62,0]); T0=J0+np.array([.90,-.34,0])
     def cloth(o,a,b,z=.012,r0=.45,r1=16.):
         '''a wedge of dark cloth, between two directions seen from o; 0 is towards the camera, minus is left'''
         q=np.radians(np.linspace(a,b,9)+13.); d=np.stack([np.sin(q),-np.cos(q)],1); v=np.concatenate([o[:2]+d*r0,o[:2]+d*r1]); f=mesh('cloth',np.c_[v,np.full(len(v),z)],[(k,k+1,k+10,k+9) for k in range(8)],smooth=False); f.data.materials.append(bk.m); seen_in_steel(f)
     for a,b in ((-114,-84),(-73,-67),(-38,-34),(64,71),(82,116)): cloth(J0,a,b)
-    J=np.array([3.55,-3.62,0]); jug(J,math.radians(6),st,1.95); q=add_lathe('tum',TUMBLER,st,160); q.location=J+np.array([.90,-.34,.02])
-    az,el=math.radians(13),math.radians(27); o=np.array([math.sin(az)*math.cos(el),-math.cos(az)*math.cos(el),math.sin(el)]); p=np.array([3.9,.45,.5])+o*9.4; at=J+np.array([.55,-.1,.72]); d=np.linalg.norm(at-p)
+    J=np.array([4.625,-3.62,0]); jug(J,math.radians(6),st,1.95); q=add_lathe('tum',TUMBLER,st,160); q.location=J+np.array([.90,-.34,.02])
+    az,el=math.radians(13),math.radians(27); o=np.array([math.sin(az)*math.cos(el),-math.cos(az)*math.cos(el),math.sin(el)]); p=np.array([4.975,.45,.5])+o*9.4; at=J+np.array([.55,-.1,.72]); d=np.linalg.norm(at-p)
     c=cam(p,at,36*d/4.3); c.data.dof.use_dof=True; c.data.dof.focus_distance=9.4; c.data.dof.aperture_fstop=.36
 else:
     reset(W_,W_//4,spp,exposure=0); bounces(6); bpy.context.scene.render.film_transparent=True; mt=mats2(); rig(12.5); el=math.radians(48); o=np.array([0,-math.cos(el),math.sin(el)]); R=np.array([1.,0,0])
