@@ -104,6 +104,9 @@ export class Textures {
     return t;
   }
 
+  /** Only the picture, for whoever wants to cut it up. */
+  async picture(name) { return createImageBitmap(await file(`${name}${this.small ? '.m' : ''}.webp`, 'blob'), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
+
   texture(image, { srgb = true, repeat = false, aniso = false, mips = true }) {
     const t = new Texture(image);
     t.flipY = false;

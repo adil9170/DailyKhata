@@ -3,6 +3,8 @@
 // neighbours and only the difference is stored. Corners, normals and texture coordinates follow
 // from the grid and are worked out here instead of being sent.
 
+import { raise } from '../wadala/raise.js';
+
 const SIGNED = { i16: 0x8000, i8: 0x80 };
 
 // ------------------------------------------------------------------ lists of numbers
@@ -221,6 +223,7 @@ async function open(data, small) {
   }
   const loose = head.m.filter((m) => m.kind === 'patch');
   if (loose.length) head.m = [...head.m.filter((m) => m.kind !== 'patch'), patches(loose, src, small)];
+  if (head.rails) raise(head, small); // the map of the neighbourhood: put its houses up
   const move = [];
   for (const m of head.m) {
     for (const key in m.attrs) move.push(m.attrs[key].array.buffer);

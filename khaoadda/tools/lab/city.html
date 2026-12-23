@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>lab</title><style>html,body{margin:0;background:#222}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import { PerspectiveCamera, WebGLRenderer, SRGBColorSpace } from 'three';
+import { Textures } from '/src/stage/load.js'; import { wadala } from '/src/wadala/wadala.js';
+const q = new URLSearchParams(location.search), w = +q.get('w') || 1280, h = +q.get('h') || 720;
+const renderer = new WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); renderer.setSize(w, h); renderer.outputColorSpace = SRGBColorSpace; renderer.info.autoReset = false;
+const tex = new Textures(renderer, q.has('small')); const tick = setInterval(() => tex.step(), 5);
+const city = await wadala({ renderer, tex, small: q.has('small') }); city.shadows(); clearInterval(tick);
+const camera = new PerspectiveCamera(36, w / h, 1.5, 16000); camera.up.set(0, 0, 1); window.city = city;
+window.shot = (p, t, fov = 36, up) => { camera.up.set(...(up ?? [0, 0, 1])); camera.fov = fov; camera.position.set(...p); camera.lookAt(...t); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); renderer.info.reset(); const t0 = performance.now(); city.draw(camera); renderer.getContext().finish(); return [renderer.info.render.triangles, renderer.info.render.calls, Math.round(performance.now() - t0)]; };
+window.ready = true;
+</script>
