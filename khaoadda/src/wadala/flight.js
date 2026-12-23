@@ -84,6 +84,8 @@ export const late = (u) => ease(4.95, 5.95, u);
 export const picture = (u) => ease(5.70, 6.00, u) * (1 - ease(6.66, 6.92, u));
 /** The lamps on the station's roof: put up while the drone is down in the street, switched on when it can see them. */
 export const call = (u) => (u < 6.4 ? -1 : ease(7.0, 7.3, u));
+/** The crows go home while the drone turns back over the roofs. */
+export const crows = (u) => ease(4.58, 4.74, u) * (1 - ease(5.2, 5.4, u));
 /** How much of the afternoon is left. */
 export const early = (u) => 1 - ease(0.7, 2.05, u);
 

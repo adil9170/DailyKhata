@@ -196,6 +196,23 @@ function patches(list, src, small) {
   };
 }
 
+/** The same thing for a look from far away: corners closer together than `cell` become one, and what is smaller disappears. */
+function coarser(m, cell) {
+  const P = m.attrs.position.array; const N = m.attrs.normal.array; const kind = m.attrs.id.array; const spots = new Map(); const corners = new Map(); const spot = new Int32Array(m.count); const corner = new Int32Array(m.count); const mid = []; const first = [];
+  const at = (x) => Math.floor(x / cell) + 4096; const side = (i) => Math.round(N[i * 4] / 127) * 9 + Math.round(N[i * 4 + 1] / 127) * 3 + Math.round(N[i * 4 + 2] / 127) + 13;
+  for (let i = 0; i < m.count; i++) {
+    const k = (at(P[i * 3]) * 8192 + at(P[i * 3 + 1])) * 8192 + at(P[i * 3 + 2]); let s = spots.get(k); if (s === undefined) { s = mid.length; spots.set(k, s); mid.push([0, 0, 0, 0]); } spot[i] = s; const c = mid[s]; for (let q = 0; q < 3; q++) c[q] += P[i * 3 + q]; c[3]++;
+    const own = (s * 32 + side(i)) * 32 + kind[i * 4]; let o = corners.get(own); if (o === undefined) { o = first.length; corners.set(own, o); first.push(i); } corner[i] = o;
+  }
+  const n = first.length; const attrs = {}; for (const key in m.attrs) { const a = m.attrs[key]; const array = new a.array.constructor(n * a.size); first.forEach((i, o) => { for (let q = 0; q < a.size; q++) array[o * a.size + q] = key === 'position' ? mid[spot[i]][q] / mid[spot[i]][3] : a.array[i * a.size + q]; }); attrs[key] = { ...a, array }; }
+  const index = []; const seen = new Set();
+  for (let i = 0; i < m.index.length; i += 3) {
+    const [a, b, c] = [m.index[i], m.index[i + 1], m.index[i + 2]]; const [x, y, z] = [spot[a], spot[b], spot[c]]; if (x === y || y === z || z === x) continue;
+    const [p, q, r] = [corner[a], corner[b], corner[c]]; const turn = p < q && p < r ? [p, q, r] : q < r ? [q, r, p] : [r, p, q]; const k = (turn[0] * 65536 + turn[1]) * 65536 + turn[2]; if (seen.has(k)) continue; seen.add(k); index.push(p, q, r);
+  }
+  return { cell, attrs, count: n, index: indexed(index, n) };
+}
+
 // ------------------------------------------------------------------ one file
 async function open(data, small) {
   const raw = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -220,12 +237,13 @@ async function open(data, small) {
     if (m.kind === 'chick') peas(m, src, small);
     else if (m.kind === 'anim') m.pose = values(src, m.v, 1, m.frames, m.objects * 7).array;
     else if (m.grid && m.kind !== 'patch') grid(m, src, small);
+    if (m.name === 'shop') m.far = [0.07, 0.2, 0.6].map((cell) => coarser(m, cell));
   }
   const loose = head.m.filter((m) => m.kind === 'patch');
   if (loose.length) head.m = [...head.m.filter((m) => m.kind !== 'patch'), patches(loose, src, small)];
   if (head.rails) raise(head, small); // the map of the neighbourhood: put its houses up
   const move = [];
-  for (const m of head.m) {
+  for (const m of head.m.flatMap((one) => [one, ...(one.far ?? [])])) {
     for (const key in m.attrs) move.push(m.attrs[key].array.buffer);
     if (m.index) move.push(m.index.buffer);
     if (m.pose?.buffer) move.push(m.pose.buffer);

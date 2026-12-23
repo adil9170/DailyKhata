@@ -18,7 +18,7 @@ import { near } from './near.js';
 import nearMeta from './near.json';
 import { Track, clamp, damp, mix, smooth } from './track.js';
 import { BEATS, CUT, EDGE, FILTER, FLIGHT, HAZE, HOURS, LENGTH, PLACE, ROOF, ROUND, frame, hidden, shots, slim } from './timeline.js';
-import { WORD, call, early, late, picture, steer, trim, word } from '../wadala/flight.js';
+import { WORD, call, early, late, crows, picture, steer, trim, word } from '../wadala/flight.js';
 
 const UP = new Vector3(0, 0, 1);
 const MELT = 0.05; // half-width of the dissolve at the match cut, in screens
@@ -618,7 +618,7 @@ export class Stage {
     drone.rotateY((-look.x * 0.030 + Math.sin(t * 0.21) * 0.0028) * live); drone.rotateX((-look.y * 0.016 + Math.sin(t * 0.17 + 2) * 0.0022) * live); drone.rotateZ(Math.sin(t * 0.13 + 1) * 0.0022 * live);
     drone.updateMatrix(); drone.updateMatrixWorld(true);
     this.lens.finish.u.uGrad.value.set(...this.filter[this.width >= this.seen ? 'wide' : 'tall'].at(s));
-    town.rise(word(u)); town.call(call(u)); town.mood(late(u), early(u)); town.air.uEve.value.x = picture(u); town.air.uTime.value = t; town.air.uView.value.set(this.width, this.height); town.traffic.drive(t, drone);
+    town.rise(word(u)); town.call(call(u)); town.mood(late(u), early(u)); town.sky.set(this.width >= this.seen ? 0 : 13, crows(u)); town.air.uEve.value.x = picture(u); town.air.uTime.value = t; town.air.uView.value.set(this.width, this.height); town.traffic.drive(t, drone);
     this.cover(s);
   }
 

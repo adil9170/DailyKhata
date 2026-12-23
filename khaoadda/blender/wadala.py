@@ -103,10 +103,16 @@ def pack():
         if len(g) < 2 or not ((g[:, 0] > X0) & (g[:, 0] < X1) & (g[:, 1] > Y0) & (g[:, 1] < Y1)).any(): continue
         TR.append(g if d < 1500 else np.asarray(LineString(g).simplify(.5).coords))
     p.inst('rail', 'list', sum(map(len, TR)), xy=(np.concatenate(TR), 'pos')); HEAD['rails'] = [len(g) for g in TR]
-    # ground
+    # ground: cut along a chessboard, so that only the squares in view are drawn; the further from the shop, the fewer corners a kerb needs
+    def tiles(g, a=160.):
+        x0, y0, x1, y1 = g.bounds
+        for i in range(int(x0 // a), int(x1 // a) + 1):
+            for j in range(int(y0 // a), int(y1 // a) + 1):
+                c = sbox(i * a, j * a, i * a + a, j * a + a)
+                for q in parts(g.intersection(c)): yield from parts(q.simplify(float(np.clip((c.distance(Point(0, 0)) - 20) / 1500, .008, .16))))
     V, F, CL, o = [], [], [], 0
     for c, z, g in close:
-        for g1 in parts(g):
+        for g1 in tiles(g):
             for tri in constrained_delaunay_triangles(g1).geoms:
                 c3 = np.array(tri.exterior.coords)[:3]; w = (c3[1, 0] - c3[0, 0]) * (c3[2, 1] - c3[0, 1]) - (c3[1, 1] - c3[0, 1]) * (c3[2, 0] - c3[0, 0]); V.append(np.c_[c3 if w > 0 else c3[::-1], np.full(3, z)]); CL.append(np.full(3, CLASS[c])); F.append(np.arange(3) + o); o += 3
     M = []                                                                     # paint on the road

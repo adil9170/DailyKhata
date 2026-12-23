@@ -11,7 +11,8 @@ reset(W,W*3//4,spp); bounces(14 if w=='r' else 6); bpy.context.scene.render.film
 def empty():
     add_lathe('plate',PLT,mt['plate'],256); lemon((.52,-.50,.03),mt,.35)
     for P,c in F2.coriander(20,.17,2): grid_obj('leaf',P+[-.42,-.05,.040],polar_faces(*P.shape[:2]),mt['leaf'],col=c)
-{'b':lambda:bhature(mt,600),'p':lambda:puri(mt,460),'r':lambda:rice(mt,11000,900),'e':empty}[w]()
+def riced(): import spoon; rice(mt,11000,900); spoon.laid(mt,(((1.2,9.,7.5),(5.,3.),'#241008'),((-3.4,6.,6.),(2.6,6.),'#30140a')))
+{'b':lambda:bhature(mt,600),'p':lambda:puri(mt,460),'r':riced,'e':empty}[w]()
 def tint(prefix,k):
     for o in bpy.context.scene.objects:
         if o.type=='MESH' and o.name.startswith(prefix) and 'col' in o.data.attributes:

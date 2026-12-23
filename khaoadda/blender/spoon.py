@@ -1,7 +1,8 @@
 """The one with a spoon: it lies across the border of rice and chole, the first bite already on it.
 spoon.py pixels-per-unit samples [tag]  ->  out/spoon{tag}_{with,without,cover}.exr and .npz (heights). Seen from straight above, turned so that the spoon lies level.
 export_spoon.py makes one card of it: colour, coverage, shadow, height. In the browser the heights lift it into a relief, so it holds when the camera comes from the side"""
-import sys, time, os; t0 = time.time(); PX, spp, tag = int(sys.argv[1]), int(sys.argv[2]), (sys.argv[3] if len(sys.argv) > 3 else ''); sys.argv = ['x']
+import sys, time, os; t0 = time.time(); ALONE = __name__ == '__main__'
+if ALONE: PX, spp, tag = int(sys.argv[1]), int(sys.argv[2]), (sys.argv[3] if len(sys.argv) > 3 else ''); sys.argv = ['x']
 from counter import *
 from mathutils.bvhtree import BVHTree
 L, UC, TURN = 1.86, .275, -21.; AT = (.035, -.13); BOX = (-.30, 2.02, -.42, .36)                # length, middle of its bowl, how it lies (degrees), where on the plate; the card, in the spoon's own frame
@@ -30,31 +31,35 @@ def bite(mt):
     for P, col in F2.coriander(31, .062, 2): O.append(grid_obj('sprig', P @ R_z(.9).T + [.205, .058, float(heap(.205, .058)) + .014], polar_faces(*P.shape[:2]), mt['leaf'], col=col))
     return O
 def R_z(a): c, s = math.cos(a), math.sin(a); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.]])
-W_, H_ = BOX[1] - BOX[0], BOX[3] - BOX[2]; reset(int(round(W_ * PX)), int(round(H_ * PX)), spp, exposure=0); bounces(14); mt = mats2(); s = bpy.context.scene
-g = mesh('table', [(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], [(0, 1, 2, 3)], smooth=False); red = M('table'); red.set(Base_Color=tuple(hexl('#a31c06')), Roughness=.62, Specular_IOR_Level=.3); g.data.materials.append(red.m); rice(mt, 11000, 640); rig(13.3)
-steel = M('steel'); steel.set(Base_Color=tuple(hexl('#d8d3cc')), Metallic=1., Roughness=.17); steel.bump(60, .05, .002, 3); parts = [spoon(steel.m)] + bite(mt)
-for (x, y, z), (w_, h_), c in (((3.4, 1.6, 6.), (3.2, 7.), '#241008'), ((-2.6, -4.6, 6.), (5., 2.2), '#30140a')):                         # polished steel is what it mirrors: the awning's edge and the dark inside of the stall
-    k = mesh('dark', [(x - w_ / 2, y - h_ / 2, z), (x + w_ / 2, y - h_ / 2, z), (x + w_ / 2, y + h_ / 2, z), (x - w_ / 2, y + h_ / 2, z)], [(0, 1, 2, 3)], smooth=False); d_ = M('dark'); d_.set(Base_Color=tuple(hexl(c)), Roughness=1., Specular_IOR_Level=0.); k.data.materials.append(d_.m); k.visible_camera = k.visible_diffuse = k.visible_shadow = k.visible_transmission = False
-# it lies on the food at one end and on the plate's rim at the other
-zr, rr = max((p[1], p[0]) for p in PLTR)[0], max(p[0] for p in PLTR); a = math.radians(TURN); far = np.array([AT[0] + (1.72 - UC) * math.cos(a), AT[1] + (1.72 - UC) * math.sin(a)]); X, Y = np.meshgrid(np.linspace(.05, .5, 30), np.linspace(-.15, .15, 20)); pl = np.stack([X - UC, Y, 0 * X], -1) @ R_z(a).T + [*AT, 0]; food = np.percentile(F2.rice_h(pl[..., 0], pl[..., 1]), 75)
-ub = UC + (rr * .985 - np.hypot(*AT)) / 1.; z0 = food + .108 - .035; pitch = math.asin((zr + .016 - float(rim(ub)) - z0) / (ub - UC)); print('plate rim', round(zr, 3), rr, 'food under it', round(float(food), 3), 'bowl at', round(z0, 3), 'pitch', round(math.degrees(pitch), 1))
-T = mathutils.Matrix.Translation((AT[0], AT[1], z0)) @ mathutils.Matrix.Rotation(a, 4, 'Z') @ mathutils.Matrix.Rotation(-pitch, 4, 'Y') @ mathutils.Matrix.Translation((-UC, 0, 0))
-for o in parts: o.matrix_world = T
-bpy.context.view_layer.update(); mid = np.array([*(R_z(a) @ np.array([(BOX[0] + BOX[1]) / 2 - UC, (BOX[2] + BOX[3]) / 2, 0]))[:2]]) + AT; cd = bpy.data.cameras.new('above'); cd.type = 'ORTHO'; cd.ortho_scale = W_; co = bpy.data.objects.new('above', cd); link(co); co.location = (*mid, 12); co.rotation_euler = (0, 0, a); s.camera = co; cd.clip_end = 40
-# heights, straight down
-nx, ny = int(W_ * 110), int(H_ * 110); hz = np.full((ny, nx), -9.)
-for o in parts:
-    me = o.data; V = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', V); V = (np.c_[V.reshape(-1, 3), np.ones(len(me.vertices))] @ np.array(o.matrix_world).T)[:, :3]; b = BVHTree.FromPolygons(V.tolist(), [tuple(p.vertices) for p in me.polygons])
-    for j in range(ny):
-        for i in range(nx):
-            q = R_z(a) @ np.array([BOX[0] + (i + .5) / nx * W_ - UC, BOX[3] - (j + .5) / ny * H_, 0]); hit = b.ray_cast((q[0] + AT[0], q[1] + AT[1], 5.), (0, 0, -1.))
-            if hit[0] is not None: hz[j, i] = max(hz[j, i], hit[0].z)
-np.savez(f'out/spoon{tag}.npz', h=hz, mid=mid, turn=a, size=(W_, H_)); print('built', round(time.time() - t0, 1), 'heights', round(float(hz[hz > -5].min()), 3), round(float(hz.max()), 3), flush=True)
-s.render.image_settings.file_format = 'OPEN_EXR'; s.render.image_settings.color_mode = 'RGBA'; render(f'spoon{tag}_with'); print('with', round(time.time() - t0, 1), flush=True)
-if os.environ.get('ONLY'): sys.exit()
-for o in parts: o.hide_render = True
-render(f'spoon{tag}_without'); print('without', round(time.time() - t0, 1), flush=True)
-for o in parts: o.hide_render = False
-for o in s.objects:
-    if o.type == 'MESH' and o not in parts: o.is_holdout = True                                      # only what is not buried in the rice
-s.render.film_transparent = True; s.cycles.samples = 24; render(f'spoon{tag}_cover'); print('cover', round(time.time() - t0, 1), flush=True)
+W_, H_ = BOX[1] - BOX[0], BOX[3] - BOX[2]; turn = math.radians(TURN)
+def laid(mt, darks=(((3.4, 1.6, 6.), (3.2, 7.), '#241008'), ((-2.6, -4.6, 6.), (5., 2.2), '#30140a'))):
+    """spoon and bite where they lie: on the food at one end, on the plate's rim at the other. darks: polished steel is what it mirrors, here the awning's edge and the dark inside of the stall"""
+    steel = M('steel'); steel.set(Base_Color=tuple(hexl('#d8d3cc')), Metallic=1., Roughness=.17); steel.bump(60, .05, .002, 3); parts = [spoon(steel.m)] + bite(mt)
+    for (x, y, z), (w_, h_), c in darks:
+        k = mesh('dark', [(x - w_ / 2, y - h_ / 2, z), (x + w_ / 2, y - h_ / 2, z), (x + w_ / 2, y + h_ / 2, z), (x - w_ / 2, y + h_ / 2, z)], [(0, 1, 2, 3)], smooth=False); d_ = M('dark'); d_.set(Base_Color=tuple(hexl(c)), Roughness=1., Specular_IOR_Level=0.); k.data.materials.append(d_.m); k.visible_camera = k.visible_diffuse = k.visible_shadow = k.visible_transmission = False
+    zr, rr = max((p[1], p[0]) for p in PLTR)[0], max(p[0] for p in PLTR); far = np.array([AT[0] + (1.72 - UC) * math.cos(turn), AT[1] + (1.72 - UC) * math.sin(turn)]); X, Y = np.meshgrid(np.linspace(.05, .5, 30), np.linspace(-.15, .15, 20)); pl = np.stack([X - UC, Y, 0 * X], -1) @ R_z(turn).T + [*AT, 0]; food = np.percentile(F2.rice_h(pl[..., 0], pl[..., 1]), 75)
+    ub = UC + (rr * .985 - np.hypot(*AT)) / 1.; z0 = food + .108 - .035; pitch = math.asin((zr + .016 - float(rim(ub)) - z0) / (ub - UC)); print('plate rim', round(zr, 3), rr, 'food under it', round(float(food), 3), 'bowl at', round(z0, 3), 'pitch', round(math.degrees(pitch), 1))
+    T = mathutils.Matrix.Translation((AT[0], AT[1], z0)) @ mathutils.Matrix.Rotation(turn, 4, 'Z') @ mathutils.Matrix.Rotation(-pitch, 4, 'Y') @ mathutils.Matrix.Translation((-UC, 0, 0))
+    for o in parts: o.matrix_world = T
+    return parts
+if ALONE:
+    reset(int(round(W_ * PX)), int(round(H_ * PX)), spp, exposure=0); bounces(14); mt = mats2(); s = bpy.context.scene; a = turn
+    g = mesh('table', [(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], [(0, 1, 2, 3)], smooth=False); red = M('table'); red.set(Base_Color=tuple(hexl('#a31c06')), Roughness=.62, Specular_IOR_Level=.3); g.data.materials.append(red.m); rice(mt, 11000, 640); rig(13.3); parts = laid(mt)
+    bpy.context.view_layer.update(); mid = np.array([*(R_z(a) @ np.array([(BOX[0] + BOX[1]) / 2 - UC, (BOX[2] + BOX[3]) / 2, 0]))[:2]]) + AT; cd = bpy.data.cameras.new('above'); cd.type = 'ORTHO'; cd.ortho_scale = W_; co = bpy.data.objects.new('above', cd); link(co); co.location = (*mid, 12); co.rotation_euler = (0, 0, a); s.camera = co; cd.clip_end = 40
+    # heights, straight down
+    nx, ny = int(W_ * 110), int(H_ * 110); hz = np.full((ny, nx), -9.)
+    for o in parts:
+        me = o.data; V = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', V); V = (np.c_[V.reshape(-1, 3), np.ones(len(me.vertices))] @ np.array(o.matrix_world).T)[:, :3]; b = BVHTree.FromPolygons(V.tolist(), [tuple(p.vertices) for p in me.polygons])
+        for j in range(ny):
+            for i in range(nx):
+                q = R_z(a) @ np.array([BOX[0] + (i + .5) / nx * W_ - UC, BOX[3] - (j + .5) / ny * H_, 0]); hit = b.ray_cast((q[0] + AT[0], q[1] + AT[1], 5.), (0, 0, -1.))
+                if hit[0] is not None: hz[j, i] = max(hz[j, i], hit[0].z)
+    np.savez(f'out/spoon{tag}.npz', h=hz, mid=mid, turn=a, size=(W_, H_)); print('built', round(time.time() - t0, 1), 'heights', round(float(hz[hz > -5].min()), 3), round(float(hz.max()), 3), flush=True)
+    s.render.image_settings.file_format = 'OPEN_EXR'; s.render.image_settings.color_mode = 'RGBA'; render(f'spoon{tag}_with'); print('with', round(time.time() - t0, 1), flush=True)
+    if os.environ.get('ONLY'): sys.exit()
+    for o in parts: o.hide_render = True
+    render(f'spoon{tag}_without'); print('without', round(time.time() - t0, 1), flush=True)
+    for o in parts: o.hide_render = False
+    for o in s.objects:
+        if o.type == 'MESH' and o not in parts: o.is_holdout = True                                      # only what is not buried in the rice
+    s.render.film_transparent = True; s.cycles.samples = 24; render(f'spoon{tag}_cover'); print('cover', round(time.time() - t0, 1), flush=True)

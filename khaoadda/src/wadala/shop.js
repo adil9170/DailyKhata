@@ -1,6 +1,6 @@
 // The Adda itself. Its shape and the light inside it come from Blender (blender/shop.py): sky and sunlit ground by day, its own lamps after sunset.
 // The low sun, its shadows and the haze are the city's, so the shop sits in the same air as everything round it.
-import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, PlaneGeometry, DoubleSide } from 'three';
+import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, PlaneGeometry, DoubleSide, Vector3 } from 'three';
 import { geometry } from '../stage/load.js';
 
 /** From the shop's own directions (along the market row, across it) to the map. */
@@ -46,10 +46,13 @@ function bulbs() {
 
 export function shop({ part, make, dark, shell, add, sign, badge }) {
   const uLamps = { value: 0.45 }; const uShade = { value: null };
-  add(geometry(part), make(VERTEX, FRAGMENT, { tSign: { value: sign }, uLamps, uShade }), shell).userData.behind = dark(`in vec4 day; out float vDepth; ${TURN} void main() { vDepth = day.a; gl_Position = projectionMatrix * viewMatrix * vec4(ROW * position.xy, position.z, 1.); }`, { side: DoubleSide, fragmentShader: 'precision highp float; in float vDepth; out vec4 O; void main() { if (vDepth > .25) discard; O = vec4(1.); }' });
+  const shapes = [part, ...part.far].map((m) => { const g = geometry(m); g.computeBoundingSphere(); return g; }); const all = add(shapes[0], make(VERTEX, FRAGMENT, { tSign: { value: sign }, uLamps, uShade }), shell, true);
+  /** Nothing smaller than this can be seen from where the drone is: a coarser shape will do. */
+  const only = (size) => { all.geometry = shapes[part.far.findLastIndex((m) => m.cell <= size) + 1]; };
+  all.userData.behind = dark(`in vec4 day; out float vDepth; ${TURN} void main() { vDepth = day.a; gl_Position = projectionMatrix * viewMatrix * vec4(ROW * position.xy, position.z, 1.); }`, { side: DoubleSide, fragmentShader: 'precision highp float; in float vDepth; out vec4 O; void main() { if (vDepth > .25) discard; O = vec4(1.); }' });
 
   // every bulb has its halo: small and warm, a little larger on a hazy day than it is
-  const h = new InstancedBufferGeometry(); h.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); h.setAttribute('normal', new BufferAttribute(new Float32Array(16), 4)); h.setIndex([0, 1, 2, 0, 2, 3]); const all = bulbs(); h.setAttribute('at', new InstancedBufferAttribute(all, 4)); h.instanceCount = all.length / 4;
+  const h = new InstancedBufferGeometry(); h.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); h.setAttribute('normal', new BufferAttribute(new Float32Array(16), 4)); h.setIndex([0, 1, 2, 0, 2, 3]); const lamps = bulbs(); h.setAttribute('at', new InstancedBufferAttribute(lamps, 4)); h.instanceCount = lamps.length / 4;
   add(h, make(`in vec4 at; out vec2 vQ; out vec3 vP; out float vA; uniform float uDusk, uTime; void main() { vP = at.xyz; vec4 p = viewMatrix * vec4(at.xyz, 1.); float d = -p.z; p.xy += position.xy * (.20 + d * .0042) * at.w * 1.35; p.z += .12; vQ = position.xy; vA = at.w * (.93 + .07 * sin(uTime * 1.7 + at.x * 9. + at.y * 5.)); gl_Position = uDusk < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix * p; }`,
     'in vec2 vQ; in vec3 vP; in float vA; void main() { float d = length(vQ), a = pow(max(1. - d, 0.), 3.2) * .62 + smoothstep(.20, .06, d) * .55; O = vec4(vec3(1., .56, .20) * a * vA * uDusk * exp(-thick(vP)), 0.); }', {}, { transparent: true, depthWrite: false, premultipliedAlpha: true, blending: 5, blendSrc: 201, blendDst: 201 }), null).renderOrder = 9;
 
@@ -81,5 +84,5 @@ export function shop({ part, make, dark, shell, add, sign, badge }) {
     in vec3 vP; in vec2 vQ; in float vA, vK;
     void main() { float d = length(vQ), n = vnoise(vQ * 1.7 + vK * 31. + vec2(0., -uTime * .5)) * .6 + vnoise(vQ * 4.1 + vK * 57. - uTime * .3) * .4, a = smoothstep(1., .15, d + (n - .5) * .9) * vA * .34; if (a < .004) discard; vec3 V = normalize(vP - cameraPosition); float g = max(dot(V, uDisc), 0.);
       vec3 L = ambient(vec3(0., 0., 1.), 1.) * .5 + uSunCol * sunlit(vP, uSunDir) * (.10 + .55 * pow(g, 6.)); O = vec4(film(distant(L, vP)), a); }`, {}, { transparent: true, depthWrite: false }), null).renderOrder = 8;
-  return { uLamps, uShade };
+  return { uLamps, uShade, only, middle: new Vector3(...place(-4, 3, 2)) };
 }

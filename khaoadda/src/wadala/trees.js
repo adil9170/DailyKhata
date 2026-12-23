@@ -94,15 +94,15 @@ function trunk(kind) {
 }
 
 export function trees({ part, make, shade, add, tex, small }) {
-  const n = part.count; const { at, look, dist } = part.attrs; const [tLeaf, tLeafA] = tex; const near = small ? 11 : 20; const mid = small ? 48 : 84; // in steps of 12 m from the flight path
+  const n = part.count; const { at, look, dist } = part.attrs; const [tLeaf, tLeafA] = tex; const near = small ? 11 : 20; const mid = small ? 36 : 84; // in steps of 12 m from the flight path
   const leafy = (lift, fine) => make(VERTEX, FRAGMENT, { tLeaf: { value: tLeaf }, tLeafA: { value: tLeafA }, uFine: { value: new Vector2(lift, fine) } }, { alphaToCoverage: true }); const material = leafy(1.1, 0); const close = leafy(0.34, 1); const dark = shade(VERTEX, SHADE, { tLeafA: { value: tLeafA }, uTime: { value: 0 } });
   const bark = make(/* glsl */ `in vec4 at, look; out vec3 vP; out vec4 vN; out float vK; void main() { float c = cos(at.z), s = sin(at.z); mat2 R = mat2(c, s, -s, c); vec3 p = vec3(at.xy, 0.) + vec3(R * position.xy, position.z) * at.w; vP = p; vN = vec4(R * normal.xy, normal.z, look.z); vK = look.y; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, /* glsl */ `
     in vec3 vP; in vec4 vN; in float vK; void main() { vec3 n = normalize(vN.xyz), c = mix(vec3(.13, .098, .072), vec3(.20, .165, .13), vK) * (.6 + .7 * vnoise(vec2(atan(n.y, n.x) * 3., vP.z * 1.4))); O = done(c * (ambient(n, vN.w * .7) + uSunCol * max(dot(n, uSunDir), 0.) * sunlit(vP + n * .3, n)) * .3183 + c * .3183 * lamplight(vP, n), vP); }`);
   const barkShade = shade('in vec4 at, look; void main() { float c = cos(at.z), s = sin(at.z); vec3 p = vec3(at.xy, 0.) + vec3(mat2(c, s, -s, c) * position.xy, position.z) * at.w; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }', 'precision highp float; out vec4 O; void main() { O = vec4(1.); }', {});
   // the few round the shop are seen from close by; the rest are sorted by distance and by where they stand, so what is behind the camera is never drawn
-  const sets = new Map(); const X = at.array; const CELL = [1e6, 1e6, 700, 1500];
+  const sets = new Map(); const X = at.array; const CELL = [1e6, small ? 220 : 150, 700, 1500];
   for (let i = 0; i < n; i++) {
-    const kind = Math.round(look.array[i * 4]); const d = dist.array[i]; const here = Math.hypot(X[i * 4] + 12, X[i * 4 + 1] + 10); const level = here < (small ? 45 : 75) ? 0 : d < near ? 1 : d < mid ? 2 : 3; if (small && level === 3 && i % 3) continue;
+    const kind = Math.round(look.array[i * 4]); const d = dist.array[i]; const here = Math.hypot(X[i * 4] + 12, X[i * 4 + 1] + 10); const level = here < (small ? 45 : 75) ? 0 : d < near ? 1 : d < mid ? 2 : 3; if (small && d >= 48 && i % 3) continue;
     const key = [kind, level, Math.round(X[i * 4] / CELL[level]), Math.round(X[i * 4 + 1] / CELL[level])].join(); if (!sets.has(key)) sets.set(key, []); sets.get(key).push(i);
   }
   const shapes = new Map(); const shape = (kind, level) => {
@@ -116,7 +116,7 @@ export function trees({ part, make, shade, add, tex, small }) {
     add(G, level ? material : close, dark, true).userData.level = level;
     if (level < 2) {
       const k = trunk(kind); const B = new InstancedBufferGeometry(); B.setIndex(k.idx); B.setAttribute('position', new BufferAttribute(new Float32Array(k.p), 3)); B.setAttribute('normal', new BufferAttribute(new Float32Array(k.n), 4));
-      B.setAttribute('at', G.getAttribute('at')); B.setAttribute('look', G.getAttribute('look')); B.instanceCount = list.length; add(B, bark, level ? null : barkShade);
+      B.setAttribute('at', G.getAttribute('at')); B.setAttribute('look', G.getAttribute('look')); B.instanceCount = list.length; B.boundingSphere = G.boundingSphere; add(B, bark, level ? null : barkShade, true).userData.reach = small ? 130 : 240;
     }
   }
 }

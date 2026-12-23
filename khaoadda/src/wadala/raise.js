@@ -92,6 +92,8 @@ function inset(q, d) {
 const inside = (q, x, y) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > y) !== (q[j][1] > y) && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
 
 export function raise(head, small) {
+  // on a phone the slabs, parapets and stair heads of houses further away are thinner than a pixel: they stay in the box
+  const seen = (x, y, far) => !small || Math.hypot(x - 30, y - 20) < far;
   const list = Object.fromEntries(head.m.map((m) => [m.name, m]));
   const near = new Shell(180000); const far = new Shell(small ? 160000 : 420000);
   const tanks = []; // black plastic water tanks: x, y, z, size
@@ -169,7 +171,7 @@ export function raise(head, small) {
     const [n, lv, flag, seed] = H.subarray(i * 4, i * 4 + 4); const q = []; const sky = [];
     for (let k = 0; k < n; k++) { q.push([P[(o + k) * 2], P[(o + k) * 2 + 1]]); sky.push(A[(o + k) * 4] / 255); }
     o += n;
-    const close = !!(flag & 4); const mid = !!(flag & 8); const works = flag & 1; const r = dice(i * 131 + seed + 1); const S = close ? near : far;
+    const close = !!(flag & 4) && seen(...q[0], 420); const mid = !!(flag & 8) && seen(...q[0], 750); const works = flag & 1; const r = dice(i * 131 + seed + 1); const S = flag & 4 ? near : far;
     let area = 0; let long = 0; let turn = 0;
     for (let k = 0; k < n; k++) { const a = q[k]; const b = q[(k + 1) % n]; area += (a[0] * b[1] - b[0] * a[1]) / 2; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > long) { long = L; turn = Math.atan2(b[1] - a[1], b[0] - a[0]); } }
     const kind = works ? KIND.works : flag & 2 ? KIND.colony : KIND.block; const h = lv * FLOOR + (close ? 1.05 : 0.5);
@@ -235,8 +237,8 @@ export function raise(head, small) {
     } else {
       const works = flag & 2; const h = lv * FLOOR + 0.5;
       if (works) { gable(S, q, sky, Math.max(6, lv * FLOOR * 0.7), seed, false); continue; }
-      walls(S, q, sky, h, lv, seed, KIND.block, BASE, false); const z = top(S, q, BASE + h, seed, !!(flag & 4), l * w, r, t);
-      if (flag & 8) clutter(S, q, z, seed, l * w, lv, r, t, !!(flag & 4));
+      const close = !!(flag & 4) && seen(x, y, 420); walls(S, q, sky, h, lv, seed, KIND.block, BASE, false); const z = top(S, q, BASE + h, seed, close, l * w, r, t);
+      if (flag & 8 && seen(x, y, 750)) clutter(S, q, z, seed, l * w, lv, r, t, close);
     }
   }
 

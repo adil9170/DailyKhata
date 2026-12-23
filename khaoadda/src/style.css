@@ -178,7 +178,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 /* the menu grows out of the dock and shrinks back into it, so the dock steps aside for exactly that long */
 .dock { transition: opacity 0s .42s; } /* out of sight only: the browser hands the focus back to it the moment the menu closes */
 :root:has(.sheet[open]) .dock { opacity: 0; transition: none; }
-.live :is(main, .chole, .credit, .hint) { transition: opacity .35s; }
+.top, .live :is(main, .chole, .credit, .hint) { transition: opacity .35s; }
+:root:has(.sheet[open]) .top { opacity: 0; }
 .live:has(.sheet[open]) :is(main, .chole, .credit, .hint) { opacity: 0 !important; }
 html:not(.live) .dock { grid-template-columns: 1fr 1fr; }
 html:not(.live) .clock { display: none; }
@@ -334,6 +335,7 @@ html:not(.live) .clock { display: none; }
   .names .hi { font-size: clamp(17px, 3.1vw, 28px); } .names :is(.count, .line) { font-size: clamp(15.5px, 2.5vw, 22px); } .names .count { margin-top: .3em; }
   .names .en { font-size: clamp(22px, 6.5vw, 46px); }
   @media (max-width: 640px), (max-height: 800px) { .names .line { display: none; } } /* one chapter tap away; here the three plates should fit one screen */
+  @media (max-height: 610px) { .names .hi { font-size: 15.5px; line-height: 1.25; } .names .en { font-size: 21px; } .names .count { font-size: 14px; margin-top: .14em; } }
   .know { grid-template-columns: auto 1fr; align-items: start; gap: 14px clamp(14px, 4.6vw, 40px); margin-top: clamp(12px, 2dvh, 20px); font-size: clamp(13.5px, 3.85vw, 19px); }
   .know .veg-line { align-self: center; white-space: nowrap; }
   .know .go { justify-self: start; padding-inline: 1.2em; font-size: clamp(16px, 4.5vw, 22px); }
