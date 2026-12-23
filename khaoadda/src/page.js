@@ -115,7 +115,7 @@ const body = `
         <a class="go" href="${esc(site.maps.directions)}" ${out}>Get directions${arrow}</a>
         <figure class="scan">${qr(site.maps.listing)}<figcaption>Scan to take<br/>the map along</figcaption></figure>
       </div>
-      <p class="credit"><span>Map data </span>© <a href="https://www.openstreetmap.org/copyright" ${out}>OpenStreetMap contributors</a></p>
+      <p class="credit"><span>Map data </span>©&nbsp;<a href="https://www.openstreetmap.org/copyright" ${out}>OpenStreetMap contributors</a></p>
       ${links}
     </div>
   </section>

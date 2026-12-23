@@ -30,7 +30,7 @@ npm install
 npm run dev        # work on it
 npm run build      # makes dist/, the finished website
 npm run preview    # look at dist/ before publishing
-npm test           # checks the rules that keep the picture fluid on slow devices
+npm test           # checks the clock, the sunrise and the rules that keep the picture fluid on slow devices
 ```
 
 `dist/` is plain files and works on any host. For Cloudflare, `npx wrangler deploy` from this folder
@@ -49,6 +49,7 @@ uses `wrangler.toml`; add khaoadda.com to the worker afterwards. `public/_header
   motion" or Data Saver switched on, or on a 2G line, the same page shows photographs of the same scenes.
   A device that cannot keep up even at its lowest sharpness gets them too, at the chapter it was in.
   `?still` always shows the photographs, `?live` always the 3D.
+  A folded phone narrower than 320 px gets the 320 px layout, scaled to fit.
 - **A weak signal is normal next to a railway line.** The first scene is all that loads before anything
   shows; the rest follows once the visitor scrolls, or stays. A scene that is still on its way is
   represented by its photograph, and downloads that break off are asked for again.

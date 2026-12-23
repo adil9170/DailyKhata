@@ -43,18 +43,21 @@ export function sunrise(d = mumbai(), { lat, lng } = site.geo) {
   return (720 - 4 * (lng + ha) - eq + 330) / 60;
 }
 
+/** This morning's sunrise, and from noon on the next one: the one to look forward to. */
+export const dawn = (d = mumbai()) => sunrise(d.getUTCHours() < 12 ? d : new Date(+d + 24 * H));
+
 export function keepTime() {
   const now = document.querySelector('[data-now]');
   const fact = document.querySelector('[data-sunrise]');
   const say = (el, html) => { if (el.innerHTML !== html) el.innerHTML = html; };
-  const up = sunrise();
-  const sun = clock(up, { full: true, half: false });
   const tick = () => {
     const { text, wait } = status();
+    const up = dawn();
+    const sun = clock(up, { full: true, half: false });
     say(now, wait ? `${text}<span class="more">, in ${wait}</span>` : text);
     say(fact, wait
       ? `<b>We open in ${wait}</b> <span>The sun is up at ${sun}.</span>`
-      : `<b>Sunrise today at ${sun}</b> <span>${up > open ? `Ours is at ${clock(open, { half: false })}.` : site.tagline}</span>`);
+      : `<b>Sunrise at ${sun}</b> <span>${up > open ? `Ours is at ${clock(open, { half: false })}.` : site.tagline}</span>`);
   };
   tick();
   setInterval(tick, 15000);

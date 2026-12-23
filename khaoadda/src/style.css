@@ -274,7 +274,7 @@ html:not(.live) .clock { display: none; }
   .hero { align-items: start; padding-top: clamp(84px, 14.5svh, 190px); }
   .hero h1 { white-space: normal; }
   .hero .lead { margin-top: .75em; }
-  .facts { bottom: calc(var(--dock-gap) + 98px); gap: 18px; }
+  .facts { bottom: calc(var(--dock-gap) + 98px); gap: 12px; font-size: min(var(--note), 4.3vw); }
   @media (max-width: 640px) { .fact .alt, .end .more { display: block; } .fact :is(i, span.wide), .credit span { display: none; } }
   .dish h2 { font-size: var(--h2); }
   .dish .en .ln { display: inline-block; vertical-align: top; padding-right: .04em; }
@@ -287,7 +287,7 @@ html:not(.live) .clock { display: none; }
   .find h2 { font-size: var(--h2); }
   .find .ln { display: block; } .find .ln + .ln { margin-left: calc(var(--o, 0em) - .06em); }
   .find address { grid-column: 1 / -1; margin-top: .8em; }
-  .credit { align-self: end; max-width: 15em; margin-bottom: .95em; text-align: right; font-size: clamp(12px, 1.75vw, 14.5px); text-wrap: balance; }
+  .credit { align-self: end; max-width: 15em; margin: 0 0 .95em -5px; text-align: right; font-size: clamp(12px, 1.75vw, 14.5px); text-wrap: balance; }
   .links { gap: 0 1.3em; margin-top: .3em; } .link .long { display: none; } .link .short { display: inline; }
   .go-row { margin-top: 1.05em; }
   .end .crest { width: 87vw; margin-top: 24svh; }
@@ -316,8 +316,16 @@ html:not(.live) .clock { display: none; }
   .go { padding: .62em 1.2em .54em; }
 }
 @media (max-width: 380px) { .live .dock { font-size: 16.5px; } .live .dock-side { left: 7px; } .live .dock-side ~ .dock-side { left: -7px; } } /* room at both ends of the dock */
+/* Only inside a very narrow frame: phones this slim get the 320 px layout, see index.html. */
+@media (max-width: 312px) {
+  :root { --pad: 14px; }
+  .now { display: none; }
+  .credit { grid-column: 1 / -1; justify-self: start; max-width: none; margin: .7em 0 0; text-align: left; }
+  .live .dock { grid-template-columns: 1fr 1fr; } .live .clock { display: none; } .live .dock-side, .live .dock-side ~ .dock-side { left: 0; } /* no room for the sun between the two */
+}
 @media (max-aspect-ratio: 1/1) and (max-width: 640px) { .scan { display: none; } }
 @media (hover: none) and (pointer: coarse) { .scan { display: none; } }
+@media (hover: hover) and (max-width: 1135px) { .credit span { display: none; } } /* the code beside it takes the room */
 
 /* landscape phones: little height, so tighten everything */
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {

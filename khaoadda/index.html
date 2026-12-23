@@ -9,6 +9,12 @@
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="preload" href="/f/anek-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script>
+      // a folded phone can be narrower than 320 px: it gets the layout for 320 px, scaled to fit
+      (function (m) {
+        var usual = m.content;
+        function fit() { var c = screen.width < 320 ? 'width=320, viewport-fit=cover' : usual; if (m.content !== c) m.content = c; }
+        fit(); addEventListener('resize', fit); // unfolded, it is a tablet
+      })(document.querySelector('meta[name=viewport]'));
       // decide before first paint: the live 3D day, or the same story as still pictures
       (function (d) {
         var ok = false, insist = /[?&]live\b/.test(location.search), slow = null;
