@@ -29,7 +29,9 @@ Then `node tools/stills.mjs` in the folder above, so that the photographs match 
 Step 4 depends on step 1, the rest is independent. The parts of step 4 can also be made one by one,
 each writes its own file; `export_set.py` takes every shape from the file that holds its light. When only the
 handles of the kadhai change, `ONLY=iron python bake_opening.py` lights them again and leaves the rest as it
-is. For a quick look add a quality at the end, for example `bake_set.py p food 0.25`.
+is. `SIZES=S python bake_set.py b name,floor` does the same for the Hindi names on upright screens and their
+shadows, `SIZES=L` for the wide ones. For a quick look add a quality at the end, for example
+`bake_set.py p food 0.25`.
 `TH=2` limits a script to two processor cores, `BKDIR` names another folder for the light. With two scripts
 side by side at `TH=2`, all the light together took about an hour and a half on four cores.
 

@@ -41,7 +41,6 @@ export class Stage {
     this.interest = null; // the page may set a promise here: later scenes load once it resolves
     this.limit = 0; // how far the story is loaded
     this.blocked = false;
-    this.front = new Vector3(PLACE.b, -1.62, 0);
     this.onFrame = onFrame;
     this.onReady = onReady;
     this.s = 0;
@@ -508,6 +507,12 @@ export class Stage {
     const p = (this.pv ??= new Vector3()).copy(v).project(this.camera);
     out.x = (p.x * 0.5 + 0.5) * this.width; out.y = (0.5 - p.y * 0.5) * this.height; out.front = p.z < 1;
     return out;
+  }
+
+  /** The point of the first plate's rim that is nearest to the visitor, wherever the camera has turned to. */
+  front(out) {
+    const f = (this.fv ??= new Vector3()).copy(this.camera.position).setX(this.camera.position.x - PLACE.b).setZ(0).setLength(1.504);
+    return this.project(f.set(f.x + PLACE.b, f.y, 0.13), out);
   }
 
   /** The sun's place on the page. */

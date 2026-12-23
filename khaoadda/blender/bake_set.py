@@ -1,6 +1,6 @@
 """usage: bake_set.py b|p|r part [quality] -> bake/<set>_<part>.npz + .json.   parts: food, bread, metal, name, floor, rice (several joined by commas)"""
 import sys,os
-W=sys.argv[1]; PART=sys.argv[2].split(','); Q=float(sys.argv[3]) if len(sys.argv)>3 else 1.; sys.argv=['x']; os.environ.setdefault('BKDIR','bake')
+W=sys.argv[1]; PART=sys.argv[2].split(','); Q=float(sys.argv[3]) if len(sys.argv)>3 else 1.; sys.argv=['x']; os.environ.setdefault('BKDIR','bake'); SIZES=os.environ.get('SIZES','LS')
 from kit import *
 r=lambda a:max(4,int(round(a*Q))); STEPS={'b':(7.5,8.1,8.65,9.2),'p':(10.3,10.9,11.45,12.0),'r':(12.9,13.1,13.3,13.95,14.6,15.5,16.4)}[W]; HRS=HOUR[W]; REG={'b':(-3.6,5.6),'p':(-2.6,6.4),'r':(-3.7,4.6)}[W]; Y0={'b':-2.7,'p':-3.1,'r':-2.7}[W]; X1=XEND-.55-PLACE[W]
 reset(64,64,16); mt=mats3(); mt['rice'].set(Subsurface_Weight=0.); N={}; meta=dict(set=W,hours=HRS,steps=STEPS,region=[REG[0],Y0,REG[1],LEDGE['y']],objects={}); has=lambda *a:any(q in PART for q in a); C=S().cycles
@@ -94,7 +94,9 @@ for si,h in enumerate(HRS):
         if W=='p' and si==0:
             show('L',True,False); N['plate_np']=half(bake_tex(pl,1024,256,r(64),'C')); show('L'); log('   plate before the puri land')
     if has('name'):
-        for q,(o,_) in zip('LS',names): show(q); N[f'name{q}{t}']=half(bake_tex(o,1024,512,r(48),'L',4)); log('  name',q)
+        for q,(o,_) in zip('LS',names):
+            if q not in SIZES: continue
+            show(q); N[f'name{q}{t}']=half(bake_tex(o,1024,512,r(48),'L',4)); log('  name',q)
 if has('metal') and pr:                                                # tableware is only seen in passing: one hour is enough
     h=12.5; meta['baseP']=light(h).tolist(); meta['hourP']=h; show('L'); cv=VIEWS['pr']; at=np.array(cv['at'])-[PLACE[W],0,0]; sitecam(**{**cv,'at':at},aspect=1.6); meta['eyeP']=list(S().camera.location)
     for o in pr: N[o.name+'_p']=half(bake_tex(o,512,256,r(64),'C')); log('  ',o.name)
@@ -105,7 +107,7 @@ if has('floor'):
         base=light(h); meta[f'step{k}']=base.tolist(); show(None,False); lone=np.maximum(bake_tex(rg,tw,th,r(28),'L'),1e-3); first=h in HRS
         if first: lb=np.maximum(bake_tex(ledR,lx,ly,r(96),'L',2),1e-3); N[f'ledge0_{HRS.index(h)}']=half(lb/base)
         N[f'floor0_{k}']=half(lone/base)
-        for q in 'LS':
+        for q in SIZES:
             show(q); N[f'floor{q}_{k}']=half(bake_tex(rg,tw,th,r(28),'L')/lone)
             if first: N[f'ledge{q}_{HRS.index(h)}']=half(bake_tex(ledR,lx,ly,r(96),'L',2)/lb)
             if W=='p' and k==1: show(q,True,False); N[f'floor{q}_np']=half(bake_tex(rg,tw,th,r(28),'L')/lone)

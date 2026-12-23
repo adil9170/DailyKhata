@@ -52,6 +52,7 @@ const D = Math.PI / 180;
  * `pass` marks a key the camera flies through on its way: it is at its fastest there, not slowing down for it.
  * `el` inside a frame looks from that height on that kind of screen instead.
  * `short` is where `tall` moves to when the phone, or what its browser leaves of it, is a short one.
+ * The three dishes: the name on the wall has as much air above it, up to the header, as the plate has below it, down to its words.
  * `whole` takes the place of `tall` where the screen is too stubby for a picture that runs off both sides.
  * `low` does the same for `wide`: on a phone held sideways the food is drawn at this size and moved by y.
  * `focus` moves the sharpest plane nearer (+) or further (-) than `at`, in units. `f` is how open the
@@ -71,19 +72,19 @@ export function shots({ macro }) {
     // ---- after the cut: the counter
     { s: CUT, macro: 'b', hold: true, cut: true },
     // each dish: arrive, rest beside its name, then lean in close before moving on
-    { s: 3.72, at: [b, 0.1, 0.5], az: -7, el: 22.5, dist: 7.9, focus: 0.55, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.61, h: 0.70, x: 0.34, y: -0.07 }, low: { size: 1.09, x: 0.05, y: 0 }, tall: { w: 1.25, h: 0.51, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
-    { s: 4.26, at: [b + 0.04, 0.1, 0.5], az: 3, el: 25, dist: 7.75, focus: 0.55, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.61, h: 0.70, x: 0.34, y: -0.07 }, low: { size: 1.09, x: 0.05, y: 0 }, tall: { w: 1.25, h: 0.51, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
+    { s: 3.72, at: [b, 0.1, 0.5], az: -7, el: 22.5, dist: 7.9, focus: 0.55, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.61, h: 0.70, x: 0.34, y: -0.07 }, low: { size: 1.09, x: 0.05, y: 0 }, tall: { w: 1.25, h: 0.51, x: 0, y: 0.243 }, short: { w: 0.94, h: 0.42, y: 0.35 } },
+    { s: 4.26, at: [b + 0.04, 0.1, 0.5], az: 3, el: 25, dist: 7.75, focus: 0.55, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.61, h: 0.70, x: 0.34, y: -0.07 }, low: { size: 1.09, x: 0.05, y: 0 }, tall: { w: 1.25, h: 0.51, x: 0, y: 0.243 }, short: { w: 0.94, h: 0.42, y: 0.35 } },
     // the chole, glossy, over the rim of the bowl
     { s: 4.76, at: [b + 0.56, -0.62, 0.36], az: 15, el: 33, dist: 4.9, focus: 0.12, f: 0.028, size: [1.75, 1.2], wide: { w: 0.6, h: 0.86, x: 0.08, y: 0.0 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
     { s: 5.24, pass: 1.5, at: [(b + p) / 2 + 0.15, 0.45, 0.5], az: 13, el: 27, dist: 9.4, focus: 0.4, f: 0.013, size: [7.4, 3.0], wide: { w: 0.78, h: 0.8, x: 0.12, y: 0 }, tall: { w: 1.1, h: 0.5, x: 0, y: 0.14 } },
-    { s: 5.72, at: [p + 0.03, 0.1, 0.43], az: 2, el: 26.5, dist: 8.2, focus: 0.5, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.58, h: 0.665, x: 0.34, y: -0.115 }, low: { size: 1.15, x: 0.05, y: 0.045 }, tall: { w: 1.22, h: 0.51, x: -0.045, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
-    { s: 6.26, at: [p + 0.05, 0.1, 0.43], az: -4, el: 28, dist: 8.0, focus: 0.5, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.58, h: 0.665, x: 0.34, y: -0.115 }, low: { size: 1.15, x: 0.05, y: 0.045 }, tall: { w: 1.20, h: 0.51, x: -0.045, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
+    { s: 5.72, at: [p + 0.03, 0.1, 0.43], az: 2, el: 26.5, dist: 8.2, focus: 0.5, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.58, h: 0.665, x: 0.34, y: -0.115 }, low: { size: 1.15, x: 0.05, y: 0.045 }, tall: { w: 1.22, h: 0.475, x: -0.045, y: 0.20 }, short: { w: 0.95, h: 0.40, y: 0.295 } },
+    { s: 6.26, at: [p + 0.05, 0.1, 0.43], az: -4, el: 28, dist: 8.0, focus: 0.5, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.58, h: 0.665, x: 0.34, y: -0.115 }, low: { size: 1.15, x: 0.05, y: 0.045 }, tall: { w: 1.20, h: 0.475, x: -0.045, y: 0.20 }, short: { w: 0.95, h: 0.40, y: 0.295 } },
     // low, along the crust of the puri
     { s: 6.76, at: [p - 0.08, 0.05, 0.42], az: -20, el: 17, dist: 5.2, focus: 0.25, f: 0.026, size: [2.2, 1.35], wide: { w: 0.6, h: 0.86, x: 0.04, y: -0.04 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
     { s: 7.24, pass: 1.5, at: [(p + r) / 2, 0.45, 0.35], az: 4, el: 31, dist: 9.8, focus: 0.4, f: 0.013, size: [7.0, 3.0], wide: { w: 0.78, h: 0.84, x: 0.1, y: 0 }, tall: { w: 1.34, h: 0.58, x: 0.03, y: 0.12 } },
     // the 45 degree food angle, kept a little low: any higher and the noon sun would mirror in the gravy
-    { s: 7.74, at: [r, 0.31, 0.36], az: -1, el: 33, dist: 8.4, focus: 0.35, f: 0.0095, size: [3.8, 2.8], wide: { w: 0.54, h: 0.70, x: 0.33, y: -0.02 }, low: { size: 1.08, x: 0.008, y: 0.02 }, tall: { w: 1.12, h: 0.49, x: 0, y: 0.24 }, short: { w: 0.80, y: 0.44 } },
-    { s: 8.24, at: [r, 0.29, 0.36], az: 2, el: 36, dist: 8.2, focus: 0.35, f: 0.0095, size: [3.7, 2.75], wide: { w: 0.54, h: 0.70, x: 0.33, y: -0.02 }, low: { size: 1.08, x: 0.008, y: 0.02 }, tall: { w: 1.12, h: 0.49, x: 0, y: 0.24 }, short: { w: 0.80, y: 0.44 } },
+    { s: 7.74, at: [r, 0.31, 0.36], az: -1, el: 33, dist: 8.4, focus: 0.35, f: 0.0095, size: [3.8, 2.8], wide: { w: 0.54, h: 0.70, x: 0.33, y: -0.02 }, low: { size: 1.08, x: 0.008, y: 0.02 }, tall: { w: 1.08, h: 0.48, x: 0, y: 0.23 }, short: { w: 0.80, h: 0.40, y: 0.31 } },
+    { s: 8.24, at: [r, 0.29, 0.36], az: 2, el: 36, dist: 8.2, focus: 0.35, f: 0.0095, size: [3.7, 2.75], wide: { w: 0.54, h: 0.70, x: 0.33, y: -0.02 }, low: { size: 1.08, x: 0.008, y: 0.02 }, tall: { w: 1.08, h: 0.48, x: 0, y: 0.23 }, short: { w: 0.80, h: 0.40, y: 0.31 } },
     // where the chole meets the rice
     { s: 8.7, at: [r - 0.04, -0.32, 0.24], az: -12, el: 31, dist: 5.4, focus: 0.1, f: 0.026, size: [2.0, 1.35], wide: { w: 0.6, h: 0.86, x: 0.02, y: 0.02 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
     // up and over: the last plate on the counter is the neighbourhood itself, whole, with its rim
@@ -124,8 +125,8 @@ export function frame(key, aspect, height, seen = 1) {
   } else if (key.tall && aspect < 1) {
     // on a short phone the words need the same room as on a long one, so the picture makes way upwards
     const t = clamp((780 - height) / 230);
-    const to = { w: f.w, y: f.y + 0.12, ...key.short };
-    f = { ...f, w: mix(f.w, to.w, t), y: mix(f.y, to.y, t) };
+    const to = { w: f.w, h: f.h, y: f.y + 0.12, ...key.short };
+    f = { ...f, w: mix(f.w, to.w, t), h: mix(f.h, to.h, t), y: mix(f.y, to.y, t) };
   }
   const [w, h] = key.size;
   const tan = Math.max(h / 2 / key.dist / f.h, w / 2 / key.dist / (f.w * aspect));

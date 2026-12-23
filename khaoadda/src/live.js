@@ -33,7 +33,8 @@ export async function live() {
   let height = 0;
   let seen = 0; // height never covered by the browser's own bars: words and picture are laid out in it
   let gap = 0; // top of the words under the first plate
-  let corner = false; // is there room for a line of text between the dock and the right margin?
+  let place = ''; // where the invitation to turn the plate stands in this window: 'under' it, 'beside' its name or in the 'corner'
+  let tall = 0; // and how high it is
   let turned = false; // has the visitor found out that plates can be turned?
   let shown = 0; // how long the invitation to try has been on screen, in seconds
   let glide = null;
@@ -52,6 +53,21 @@ export async function live() {
 
   // ------------------------------------------------------------ scroll <-> the day
   const lvh = () => { const p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;height:100lvh;width:0'; document.body.append(p); const h = p.offsetHeight; p.remove(); return h || innerHeight; };
+  // everything that hangs on the size of words
+  function align() {
+    crest.w = crest.offsetWidth;
+    gap = plate.getBoundingClientRect().top;
+    // the invitation keeps one place per window, or it would jump while the camera moves. Wide windows: on the line of the dock,
+    // below the opening hours, if both fit. Upright ones: at the end of the line under the name, or between plate and name
+    const line = plate.querySelector('.meta');
+    const end = line.lastElementChild;
+    tall = hint.offsetHeight;
+    if (width > seen) place = note.getBoundingClientRect().right - bar.getBoundingClientRect().right > hint.offsetWidth + 48 ? 'corner' : '';
+    else place = end.offsetLeft + end.offsetWidth + 40 + hint.offsetWidth < plate.offsetWidth ? 'beside' : 'under';
+    hint.className = `hint ${place}`;
+    hint.style.transform = place === 'beside' ? `translate3d(0, ${(gap + line.offsetTop + (line.offsetHeight - tall) / 2).toFixed(1)}px, 0)` : 'none';
+    head.measure();
+  }
   function measure(force) {
     const w = root.clientWidth;
     const h = lvh();
@@ -62,14 +78,12 @@ export async function live() {
     unit = clamp(h * (w < h ? 0.84 : 0.8), 460, 900);
     track.style.height = `${Math.ceil(LENGTH * unit + h)}px`;
     stage.resize(w, h, v);
-    crest.w = crest.offsetWidth;
-    gap = plate.getBoundingClientRect().top;
-    corner = w > v && note.getBoundingClientRect().right - bar.getBoundingClientRect().right > hint.offsetWidth + 48;
-    head.measure();
+    align();
     if (s !== null) scrollTo({ top: s * unit, behavior: 'instant' });
   }
   measure(true);
   addEventListener('resize', () => measure());
+  document.fonts?.ready.then(align); // on a slow line the words arrive in another typeface first
 
   stage.read = () => {
     if (glide) {
@@ -190,16 +204,11 @@ export async function live() {
     if (p > 0) { stage.project(stage.sets.c.roof, point); pin.style.transform = `translate3d(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px, 0)`; }
     set('pin', p.toFixed(2), (v) => { pin.style.opacity = v; });
 
-    let q = stage.ready && !turned ? smooth(3.8, 3.95, s) * (1 - smooth(4.2, 4.34, s)) : 0;
-    if (q > 0) {
-      stage.project(stage.front, point);
-      // under the plate, clear of the words and of the dock. A low window has no such place: there it stands in the corner,
-      // below the opening hours and on the line of the dock, or, on a phone held sideways, not at all
-      const y = Math.min(point.y + 18, width < seen ? gap - 30 : seen - 122);
-      const under = y > point.y + 3;
-      if (!under && !corner) q = 0;
-      set('corner', !under, (v) => hint.classList.toggle('corner', v));
-      hint.style.transform = under ? `translate3d(${point.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translateX(-50%)` : 'none';
+    const q = place && stage.ready && !turned ? smooth(3.8, 3.95, s) * (1 - smooth(4.2, 4.34, s)) : 0;
+    if (q > 0 && place === 'under') {
+      stage.front(point);
+      const y = point.y + Math.min(36, (gap + 8 - point.y - tall) / 2); // in the middle of the gap, but never far from the plate
+      hint.style.transform = `translate3d(${point.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translateX(-50%)`;
     }
     set('hint', q.toFixed(2), (v) => { hint.style.opacity = v; });
     // and to show what it means, the plate turns a little by itself, once

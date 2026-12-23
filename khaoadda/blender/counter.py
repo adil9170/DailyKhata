@@ -35,7 +35,8 @@ STONE='#f1e8da'
 def lime(name,col=STONE,rough=.66,spec=.32):
     m=M(name); m.set(Base_Color=tuple(hexl(col)),Roughness=rough,Specular_IOR_Level=spec); return m
 LEDGE=dict(y=2.24,h=.48,d=1.10,r=.055)
-NAME={'b':(.80,.62),'p':(.80,.62),'r':(.72,.60)}; NAMEX={'b':.16,'p':.16,'r':-.06}
+# the Hindi names, for wide screens and for upright ones: height of the letters, and where their middle stands. On a phone every name keeps the same distance to both edges
+NAME={'b':(.80,.583),'p':(.80,.62),'r':(.72,.508)}; NAMEX={'b':(.16,.205),'p':(.16,.158),'r':(-.06,-.008)}
 XEND=22.3; PLACE={'b':0.,'p':9.65,'r':18.95}
 def ledge_profile(n=10):
     """front foot, face, rounded edge, top, rounded edge, back. (y,z)"""
@@ -94,14 +95,14 @@ def grade(path,key=1.0,L=None,alb=STONE):
     m=L@[.2126,.7152,.0722]; E=key/(m*(al@np.array([.2126,.7152,.0722])))*(m/L)**.32; o=neutral(np.maximum(a*E,0)); o=np.where(o<.0031308,o*12.92,1.055*np.maximum(o,1e-9)**(1/2.4)-.055); from PIL import Image; q=path[:-4]+'.png'; Image.fromarray((np.clip(o,0,1)*255+.5).astype(np.uint8)).save(q); print('counter light',L.round(3),'exposure',E.round(3)); return L
 def shoot(out,key=1.0): s=bpy.context.scene; s.render.image_settings.file_format='OPEN_EXR'; s.render.image_settings.color_depth='16'; s.render.filepath=OUT+out+'.exr'; bpy.ops.render.render(write_still=True); return grade(OUT+out+'.exr',key)
 def build(W,mt,tall=False,nb=420,nr=11000):
-    ground3(mt); ledge(mt); n=name3d(W,mat=mt['name'],body=NAME[W][int(tall)],x=0. if tall else NAMEX[W]); {'b':lambda:bhature(mt,nb),'p':lambda:puri(mt,int(nb*.8)),'r':lambda:rice(mt,nr,700)}[W](); return n
+    ground3(mt); ledge(mt); n=name3d(W,mat=mt['name'],body=NAME[W][int(tall)],x=NAMEX[W][int(tall)]); {'b':lambda:bhature(mt,nb),'p':lambda:puri(mt,int(nb*.8)),'r':lambda:rice(mt,nr,700)}[W](); return n
 if __name__=='__main__':
     import time; t=time.time(); W,out,w,spp=sys.argv[1],sys.argv[2],int(sys.argv[3]),int(sys.argv[4]); view=sys.argv[5] if len(sys.argv)>5 else W; h=float(sys.argv[6]) if len(sys.argv)>6 else HOUR.get(W,(9,))[0]; tall=view.endswith('t')
     asp=.51 if tall else 1.6; reset(w,int(w/asp),spp); bounces(18 if W=='r' else 6); mt=mats3(); 
     if len(W)==2:
         ground3(mt); ledge(mt); props(mt)
         for q in W:
-            if q in 'bpr': placed(lambda:(name3d(q,mat=mt['name'],body=NAME[q][0],x=NAMEX[q]),{'b':lambda:bhature(mt,240),'p':lambda:puri(mt,200),'r':lambda:rice(mt,9000,500)}[q]()),PLACE[q])
+            if q in 'bpr': placed(lambda:(name3d(q,mat=mt['name'],body=NAME[q][0],x=NAMEX[q][0]),{'b':lambda:bhature(mt,240),'p':lambda:puri(mt,200),'r':lambda:rice(mt,9000,500)}[q]()),PLACE[q])
         h=float(sys.argv[6]) if len(sys.argv)>6 else {'bp':10.2,'pr':12.6,'rc':15.6}[W]
     else: n=build(W,mt,tall); print('name width',n[1],'z',n[2])
     rig(h); sitecam(**VIEWS[view],aspect=asp); shoot(out); print(W,'done',round(time.time()-t,1),flush=True)

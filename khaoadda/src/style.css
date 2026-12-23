@@ -248,7 +248,8 @@ html:not(.live) .clock { display: none; }
 .pin b { display: block; padding: .46em .66em .34em .56em; background: var(--orange); color: var(--ink); border-radius: 0 5px 5px 0; white-space: nowrap; font-size: calc(var(--lead) * .92); line-height: 1; }
 .hint { align-items: center; gap: .6em; font-size: var(--note); font-weight: 600; white-space: nowrap; }
 .live .hint { display: flex; }
-.live .hint.corner { left: auto; right: var(--pad); top: auto; bottom: calc(var(--dock-gap) + 29px); translate: 0 50%; }
+.live .hint:is(.beside, .corner) { left: auto; right: var(--pad); }
+.live .hint.corner { top: auto; bottom: calc(var(--dock-gap) + 29px); translate: 0 50%; }
 .hint svg { width: 30px; height: 12px; margin-top: -.1em; }
 /* the header's cream double, for the moment the black pan is behind it (ui/rim.js) */
 .top .twin { position: absolute; inset: 0; color: #fff3e0; visibility: hidden; }
@@ -258,11 +259,16 @@ html:not(.live) .clock { display: none; }
 @media (max-aspect-ratio: 1/1) {
   :root { --h1: clamp(44px, min(14.4vw, 11svh), 120px); --h2: clamp(42px, min(14.2vw, 9.8svh), 118px); --lead: clamp(17px, min(4.6vw, 2.5svh), 27px); --note: clamp(15px, min(3.9vw, 2svh), 22px); }
   .beat { align-items: end; padding: 84px var(--pad) calc(var(--dock-gap) + 104px); }
-  html:not(.live) .beat:not(.hero) { --h: max(100svh, 640px); }
+  html:not(.live) .beat:not(.hero) { --h: max(100svh, 640px); scroll-margin-top: calc(100svh - var(--h)); } /* higher than the shortest phones: a jump shows its lower part, with the words */
   /* pictures are twice as tall as wide: slide them so that the food, or the counter, stays clear of the words */
   .dish .still img { object-position: 50% min(0px, max(.30 * var(--h) - 74vw, var(--h) - 200vw)); }
   .find .still img { object-position: 50% min(0px, max(.25 * var(--h) - 66vw, var(--h) - 200vw)); }
   @media (min-aspect-ratio: 11/20) { .beat .still img { object-position: 50% 50%; } } /* shot for exactly these shapes */
+  /* a screen even narrower than the pictures: the plate stays whole, and the counter runs on below in the colour of the picture's last line */
+  @media (max-aspect-ratio: 1/2) {
+    .dish .still img { height: 200vw; }
+    html:not(.live) .dish .still { background: #f5e0c7; } html:not(.live) #puri .still { background: #f3e4d0; } html:not(.live) #rice .still { background: #f4e6d2; }
+  }
   .copy { width: 100%; }
   .copy .lead { margin-top: .7em; max-width: 24em; }
   .hero { align-items: start; padding-top: clamp(84px, 14.5svh, 190px); }
