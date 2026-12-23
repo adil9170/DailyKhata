@@ -7,8 +7,9 @@ const aim = (p, t) => { const d = [t[0] - p[0], t[1] - p[1], t[2] - p[2]]; retur
 /** a key that looks at something; turn = how many full circles have been flown already */
 const see = (u, p, t, fov, roll = 0, turn = 0) => { const [az, el] = aim(p, t); return [u, ...p, az + (az < -90 ? 360 : 0) + turn * 360, el, fov, roll]; };
 
-/** The word: middle of its foot, the way it faces, height of one em. */
+/** The word: middle of its foot, the way it faces, height of one em. It is LONG ems long. */
 export const WORD = { wide: [-66, -140, 0, 52, 88], tall: [-65, -140.7, 0, 52, 78] };
+const LONG = 2.74;
 
 const SHOP = at(-3.5, 3, 3);
 const KEYS = {
@@ -94,6 +95,11 @@ export function level(u, wide, p, height) {
   const { pos, dir, up, fov } = flight(u, wide); const q = p.map((v, i) => v - pos[i]); const dot = (a) => a[0] * q[0] + a[1] * q[1] + a[2] * q[2];
   return (1 - dot(up) / dot(dir) / Math.tan((fov * Math.PI) / 360)) * height * 0.5;
 }
+/** How far the ends of the word are from the middle of the page, as a share of half its width. */
+function reach(u, wide, w, aspect) {
+  const { pos, dir, right, fov } = flight(u, wide); const a = ((w[3] + 90) * Math.PI) / 180; const end = (k) => { const q = [w[0] + Math.sin(a) * k - pos[0], w[1] + Math.cos(a) * k - pos[1], w[4] / 2 - pos[2]]; const dot = (v) => v[0] * q[0] + v[1] * q[1] + v[2] * q[2]; return Math.abs(dot(right) / dot(dir)); };
+  return Math.max(end((w[4] * LONG) / 2), end((-w[4] * LONG) / 2)) / Math.tan((fov * Math.PI) / 360) / aspect;
+}
 /** What must be seen whole in the shots that carry words: the name of the place; the shop from its sign to the feet of its guests; the lamps on the roof with the shop below. */
 const NAME = (w) => [[w[0], w[1], w[4] * 0.66], [w[0], w[1], 0]];
 const FIND = [at(-3.78, 3.2, 4.46), at(-8.3, 3.6, 0.1)];
@@ -104,14 +110,15 @@ const HOME = [at(8.5, 5.2, 24.6), at(-8.3, 3.6, 0.1)];
  */
 export function trim(aspect, height, room, find, end = LAST) {
   const wide = aspect >= 1;
-  const fit = (u, [t, b], from, to) => {
-    const T = level(u, wide, t, height); const B = level(u, wide, b, height); const need = (to - from) / (B - T); const g = Math.min(1, Math.max(0.64, need)); const low = from - g * T; const high = to - g * B;
-    return { g, c: need < 1 ? low : Math.min(Math.max(0, low), high) }; // if it still does not fit, the lower end goes behind the dock, never the upper one behind the words
+  const fit = (u, [t, b], from, to, most = 1) => {
+    const T = level(u, wide, t, height); const B = level(u, wide, b, height); const need = (to - from) / (B - T); const g = Math.min(most, Math.max(0.64, need)); const low = from - g * T; const high = to - g * B;
+    return { g, c: need < g ? low : Math.min(Math.max(((1 - g) * height) / 2, low), high) }; // if it still does not fit, the lower end goes behind the dock, never the upper one behind the words
   };
+  const w = wide ? WORD.wide : WORD.tall; const whole = Math.min(1, 0.87 / reach(2.42, wide, w, aspect)); // on the longest phones the word would touch both edges
   /** the same picture, smaller about the middle of its subject: a squarer window would cut the shop off on the right */
   const part = (u, [t, b], g) => (g < 1 ? { g, c: ((1 - g) * (level(u, wide, t, height) + level(u, wide, b, height))) / 2 } : null);
   const stops = [
-    [fit(2.42, NAME(wide ? WORD.wide : WORD.tall), room.place + 12, height - (wide ? 88 : 128)), 1.55, 2.1, 2.8, 3.25],
+    [fit(2.42, NAME(w), room.place + 12, height - (wide ? 88 : 128), whole), 1.55, 2.1, 2.8, 3.25],
     [wide ? part(find, FIND, aspect / 1.5) : fit(find, FIND, room.head + 6, room.find - 12), 5.3, 6.0, 6.7, 7.15],
     [fit(end, HOME, room.bye + 14, wide ? height - 96 : room.facts - 14), 6.95, 7.55, 98, 99],
   ].filter(([f]) => f && (f.g < 1 || Math.abs(f.c) > 0.5));

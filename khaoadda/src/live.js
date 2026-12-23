@@ -44,7 +44,8 @@ export async function live() {
     setTimeout(ok, 6000);
   });
 
-  // stand-in photographs show once they have arrived; one that never does stays invisible
+  // where a scene is not there yet, the photograph of the nearest moment stands in. It shows once it has arrived; one that never does stays invisible
+  const shots = [...document.querySelectorAll('.shot')].map((el) => ({ el, s: +el.dataset.at }));
   for (const i of document.querySelectorAll('.still img')) i.addEventListener('load', () => i.classList.add('in'), { once: true });
 
   // ------------------------------------------------------------ scroll <-> the day
@@ -59,7 +60,7 @@ export async function live() {
     const lines = [...title.querySelectorAll('.ln')]; const last = lines.at(-1).getBoundingClientRect(); const size = parseFloat(getComputedStyle(title).fontSize);
     stage.fit({
       left: c.left, right: c.right, bottom: c.bottom, head: $('.top').offsetHeight + 4, words: c.top, em: size, base: last.top + (0.12 + BASE) * size, lead: top('.hero .lead'), joke: top('.joke'), deck: top('.reveal .copy'), dish: Math.min(...['bhature', 'puri', 'rice'].map((id) => top(`#${id} .copy`))),
-      place: top('.air > [data-say="place"]') + $('.air > [data-say="place"]').offsetHeight, find: top('.find .copy'), bye: top('.end .copy') + $('.end .copy').offsetHeight, facts: top('.end .facts'),
+      place: top('.air .place') + $('.air .place').offsetHeight, find: top('.find .copy'), bye: top('.end .copy') + $('.end .copy').offsetHeight, facts: top('.end .facts'),
     });
     // the headline is built a second time in the scene, letter for letter. The box of a line does not move with its letters
     const em = parseFloat(getComputedStyle(title).fontSize);
@@ -203,6 +204,7 @@ export async function live() {
       if (waited) { root.classList.add('met'); setTimeout(() => root.classList.remove('met'), 900); }
       waited = v;
     });
+    if (was.blocked) set('near', shots.reduce((a, b) => (Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a)), (v) => { for (const b of shots) b.el.classList.toggle('near', b === v); });
     set('past', s > CUT, (v) => sky.classList.toggle('counter', v));
 
     const q = place && stage.ready && !turned ? smooth(3.8, 3.95, s) * (1 - smooth(4.2, 4.34, s)) : 0;

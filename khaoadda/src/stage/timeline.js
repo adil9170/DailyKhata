@@ -8,6 +8,9 @@ export const BEATS = { hero: 0, reveal: 1.94, bhature: 3.92, puri: 5.92, rice: 7
 /** The chapter nearest to a place in the story. */
 export const chapter = (s) => Object.keys(BEATS).reduce((a, b) => (Math.abs(BEATS[b] - s) < Math.abs(BEATS[a] - s) ? b : a));
 
+/** The moments that also exist as photographs (tools/stills.mjs), for screens without the live stage. */
+export const SHOTS = { hero: 0, dark: 1.0, reveal: BEATS.reveal, bhature: BEATS.bhature, bowl: 4.86, puri: BEATS.puri, rice: 7.8, market: 9.33, yard: 10.7, road: 12.45, corner: 13.64, find: BEATS.find, end: BEATS.end };
+
 /** The first match cut: sun-coloured crust in the kadhai becomes the same crust on plate one. */
 export const CUT = 2.95;
 /** The second: straight up from the last plate, through the orange awning. Its cloth from below is its cloth from above. */
@@ -79,7 +82,7 @@ export const EDGE = 0.036;
  * `bleed` instead of x: this share of the box runs off the right edge, however wide the screen is.
  * `from` instead of x: the plate begins at this share of the width, right after the words, and may run off the other side.
  * `pass` marks a key the camera flies through on its way: it is at its fastest there, not slowing down for it.
- * `el` inside a frame looks from that height on that kind of screen instead.
+ * `el` or `az` inside a frame looks from there on that kind of screen instead.
  * `on` names the round thing an upright screen composes with: it stands right above the words, wherever they begin on this very phone,
  * and leaves the name behind it enough room under the header. `gap` is the air between the two, in px.
  * The three dishes: the name on the wall has as much air above it, up to the header, as the plate has below it, down to its words.
@@ -118,10 +121,11 @@ export function shots({ macro }) {
     { s: 6.72, at: [p + 0.25, -0.05, 0.46], az: 27, el: 20, dist: 5.4, focus: 0.2, f: 0.026, size: [2.2, 1.35], wide: { w: 0.6, h: 0.86, x: 0.08, y: -0.04 }, on: 'p', tall: { w: 1.02, h: 0.42, x: 0, gap: 0, near: true } },
     // the second gap, already on the way up
     { s: 7.10, pass: 1.4, at: [(p + r) / 2 + 0.6, 0.9, 0.5], az: 9, el: 27, dist: 11.6, focus: 0.2, f: 0.014, size: [6.2, 3.4], wide: { w: 0.74, h: 0.84, x: 0.06, y: -0.05 }, tall: { w: 1.4, h: 0.55, x: 0, y: 0.05 } },
-    // plate three, straight from above: rice, chole and the border between them, on the red table
-    { s: 7.50, at: [r - 0.02, 0.12, 0.2], az: -3, el: 66, dist: 12.2, focus: 0.3, f: 0.0095, size: [3.9, 3.6], wide: { w: 0.55, h: 0.86, x: 0.52, y: -0.08 }, on: 'r', tall: { w: 1.08, h: 0.47, x: 0, gap: 30 } },
+    // plate three, straight from above: rice, chole and the border between them, on the red table. Its name is a whole screen long: one degree of roll
+    // lifts the far end by a finger, so the lens rolls just enough to be alive, and the name stays between the words above and below it
+    { s: 7.50, at: [r - 0.02, 0.12, 0.2], az: -3, el: 66, dist: 12.2, focus: 0.3, f: 0.0095, size: [3.9, 3.6], wide: { w: 0.55, h: 0.85, x: 0.53, y: -0.08, az: -0.8 }, on: 'r', tall: { w: 1.08, h: 0.47, x: 0, gap: 30 } },
     { s: 7.72, at: [r, 0.1, 0.2], az: 0, el: 76, dist: 12.6, focus: 0.3, f: 0.0095, size: [3.8, 3.7], wide: { w: 0.54, h: 0.84, x: 0.48, y: -0.07 }, on: 'r', tall: { w: 1.06, h: 0.46, x: 0, gap: 34 } },
-    { s: 8.08, at: [r, 0.18, 0.2], az: 5, el: 82, dist: 12.4, focus: 0.3, f: 0.0095, size: [3.8, 3.7], wide: { w: 0.56, h: 0.88, x: 0.38, y: -0.03 }, on: 'r', tall: { w: 1.10, h: 0.48, x: 0, gap: 22 } },
+    { s: 8.08, at: [r, 0.18, 0.2], az: 5, el: 82, dist: 12.4, focus: 0.3, f: 0.0095, size: [3.8, 3.7], wide: { w: 0.545, h: 0.85, x: 0.465, y: -0.068, az: 0.6 }, on: 'r', tall: { w: 1.06, h: 0.46, x: 0, gap: 30, az: 1.6 } }, // upright, the name must not turn into the header
     // and up, through the roof
     { s: ROOF, at: [r - 0.6, 2.6, 0.2], az: 8, el: 86, dist: 44, focus: 0, f: 0.004, size: [9, 9], wide: { w: 0.6, h: 0.84, x: 0, y: 0 }, tall: { w: 1.0, h: 0.6, x: 0, y: 0 }, free: true },
   ].map((key) => {
@@ -159,7 +163,7 @@ export function slim(aspect, height, room) {
  * `room`: where the page keeps its words, in px from the top (live.js), and the pan and the word behind it.
  */
 export function frame(key, aspect, height, seen = 1, room = null) {
-  let f = (aspect < 1 ? key.tall : key.wide) ?? { w: 1, h: 1, x: 0, y: 0 }; const held = room && (aspect < 1 || key.on === 'sun') ? key.on : null; let { el } = key;
+  let f = (aspect < 1 ? key.tall : key.wide) ?? { w: 1, h: 1, x: 0, y: 0 }; const held = room && (aspect < 1 || key.on === 'sun') ? key.on : null; let el = f.el ? f.el * D : key.el; const az = f.az ? f.az * D : key.az;
   const cut = key.whole && aspect < 1 && slim(aspect, height, room);
   // the dock is a fixed strip: the shorter the window, the more of it is gone, so the food moves up and makes do with less
   if (key.wide && aspect >= 1) {
@@ -182,22 +186,22 @@ export function frame(key, aspect, height, seen = 1, room = null) {
     // it stands in the water right above the words and rises into the last line of its own name
     const top = room.base - 0.12 * room.em; tan = Math.max(tan, (0.361 * half) / ((aspect < 1 ? room.lead - 15 : height - 102) - top)); pin(0.183, top);
   } else if (held === 'pan') {
-    const [lo, hi] = brim(room.pan, key.at, key.az, el, key.dist); const [a, b] = key.s < 2 ? [room.head, room.joke - 12] : [room.shout, room.deck - 16];
+    const [lo, hi] = brim(room.pan, key.at, az, el, key.dist); const [a, b] = key.s < 2 ? [room.head, room.joke - 12] : [room.shout, room.deck - 16];
     tan = Math.max(tan, ((hi - lo) * half) / (b - a + (cut ? 10 : 0))); pin((lo + hi) / 2, (a + b) / 2);
   } else if (held) {
     // the less there is between header and words, the lower the lens: the name behind the food then reaches less far down, and more of it is seen
     const { at, food, name } = ROUND[held]; const t = clamp((1.18 - (room.words - room.head) / (aspect * height)) / 0.40); const gap = f.gap * mix(1, 0.6, t);
     if (food && !f.near) el -= 3 * t * D;
-    const [lo, hi] = brim(at, key.at, key.az, el, key.dist); const floor = room.words - gap;
+    const [lo, hi] = brim(at, key.at, az, el, key.dist); const floor = room.words - gap;
     if (!f.near) tan = Math.max(tan, ((food ? food / key.dist : hi - lo) * half) / (floor - room.head - (1 - hidden(room, aspect * height, !food)) * name * line));
     pin(lo, floor);
   }
   if (aspect >= 1 && key.on in ROUND) {
     const { at } = ROUND[key.on];
-    if (f.from) f = { ...f, x: 2 * f.from - 1 - brim(at, key.at, key.az, el, key.dist)[2] / (tan * aspect) };
+    if (f.from) f = { ...f, x: 2 * f.from - 1 - brim(at, key.at, az, el, key.dist)[2] / (tan * aspect) };
     // in a very low window the letters behind the food must not come down into the words
-    else if (height <= 480 && room?.letters && at[2] < 0.13) { const [foot] = brim([at[0], room.letters, 0, 0], key.at, key.az, el, key.dist); const down = (1 - f.y - foot / tan) * half - (room.dish - 9); if (down > 0) f = { ...f, y: f.y + down / half }; }
+    else if (height <= 480 && room?.letters && at[2] < 0.13) { const [foot] = brim([at[0], room.letters, 0, 0], key.at, az, el, key.dist); const down = (1 - f.y - foot / tan) * half - (room.dish - 9); if (down > 0) f = { ...f, y: f.y + down / half }; }
   }
   if (f.bleed) f.x = 1 - (1 - 2 * f.bleed) * w / 2 / key.dist / (tan * aspect);
-  return [...key.at, key.az, f.el ? f.el * D : el, Math.log(key.dist), Math.log(tan / seen), f.x, f.y * seen + 1 - seen, key.roll, Math.log(1 - key.focus / key.dist), key.f];
+  return [...key.at, az, el, Math.log(key.dist), Math.log(tan / seen), f.x, f.y * seen + 1 - seen, key.roll, Math.log(1 - key.focus / key.dist), key.f];
 }

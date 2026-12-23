@@ -282,7 +282,7 @@ export class Stage {
       const y0 = flat ? 1 : LETTERS; let x = PLACE[id] - 3; let y = y0; let k = 1; let left = W * from; const right = to ? W * to : px(PLACE[id] - 1.18, 0, 0.1).x;
       if (!base && wide && from === EDGE) { const tall_ = ((right - left) * (w.z1 - w.z0)) / (w.x1 - w.x0); if (px(x, LETTERS, 0).y - Math.min(tall_, H * tallest) < kept.bottom - 4) left = W * beside; }
       const at = (dx, up) => (flat ? px(x + dx, y + up, 0) : px(x + dx, y, up));
-      const foot = base || (flat ? (px(PLACE[id], ROUND[id].at[3] * 0.97, 0.13).y + (this.page ? hidden(this.page, W, true) - 0.04 : 0.18) * ROUND[id].name * (right - left)) / H : 0); // upright: the plate covers the last fifth of the name, or a little more
+      const foot = base || (flat ? (px(PLACE[id], ROUND[id].at[3] * 0.97, 0.13).y + (this.page ? hidden(this.page, W, true) : 0.18) * ROUND[id].name * (right - left)) / H : 0); // upright: the plate covers the last fifth of the name, or a little more
       const fit = (locked) => { for (let i = 0; i < 9; i++) {
         const mid = ((w.z0 + w.z1) / 2) * k; const len = (w.x1 - w.x0) * k; const a = at(0, mid).x; const b = at(len, mid).x;
         if (flat) { const d = at(0, 0).y; y += (d - H * foot) / Math.max(1, Math.abs(at(0, 1).y - d)); }

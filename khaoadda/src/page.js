@@ -4,7 +4,7 @@ import qrcode from 'qrcode-generator';
 import { clock } from './clock.js';
 import { copy, menu, site } from './content.js';
 import { LOGO } from './logo.js';
-import { BEATS, HOURS } from './stage/timeline.js';
+import { BEATS, HOURS, SHOTS } from './stage/timeline.js';
 import { Track } from './stage/track.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -38,23 +38,32 @@ export function qr(text, { edge = 3, round = 2, ink = '#1b0e07', paper = '#fff8e
 
 const kind = '<span><span lang="hi">शाकाहारी</span> / Veg</span>';
 const count = (m) => (m.count ? `<span class="count"><span lang="hi">${m.count.hi}</span><span class="or"> / </span><span>${esc(m.count.en)}</span></span>` : '');
-/** One photograph of the 3D scene per shape of screen: phones on their side, slim phones, most phones, upright tablets, 16:10, the low window of a laptop, 16:9. */
-const still = (name, alt) => `<picture class="still"><source media="(min-aspect-ratio: 1/1) and (max-height: 480px)" srcset="/s/${name}-low.webp"/><source media="(max-aspect-ratio: 11/20)" srcset="/s/${name}-tall.webp"/><source media="(max-aspect-ratio: 7/10)" srcset="/s/${name}-short.webp"/><source media="(max-aspect-ratio: 1/1)" srcset="/s/${name}-tablet.webp"/><source media="(max-aspect-ratio: 33/20)" srcset="/s/${name}-mid.webp"/><source media="(min-aspect-ratio: 19/10)" srcset="/s/${name}-laptop.webp"/><img src="/s/${name}-wide.webp" alt="${esc(alt)}" loading="lazy" decoding="async" width="1600" height="900"/></picture>`;
+/** One photograph of the 3D scene per shape of screen. Each is taken at the narrow end of the shapes it serves: a wider
+    window cuts off sky and counter, never the first and the last letter of a word that runs from edge to edge. */
+const SHAPES = [['low', '(min-aspect-ratio: 1/1) and (max-height: 480px)'], ['tall', '(max-aspect-ratio: 55/100)'], ['short', '(max-aspect-ratio: 64/100)'], ['tablet', '(max-aspect-ratio: 1/1)'], ['square', '(max-aspect-ratio: 145/100)'], ['mid', '(max-aspect-ratio: 165/100)'], ['laptop', '(min-aspect-ratio: 190/100)']];
+const still = (name, alt) => `<picture class="still">${SHAPES.map(([shape, media]) => `<source media="${media}" srcset="/s/${name}-${shape}.webp"/>`).join('')}<img src="/s/${name}-wide.webp" alt="${esc(alt)}" loading="${name === 'hero' ? 'eager' : 'lazy'}" decoding="async" width="1680" height="1000"/></picture>`;
+/** One moment of the day. On the live stage the words of all moments share one screen; in photographs each has a screen of its own. */
+const shot = (name, alt, words) => `<div class="shot ${name}" data-at="${SHOTS[name]}">
+      ${still(name, alt)}
+      ${words}
+    </div>`;
 
 const deck = (hi, en, lang = 'hi') => `<p class="deck"><span class="ln"><span><b lang="${lang}">${hi}</b> ${esc(en)}</span></span></p>`;
 /** Where the scene spells the name in letters as tall as the bread, the page keeps it for everybody who cannot see them. */
 const dish = (m) => {
   const [first, ...rest] = m.en.split(' ');
+  const pinned = `<p class="first" aria-hidden="true">${esc(first)}</p>`; // in photographs; the live stage has one that stays through all three
   return `
   <section class="beat dish" id="${m.id}" data-beat="${m.id}" aria-labelledby="${m.id}-name">
-    ${still(m.id, `${m.en}: ${plain(m.line)}`)}
-    <div class="copy" data-say="${m.id}">
-      <h2 id="${m.id}-name"><span class="one">${esc(first)}</span> <span class="two ln"><span>${esc(rest.join(' '))}</span></span></h2>
-      ${deck(m.hi, m.deck)}
-      <p class="story">${esc(m.story)}</p>
-      <p class="meta">${veg}${count(m) || kind}</p>
-    </div>
-    ${m.how ? `<p class="how" data-say="how">${m.how.map((w) => `<span class="ln"><span>${esc(w)}</span></span>`).join(' ')}</p>` : ''}
+    ${shot(m.id, `${m.en}: ${plain(m.line)}`, `${pinned}
+      <div class="copy" data-say="${m.id}">
+        <h2 id="${m.id}-name"><span class="one">${esc(first)}</span> <span class="two ln"><span>${esc(rest.join(' '))}</span></span></h2>
+        ${deck(m.hi, m.deck)}
+        <p class="story">${esc(m.story)}</p>
+        <p class="meta">${veg}${count(m) || kind}</p>
+      </div>`)}
+    ${m.how ? shot('bowl', 'The bowl of chole from close up, between the onion and the lemon', `${pinned}
+      <p class="how" data-say="how">${m.how.map((w) => `<span class="ln"><span>${esc(w)}</span></span>`).join(' ')}</p>`) : ''}
   </section>`;
 };
 
@@ -65,6 +74,7 @@ const contact = [
 ].filter(Boolean).join('');
 const links = orders || contact ? `<p class="links">${orders}${contact}</p>` : '';
 const road = esc(site.address.lines.slice(1).join(', ')).replace(/ (?=\d{6}$)/, '&nbsp;'); // the pin code stays with its city
+const credit = `Map data ©&nbsp;<a href="https://www.openstreetmap.org/copyright" ${out}>OpenStreetMap contributors</a>, <a href="https://sites.research.google/open-buildings/" ${out}>Google Open Buildings</a>`;
 const arrow = '<svg class="ne" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M3.4 2H10v6.6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
 /** Where: the shop on one line where there is room, over two lines on a phone. */
 const place = (line) => `<p class="fact"><b>${esc(site.address.short[0])}<i>, ${esc(site.address.short[1])}</i></b> <span class="alt">${esc(site.address.short[1])}</span> <span class="wide">${line}</span></p>`;
@@ -88,62 +98,58 @@ const body = `
 </header>
 
 <main id="story">
-  <section class="beat hero on" id="top" data-beat="hero" aria-labelledby="title">
-    ${still('hero', 'A golden bhatura rising out of hot oil like the sun out of the sea')}
-    <div class="copy" data-say="hero">
-      <h1 id="title">${lines(copy.hero.title)}</h1>
-      <p class="lead" data-sunrise>${say(copy.hero.lead)}</p>
-      <p class="fact"><b>${esc(copy.hero.what)}</b> <span>${esc(site.address.short.join(', '))}</span></p>
-    </div>
+  <section class="beat on" id="top" data-beat="hero" aria-labelledby="title">
+    ${shot('hero', 'A golden bhatura rising out of hot oil like the sun out of the sea', `<div class="copy" data-say="hero">
+        <h1 id="title">${lines(copy.hero.title)}</h1>
+        <p class="lead" data-sunrise>${say(copy.hero.lead)}</p>
+        <p class="fact"><b>${esc(copy.hero.what)}</b> <span>${esc(site.address.short.join(', '))}</span></p>
+      </div>`)}
   </section>
 
-  <section class="beat reveal" id="kadhai" data-beat="reveal" aria-labelledby="reveal-title">
-    ${still('reveal', `A bhatura puffing up in a black iron kadhai. Behind it, in letters of dough: ${copy.reveal.shout.say}`)}
-    <h2 class="joke" id="reveal-title">${copy.reveal.title.map((t, i) => `<span data-say="joke${i || ''}">${lines(t)}</span>`).join(' ')}</h2>
-    <div class="copy" data-say="reveal">
-      ${deck(copy.reveal.shout.say, copy.reveal.shout.en, 'hi-Latn')}
-      <p class="story">${esc(copy.reveal.lead)}</p>
-    </div>
+  <section class="beat kitchen" id="kadhai" data-beat="reveal" aria-labelledby="reveal-title">
+    ${shot('dark', 'A dark kitchen before sunrise. A disc of dough drops towards a black iron kadhai of hot oil', `<h2 class="joke" id="reveal-title">${copy.reveal.title.map((t, i) => `<span data-say="joke${i || ''}">${lines(t)}</span>`).join(' ')}</h2>`)}
+    ${shot('reveal', `The bhatura has puffed up in the oil. Behind the kadhai, in letters of dough: ${copy.reveal.shout.say}`, `<div class="copy" data-say="reveal">
+        ${deck(copy.reveal.shout.say, copy.reveal.shout.en, 'hi-Latn')}
+        <p class="story">${esc(copy.reveal.lead)}</p>
+      </div>`)}
   </section>
   ${menu.map(dish).join('\n')}
 
   <section class="beat air" id="wadala" data-beat="air" aria-labelledby="air-title">
-    ${still('air', 'Wadala from the air in the evening sun: rail yard, monorail station, houses and old trees')}
-    <h2 class="rise" id="air-title" data-say="rise">${lines(copy.air.rise)}</h2>
-    <p class="story place" data-say="place">${esc(copy.air.place)}</p>
-    <p class="story people" data-say="people">${esc(copy.air.people)}</p>
-    <p class="adda" data-say="adda"><b lang="hi">${copy.air.adda.hi}</b> <i>${esc(copy.air.adda.say)}</i> <span class="story">${esc(copy.air.adda.text)}</span></p>
+    ${shot('market', 'Over the awnings of the station market. The orange one is ours', `<h2 class="rise" id="air-title" data-say="rise">${lines(copy.air.rise)}</h2>`)}
+    ${shot('yard', `Wadala from the air: the rail yard with the word ${copy.air.name.hi} standing in it, houses, old trees and salt pans up to the horizon`, `<p class="story place" data-say="place">${esc(copy.air.place)}</p>
+      <p class="credit">${credit}</p>`)}
+    ${shot('road', 'The monorail curves over a busy road in the evening sun', `<p class="story people" data-say="people">${esc(copy.air.people)}</p>`)}
+    ${shot('corner', 'Dusk at the station. Lamps come on under the orange awning', `<p class="adda" data-say="adda"><b lang="hi">${copy.air.adda.hi}</b> <i>${esc(copy.air.adda.say)}</i> <span class="story">${esc(copy.air.adda.text)}</span></p>`)}
   </section>
 
   <section class="beat find" id="find" data-beat="find" aria-labelledby="find-title">
-    ${still('find', 'The orange counter of Khao Adda under the monorail station at Wadala')}
-    <div class="copy" data-say="find">
-      <h2 id="find-title">${lines(copy.find.title)}</h2>
-      <div class="board">
-        <p class="stn" aria-hidden="true"><span lang="mr">${esc(copy.find.board[0])}</span><span>${esc(copy.find.board[1])}</span></p>
-        <address>${site.address.lines.map((l) => `<span class="own">${esc(l)}</span>`).join(' ')}</address>
-        <figure class="scan">${qr(site.maps.listing, { edge: 0, round: 0, ink: '#17120a', paper: 'none' })}<figcaption>Scan to take the map along</figcaption></figure>
-      </div>
-      <p class="go-row"><a class="go" href="${esc(site.maps.directions)}" ${out}>Get directions${arrow}</a><span class="fact"><b>${from}</b> <span>${esc(site.order)}</span></span></p>
-      ${links}
-    </div>
+    ${shot('find', 'The orange counter of Khao Adda under the monorail station at Wadala', `<div class="copy" data-say="find">
+        <h2 id="find-title">${lines(copy.find.title)}</h2>
+        <div class="board">
+          <p class="stn" aria-hidden="true"><span lang="mr">${esc(copy.find.board[0])}</span><span>${esc(copy.find.board[1])}</span></p>
+          <address>${site.address.lines.map((l) => `<span class="own">${esc(l)}</span>`).join(' ')}</address>
+          <figure class="scan">${qr(site.maps.listing, { edge: 0, round: 0, ink: '#17120a', paper: 'none' })}<figcaption>Scan to take the map along</figcaption></figure>
+        </div>
+        <p class="go-row"><a class="go" href="${esc(site.maps.directions)}" ${out}>Get directions${arrow}</a><span class="fact"><b>${from}</b> <span>${esc(site.order)}</span></span></p>
+        ${links}
+      </div>`)}
   </section>
 
   <footer class="beat end" id="evening" data-beat="end">
-    ${still('end', 'Dusk over Wadala. The lamps of the orange counter are on')}
-    <div class="copy" data-say="end">
-      <p class="bye">${lines(copy.end.title)}</p>
-      <p class="lead">${esc(copy.end.lead)}</p>
-    </div>
-    <div class="facts" data-say="end">
-      <p class="fact"><b>${from}</b> <span>${esc(site.order)}</span></p>
-      ${place(road)}
-    </div>
+    ${shot('end', 'Night falls over Wadala. The lamps of the orange counter are on', `<div class="copy" data-say="end">
+        <p class="bye">${lines(copy.end.title)}</p>
+        <p class="lead">${esc(copy.end.lead)}</p>
+      </div>
+      <div class="facts" data-say="end">
+        <p class="fact"><b>${from}</b> <span>${esc(site.order)}</span></p>
+        ${place(road)}
+      </div>`)}
   </footer>
 </main>
 
 <p class="chole" aria-hidden="true" data-say="chole"><span class="ln"><span>${esc(menu[0].en.split(' ')[0])}</span></span></p>
-<p class="credit" data-say="credit">Map data ©&nbsp;<a href="https://www.openstreetmap.org/copyright" ${out}>OpenStreetMap contributors</a>, <a href="https://sites.research.google/open-buildings/" ${out}>Google Open Buildings</a></p>
+<p class="credit" data-say="credit">${credit}</p>
 <p class="hint" data-hint aria-hidden="true"><svg viewBox="0 0 30 12"><path d="M6 1 1 6l5 5M24 1l5 5-5 5M1.500 6h27" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Drag to <span class="long">look around</span><span class="short">turn</span></span></p>
 
 <nav class="dock" aria-label="Quick links">

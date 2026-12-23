@@ -33,7 +33,7 @@ html { background: #f3c096; color: var(--ink); -webkit-text-size-adjust: 100%; t
 body { margin: 0; font: 500 var(--note)/1.34 Anek, 'Helvetica Neue', Arial, sans-serif; font-stretch: 100%; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; overflow-x: clip; font-variant-numeric: lining-nums tabular-nums; }
 h1, h2, p, ul, figure, address { margin: 0; padding: 0; font-style: normal; }
 ::selection { background: var(--orange); color: var(--iron); }
-h1, h2, .bye, .chole { font-family: var(--speak); font-weight: 800; font-size: var(--big); letter-spacing: -.012em; line-height: .86; }
+h1, h2, .bye, .chole, .first { font-family: var(--speak); font-weight: 800; font-size: var(--big); letter-spacing: -.012em; line-height: .86; }
 b { font-weight: 700; }
 i { font-style: normal; }
 a { color: inherit; }
@@ -66,11 +66,11 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .now span { display: inline-block; }
 @media (max-width: 480px) { .now .more { display: none; } } /* the countdown needs room; the menu has it too */
 
-/* ------------------------------------------------------------ chapters */
-.beat { --h: 100svh; position: relative; height: var(--h); min-height: 480px; overflow: hidden; }
+/* ------------------------------------------------------------ chapters. In photographs every moment has a screen of its own */
+.shot { position: relative; height: 100svh; min-height: 480px; overflow: clip; }
 .still { position: absolute; inset: 0; }
 .still img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.beat > :not(.still) { position: absolute; left: var(--pad); z-index: 1; }
+.shot > :not(.still) { position: absolute; left: var(--pad); z-index: 1; }
 .fact { font-size: var(--note); line-height: 1.32; }
 .fact b, .fact span:not(.alt) { display: block; }
 .alt { display: none; }
@@ -78,7 +78,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .facts .fact:last-child { text-align: right; }
 
 /* one: the sun comes up in front of its own name */
-.beat.hero > .copy { inset: 0; }
+.hero > .copy { inset: 0; }
 .hero h1 { position: absolute; inset: 17.4svh 0 auto; font-size: var(--hero); letter-spacing: 0; text-align: center; white-space: nowrap; }
 .hero h1 .ln { display: inline-block; vertical-align: top; }
 .hero h1 .ln:last-child { display: table; margin-inline: auto; }
@@ -87,15 +87,17 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .hero .fact { right: var(--pad); text-align: right; }
 
 /* two: the kitchen is dark, the oil is not */
-.reveal { color: #ffe9c8; background: #1b0c06; }
-.joke { top: 54%; }
-.joke { font-size: calc(var(--big) * .86); } .joke > span { position: absolute; left: 0; top: -.95em; white-space: nowrap; }
+.kitchen { color: #ffe9c8; background: #1b0c06; }
+.joke { top: 13svh; font-size: calc(var(--big) * .86); white-space: nowrap; } .joke > span { display: block; } .joke .ln { display: inline-block; vertical-align: top; }
 .joke > span + span { color: #ffa02e; }
 .reveal .copy { top: var(--words); }
 .reveal .deck { color: #ffa02e; }
 .reveal .story { max-width: 17.5em; }
 
 /* three times: the name stands in the scene, letters as tall as the bread; the words lie on the counter in front of it */
+.dish h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.first, .chole { top: 16.6svh; color: var(--brick); } .dish .shot:not(.bowl) > .first { top: 15.2svh; } /* a photograph cut to the window's shape brings the letters below a little closer */
+.bowl .first { color: var(--ink); } :is(.puri, .rice) .first { color: var(--cream); }
 .dish .copy { top: var(--words); }
 .deck { font: 600 calc(var(--tale) * 1.1)/1.2 var(--speak); letter-spacing: -.008em; color: var(--brick); white-space: nowrap; }
 .deck [lang] { font-weight: 800; margin-right: .22em; }
@@ -103,20 +105,20 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .dish .story { max-width: 15.6em; }
 .meta { display: flex; align-items: center; gap: .55em; margin-top: .9em; font-size: calc(var(--note) * 1.04); font-weight: 600; white-space: nowrap; }
 /* the recipe: "Chole" is its title, five words are all it takes */
-.beat > .how { left: var(--pad); top: calc(16.6svh + var(--big) * 1.02); font: 800 calc(var(--big) * .62)/1.02 var(--speak); letter-spacing: -.012em; white-space: nowrap; }
+.shot > .how { top: calc(16.6svh + var(--big) * 1.02); font: 800 calc(var(--big) * .62)/1.02 var(--speak); letter-spacing: -.012em; white-space: nowrap; }
 #rice { color: var(--cream); } #rice .deck { color: #ffb35a; } #rice .veg { color: #7fd08a; }
-.chole { position: fixed; left: var(--pad); top: 16.6svh; z-index: 5; color: var(--brick); pointer-events: none; }
+.chole { position: fixed; left: var(--pad); z-index: 5; pointer-events: none; }
 
 /* from the air */
 .air { color: var(--ink); } .adda { color: var(--cream); }
 .rise { top: 19svh; font-size: calc(var(--big) * .9); color: var(--cream); white-space: nowrap; }
-.beat > .story { top: 15.5svh; font-size: calc(var(--tale) * 1.32); font-weight: 600; line-height: 1.22; letter-spacing: -.012em; max-width: 19em; }
-.beat > .people { max-width: 17em; }
+.shot > .story { top: 15.5svh; font-size: calc(var(--tale) * 1.32); font-weight: 600; line-height: 1.22; letter-spacing: -.012em; max-width: 19em; }
+.shot > .people { max-width: 20.5em; } /* one sentence, one line */
 .adda { top: 15.5svh; }
 .adda b { display: block; font: 800 var(--big)/1 var(--speak); }
-.adda i { display: block; margin: .2em 0 .5em; font-size: calc(var(--note) * 1.1); font-weight: 600; color: #ffb35a; }
+.adda i { display: block; margin: .52em 0 .5em; font-size: calc(var(--note) * 1.1); font-weight: 600; color: #ffb35a; }
 .adda .story { display: block; max-width: 15em; font-size: calc(var(--tale) * 1.2); font-weight: 600; line-height: 1.24; }
-.credit { display: none; }
+.shot > .credit { left: auto; right: var(--pad); bottom: calc(var(--dock-gap) + 12px); } .credit { font-size: 12.5px; color: var(--cream); text-shadow: 0 0 6px rgb(20 8 4 / .7); }
 
 /* home */
 .find { color: var(--cream); }
@@ -132,6 +134,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .qr { width: calc(var(--note) * 6); height: calc(var(--note) * 6); }
 .go-row { display: flex; align-items: center; gap: 1.5em; margin-top: 1.35em; }
 .go { display: inline-flex; align-items: center; justify-content: center; gap: .62em; padding: .80em 1.42em .72em; background: var(--iron); color: var(--paper); font-size: calc(var(--note) * 1.12); font-weight: 650; line-height: 1.3; text-decoration: none; border-radius: 3em; transition: background-color .3s, color .3s, scale .3s var(--quick); white-space: nowrap; }
+.find .go { background: var(--orange); color: var(--iron); }
 .go:active { scale: .97; }
 .ne { width: .58em; height: .58em; margin-top: -.12em; overflow: visible; transition: translate .3s var(--quick); }
 .links { display: flex; flex-wrap: wrap; gap: 0 1.5em; margin-top: .4em; font-weight: 650; }
@@ -224,7 +227,7 @@ html:not(.live) .clock { display: none; }
 .shut svg { width: 26px; height: 26px; }
 @media (hover: hover) {
   .plates a:hover img { transform: translateY(-8px) scale(1.03); }
-  .go:hover { background: var(--orange); color: var(--iron); }
+  .go:hover { background: var(--orange); color: var(--iron); } .find .go:hover { background: var(--paper); }
   .go:hover .ne { translate: 2px -2px; }
   .shut:hover { background: rgb(42 18 6 / .08); }
   .dock-side:hover { color: #ffb45c; }
@@ -249,11 +252,24 @@ html:not(.live) .clock { display: none; }
   }
 }
 
+/* ------------------------------------------------------------ photographs: three layers, each at its own speed. No script needed */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* the picture lags behind its frame, the words run ahead of it; when the frame fills the screen everything is in its place */
+    html:not(.live) :is(.still, .shot > :not(.still)) { animation: drift linear both; animation-timeline: --screen; }
+    html:not(.live) .shot { view-timeline: --screen; }
+    html:not(.live) .still { --by: -26svh; inset: -1% 0; }
+    html:not(.live) .shot > :not(.still) { --by: 16svh; } html:not(.live) .shot > :is(.first, h2, .how, .rise) { --by: 24svh; }
+    html:not(.live) .shot > :is(.facts, .credit), html:not(.live) .hero > .copy { --by: 0svh; }
+    @keyframes drift { from { translate: 0 var(--by); } 50% { translate: 0 0; } to { translate: 0 calc(var(--by) * -1); } }
+  }
+}
+
 /* ------------------------------------------------------------ live: one stage, words on top of it */
-.sky, .hint, .track, html:not(.live) #stage, html:not(.live) .chole { display: none; }
+.sky, .hint, .track, html:not(.live) :is(#stage, .chole, main ~ .credit) { display: none; }
 /* a scene that is still on its way is represented by its photograph, which then dissolves into the real thing */
-.live .still { display: none; }
-.live:is(.wait, .met) .beat.on .still { display: block; }
+.live :is(.still, .first, .shot > .credit) { display: none; }
+.live:is(.wait, .met) .near .still { display: block; z-index: -1; }
 .live.met .still { opacity: 0; transition: opacity .8s ease; }
 .live .still img { opacity: 0; transition: opacity .35s ease; }
 .live .still .in { opacity: 1; }
@@ -267,14 +283,14 @@ html:not(.live) .clock { display: none; }
 .live #stage.turning { cursor: grabbing; }
 .live .top { position: fixed; }
 .live main { position: fixed; inset: 0; z-index: 5; height: 100svh; pointer-events: none; }
-.live .beat { position: absolute; inset: 0; height: auto; min-height: 0; overflow: visible; background: none; }
+.live .beat { position: absolute; inset: 0; background: none; } .live .shot { display: contents; }
+.live .joke { top: 54%; } .live .joke > span { position: absolute; left: 0; top: -.95em; } .live .joke .ln { display: block; }
 .live [data-say]:not(.on) { visibility: hidden; }
 .live [data-say].on :is(a, button) { pointer-events: auto; }
 .live .track { display: block; }
 .live :is(.ln > span, .copy > *, .facts > *, [data-say]) { will-change: transform, opacity; }
 /* the name stands in the scene, as tall as the food; the page keeps it for those who listen */
-.live .dish h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.live .credit { display: block; position: fixed; right: var(--pad); bottom: calc(var(--dock-gap) + 12px); z-index: 6; font-size: 12.5px; color: var(--cream); text-shadow: 0 0 6px rgb(20 8 4 / .7); }
+.live main ~ .credit { position: fixed; right: var(--pad); bottom: calc(var(--dock-gap) + 12px); z-index: 6; }
 .credit a { text-underline-offset: .2em; text-decoration-color: rgb(255 240 214 / .5); }
 .live .hint { display: flex; position: fixed; left: 0; top: 0; z-index: 6; opacity: 0; pointer-events: none; will-change: transform, opacity; }
 .hint { align-items: center; gap: .6em; font-size: var(--note); font-weight: 600; white-space: nowrap; }
@@ -293,30 +309,29 @@ html:not(.live) .clock { display: none; }
     --hero: min(20.4vw, 11.6svh); --big: min(12.2vw, 7.4svh); --tale: clamp(16.5px, min(5.05vw, 2.62svh), 34px); --note: clamp(14.5px, min(3.85vw, 2svh), 22px);
     --words: calc(100svh - var(--dock-gap) - 88px - var(--big) - var(--tale) * 7.6 - 12px);
   }
-  .beat { min-height: 560px; }
-  .beat > :not(.still) { right: var(--pad); }
+  .shot { min-height: 560px; }
+  .shot > :not(.still) { right: var(--pad); }
   .hero h1 { inset: clamp(96px, 17svh, 220px) 0 auto; }
   .hero h1 .ln { display: table; margin-inline: auto; }
   .hero :is(.lead, .fact) { left: var(--pad); right: var(--pad); max-width: none; text-align: center; }
   .hero .lead { bottom: calc(var(--dock-gap) + 98px + var(--note) * 3.3); } .hero .fact { bottom: calc(var(--dock-gap) + 98px); }
-  .joke { top: auto; bottom: calc(var(--dock-gap) + 150px + var(--big) * 1.9); }
-  .joke { font-size: calc(var(--big) * 1.3); } .joke > span { top: 0; }
+  .joke { top: calc(52px + 3svh); font-size: min((100vw - 2 * var(--pad)) / 9, 7svh); }
+  .live .joke { font-size: calc(var(--big) * 1.3); top: auto; bottom: calc(var(--dock-gap) + 150px + var(--big) * 1.9); } .live .joke > span { top: 0; }
   .reveal .copy { top: auto; bottom: calc(var(--dock-gap) + 104px); }
   .reveal .story, .dish .story { max-width: 22em; text-wrap: balance; }
   /* here the letters in the scene are the Hindi ones, and the name in the page says the rest. "Chole" stays, the second word changes */
-  .live .dish h2 { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-  .dish h2 { white-space: nowrap; } .dish h2 .two { display: inline-block; vertical-align: top; }
+  .dish h2 { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } .dish h2 .two { display: inline-block; vertical-align: top; }
   .live .dish .one { visibility: hidden; }
   .dish h2, .chole { color: var(--brick); } #rice h2 { color: var(--cream); }
-  .live .chole { top: var(--words); }
+  :is(.bowl .first, .chole) { top: var(--words); } .shot:not(.bowl) > .first { display: none; }
   .deck { margin-top: .5em; font-size: calc(var(--tale) * 1.04); color: inherit; } .dish .deck [lang] { display: none; }
   .deck + .story { margin-top: .1em; }
   .meta { margin-top: .7em; }
-  .beat > .how { top: calc(var(--words) + var(--big) * 1.12); font-size: calc(var(--big) * .72); line-height: 1.04; white-space: normal; } .how .ln { display: inline-block; vertical-align: top; }
+  .shot > .how { top: calc(var(--words) + var(--big) * 1.12); font-size: calc(var(--big) * .72); line-height: 1.04; white-space: normal; } .how .ln { display: inline-block; vertical-align: top; }
   .rise { top: 13.5svh; font-size: var(--big); }
-  .beat > .story { top: calc(64px + 4.4svh); font-size: calc(var(--tale) * 1.16); }
-  .adda { top: calc(64px + 3svh); } .adda .story { font-size: calc(var(--tale) * 1.12); }
-  .live .credit { left: var(--pad); bottom: calc(var(--dock-gap) + 94px); text-align: center; font-size: 11.5px; } .live:has(.find .copy.on) .credit { visibility: hidden; }
+  .shot > .story { top: calc(64px + 4.4svh); font-size: calc(var(--tale) * 1.16); text-wrap: balance; }
+  .adda { top: calc(64px + 3svh); } .adda i { margin-top: .62em; } .adda .story { font-size: calc(var(--tale) * 1.12); }
+  .live main ~ .credit, .shot > .credit { left: var(--pad); bottom: calc(var(--dock-gap) + 94px); text-align: center; font-size: 11.5px; } .live:has(.find .copy.on) .credit { visibility: hidden; }
   .find .copy { bottom: calc(var(--dock-gap) + 104px); }
   .find h2 { font-size: calc(var(--big) * .95); } .find h2 .ln:not(:first-child) { display: inline-block; vertical-align: top; }
   .board { width: 100%; margin-top: .8em; }
@@ -356,7 +371,7 @@ html:not(.live) .clock { display: none; }
 @media (hover: none) and (pointer: coarse) { .scan { display: none; } }
 
 /* a tablet on its side: what stands beside the dock has to be short */
-@media (min-aspect-ratio: 1/1) and (max-width: 1240px) { .live .credit { bottom: calc(var(--dock-gap) + 6px); max-width: 200px; line-height: 1.3; text-align: right; text-wrap: balance; } }
+@media (min-aspect-ratio: 1/1) and (max-width: 1240px) { .live main ~ .credit, .shot > .credit { bottom: calc(var(--dock-gap) + 6px); max-width: 200px; line-height: 1.3; text-align: right; text-wrap: balance; } }
 @media (min-aspect-ratio: 1/1) and (max-width: 1120px) { .find .go-row .fact { display: none; } .fact .alt { display: block; } .fact :is(i, span.wide) { display: none; } }
 /* the window of a small laptop */
 @media (min-aspect-ratio: 1/1) and (max-height: 720px) {
@@ -367,7 +382,7 @@ html:not(.live) .clock { display: none; }
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {
   :root { --pad: max(22px, env(safe-area-inset-left)); --tale: clamp(14px, 4.4svh, 15.5px); --note: 13.5px; --dock-w: 340px; --hero: min(11vw, 18.6svh); }
   html:not(.live) { --dock-w: 270px; } .live .dock { font-size: 16.5px; } .live .dock-side { left: 5px; } .live .dock-side ~ .dock-side { left: -5px; }
-  .beat { min-height: 300px; }
+  .shot { min-height: 300px; }
   .top { padding-top: 12px; }
   .logo { width: 126px; }
   .facts, .fact { font-size: 13px; }
@@ -376,12 +391,13 @@ html:not(.live) .clock { display: none; }
   /* the story ends above the dock, so it may be as wide as it likes; what stands beside the dock is short */
   .reveal .copy, .dish .copy { top: auto; bottom: calc(var(--dock-gap) + 68px); }
   .dish .story { max-width: 15.4em; } #rice .story { max-width: 18.6em; } .meta { position: absolute; top: calc(100% + 28px); margin: 0; }
-  .beat > .how { font-size: min(calc(var(--big) * .62), 11.2svh - 6px); }
+  .shot > .how { font-size: min(calc(var(--big) * .62), 11.2svh - 6px); }
+  .adda i { margin-top: .8em; }
   .hero h1 { top: 12.6svh; }
   .find h2 { font-size: min(38px, 10.4svh); } .find h2 .ln:not(:first-child) { display: inline-block; vertical-align: top; }
   .board { margin-top: 12px; padding: .78em 1.2em .66em; } .stn { display: flex; gap: .5em; font-size: 18px; } .scan, .find .go-row .fact { display: none; } .go-row { margin-top: 27px; } .go { padding: .56em 1.25em .5em; }
-  .live .credit { bottom: calc(var(--dock-gap) + 6px); max-width: 200px; font-size: 11px; line-height: 1.3; text-align: right; text-wrap: balance; } .live:has(.find .copy.on) .credit { visibility: hidden; }
-  @media (max-width: 800px) { .live .credit { bottom: calc(var(--dock-gap) + 66px); } }
+  .live main ~ .credit, .shot > .credit { bottom: calc(var(--dock-gap) + 6px); max-width: 200px; font-size: 11px; line-height: 1.3; text-align: right; text-wrap: balance; } .live:has(.find .copy.on) .credit { visibility: hidden; }
+  @media (max-width: 800px) { .live main ~ .credit, .shot > .credit { bottom: calc(var(--dock-gap) + 66px); } }
   .sheet-in { padding: 14px 20px 14px; }
   .sheet h2 { font-size: 26px; }
   .shut { top: 4px; }
