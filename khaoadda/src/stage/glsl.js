@@ -36,10 +36,11 @@ float vnoise(vec2 p) {
 }
 
 // Baked light comes in two pictures (see load.js): its strength, sharp, one byte per point, and its colour, a quarter of the size.
-vec3 lit(sampler2D strength, sampler2D colour, vec2 uv) {
-  float r = texture(strength, uv).r; vec3 k = texture(colour, uv).rgb;
+vec3 lit(sampler2D strength, sampler2D colour, vec2 uv, float blur) {
+  float r = texture(strength, uv, blur).r; vec3 k = texture(colour, uv, max(blur - 2., 0.)).rgb;
   return k * (r * (r * (r * .305306011 + .682171111) + .012522878) / max(k.r, .003));
 }
+vec3 lit(sampler2D strength, sampler2D colour, vec2 uv) { return lit(strength, colour, uv, 0.); }
 
 // Close up, the picture of the crust is too coarse. The same picture again, folded to a quarter of its size,
 // supplies the small blisters and freckles between the big ones; from further away it averages out to nothing.

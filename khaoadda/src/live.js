@@ -144,7 +144,7 @@ export async function live() {
   const release = (e) => { if (hold && e.pointerId === hold.id) { hold = null; stage.spin.held = false; canvas.classList.remove('turning'); } };
   addEventListener('pointerup', release);
   addEventListener('pointercancel', release);
-  const canTurn = (s) => (s > 3.6 && s < 4.5) || (s > 5.6 && s < 6.5) || (s > 7.6 && s < 8.45) || (s > 9.7 && s < 10.8);
+  const canTurn = (s) => (s > 3.6 && s < 4.5) || (s > 5.6 && s < 6.5) || (s > 7.6 && s < 8.45) || (s > 10.1 && s < 11.2);
 
   // ------------------------------------------------------------ once per frame
   const was = {};
@@ -165,8 +165,8 @@ export async function live() {
     set('past', s > CUT, (v) => sky.classList.toggle('counter', v));
 
     // a name tag on the orange shop
-    const p = stage.ready && stage.sets.c ? smooth(9.72, 9.98, s) * (1 - smooth(10.72, 10.95, s)) : 0;
-    if (p > 0) { stage.project(stage.sets.c.shop, point); pin.style.transform = `translate3d(${point.x.toFixed(1)}px, ${(point.y - 7).toFixed(1)}px, 0)`; }
+    const p = stage.ready && stage.sets.c ? smooth(10.12, 10.38, s) * (1 - smooth(11.12, 11.35, s)) : 0;
+    if (p > 0) { stage.project(stage.sets.c.roof, point); pin.style.transform = `translate3d(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px, 0)`; }
     set('pin', p.toFixed(2), (v) => { pin.style.opacity = v; });
 
     let q = stage.ready && !turned ? smooth(3.8, 3.95, s) * (1 - smooth(4.2, 4.34, s)) : 0;
@@ -183,13 +183,13 @@ export async function live() {
     if (q > 0.98 && Math.abs(stage.goal - s) < 0.01) { const before = shown; shown += dt; if (before < 0.9 && shown >= 0.9) stage.spin.vaz = -0.62; }
 
     // one mark at a time: the header clears before the big one comes down with the sun
-    const clear = 1 - smooth(11.0, 11.14, s);
+    const clear = 1 - smooth(11.4, 11.54, s);
     set('logo', clear.toFixed(2), (v) => { logo.style.opacity = v; logo.style.visibility = v > 0 ? '' : 'hidden'; });
     // the first and the last screen say it themselves, in larger words
     set('note', (clear * smooth(0.62, 0.86, s)).toFixed(2), (v) => { note.style.opacity = v; });
 
     // the day ends where the logo says it does: the sun is the dot on its arc
-    const e = smooth(11.12, 11.5, s);
+    const e = smooth(11.52, 11.9, s);
     if (e > 0) {
       stage.sun(point);
       const k = crest.w / 2487;
@@ -198,7 +198,7 @@ export async function live() {
       crest.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       bye.style.transform = `translate3d(0, ${(y + 640 * k + Math.max(12, height * .022)).toFixed(1)}px, 0)`;
       crest.arc ??= crest.querySelector('.mark-arc');
-      crest.arc.style.strokeDasharray = `${smooth(11.2, 11.86, s).toFixed(4)} 1`;
+      crest.arc.style.strokeDasharray = `${smooth(11.6, 12.26, s).toFixed(4)} 1`;
     }
     set('crest', e.toFixed(3), (v) => { crest.style.opacity = v; });
   }

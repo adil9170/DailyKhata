@@ -71,7 +71,7 @@ export async function kadhai({ x, tex, mats, shared, small }) {
       vec3 L = light(vUv);
       float up = vWP.z - ${z0.toFixed(3)};
       L += uTableL * vec3(.95, .56, .20) * .50 * (1. - smoothstep(.0, .11, up)) * (1. - uSwap);   // hot oil glows up onto the dough
-      if (uSwap > 0.) L = mix(L, max(mix(lit(tS0, tS0c, vUv), lit(tS1, tS1c, vUv), uST) * uSS, L * .95), uSwap);   // but not the shade of its neighbour there
+      if (uSwap > 0.) L = mix(L, max(mix(lit(tS0, tS0c, vUv, 5.), lit(tS1, tS1c, vUv, 5.), uST) * uSS, L * .95), uSwap);   // softly, and without the shade of its neighbour there
       float fine = crust(tAlb, vUv); alb *= 1. + fine * vec3(.20, .34, .42);
       alb = mix(vec3(.86, .72, .46), alb, smoothstep(.25, 1., vRise));  // dough takes colour as it rises
       float shape = clamp(1. + .55 * (dot(N, uSun) - dot(Ng, uSun)), .55, 1.5);
@@ -301,11 +301,11 @@ export function steam({ mats, count = 5 }) {
     void main() {
       vec3 rt = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], 0.));
       float k = seed - (uCount - 1.) * .5;
-      vec3 o = uAt + rt * k * uSize.z + vec3(0., k * .11, 0.);
+      vec3 o = uAt + rt * k * uSize.z + vec3(0., k * min(uSize.z * .5, .11), 0.);
       vec3 w = o + rt * position.x * uSize.x + vec3(0, 0, 1) * (position.y + .5) * uSize.y;
       vWP = w; vN = normal; vQ = position.xy + .5; vS = seed;
       gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
-    }`.replace('', ''), /* glsl */ `
+    }`, /* glsl */ `
     in vec2 vQ; in float vS; uniform float uAmount;
     void main() {
       float y = vQ.y;

@@ -1,5 +1,5 @@
 // Builds one dish from its Blender export: geometry, colour, and the light of two hours of the day.
-import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix3, Matrix4, Mesh, Quaternion, Sphere, Vector3 } from 'three';
+import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix3, Matrix4, Mesh, Quaternion, Sphere, Vector3, Vector4 } from 'three';
 import { geometry, pack } from './load.js';
 import { counterLight } from './day.js';
 import { BRONZE, STEEL } from './materials.js';
@@ -12,8 +12,10 @@ export async function dish({ id, x, tex, mats, shared, small, narrow }) {
     uLift: { value: new Vector3(1, 1, 1) },
     uFall: { value: 1 },
     uNp: { value: 0 },
+    uBall: { value: [0, 1, 2, 3, 4].map(() => new Vector3(0, 0, 99)) },
     uEye: { value: new Vector3() },
   };
+  if (id === 'r') { set.uSpot = { value: Array.from({ length: 9 }, () => new Vector4(0, 0, 1, 0)) }; set.uBare = { value: 0 }; }
   set.group.position.x = x;
   const L = narrow ? 'S' : 'L'; // the name comes in two sizes, each in its own files
   const [head, word] = await Promise.all([pack(id, small), pack(id + L, small)]);
@@ -42,7 +44,7 @@ export async function dish({ id, x, tex, mats, shared, small, narrow }) {
       const plate = m.name === 'plate';
       const np = plate && id === 'p' ? await tex.get('p_plate_np') : null; // the bare plate, before the puri land
       const origin = new Vector3(x + m.matrix[12], m.matrix[13], m.matrix[14]);
-      return add(m, mats.metal({ ...(await pair(m.name, false, false)), ...(plate ? BRONZE : STEEL), origin, np, uNp: np ? set.uNp : undefined }), turned(m.rows, around));
+      return add(m, mats.metal({ ...(await pair(m.name, false, false)), ...(plate ? BRONZE : STEEL), origin, np }), turned(m.rows, around));
     },
     /** What stands ready on the wall is only passed by: one hour of light is enough for it. */
     async props(m) {
@@ -62,10 +64,10 @@ export async function dish({ id, x, tex, mats, shared, small, narrow }) {
       mesh.userData.rest = { at: mesh.position.clone(), turn: mesh.quaternion.clone() };
       set.breads[+m.name.slice(5)] = mesh;
     },
-    async gravy(m) { const [light, look] = await Promise.all([pair('gravy', true), shared.gravy(m.map)]); add(m, mats.gravy({ ...light, ...look })); },
+    async gravy(m) { const [light, look] = await Promise.all([pair('gravy', true), shared.gravy(m.map)]); add(m, mats.gravy({ ...light, ...look, pool: id === 'r' })); },
     async garnish(m) { const [light, alb] = await Promise.all([pair('garnish', true), shared.garnish()]); add(m, mats.garnish({ ...light, alb })); },
     async chick(m) { add(m, mats.chick({ ...(await shared.chick()), ls: m.ls, set })); },
-    leaf(m) { set.leaves = add(m, mats.leaf({ ls: m.ls, set })); },
+    leaf(m) { set.leaves = add(m, mats.leaf({ ls: m.ls, set })); if (set.uSpot) landings(set); },
     vert(m) { add(m, mats.vertex({ ls: m.ls, set })); },
     grain(m) { grains[m.name] = geometry(m); },
     rice(m) { set.rice = m; },
@@ -107,4 +109,22 @@ export async function dish({ id, x, tex, mats, shared, small, narrow }) {
   const moving = id === 'p' ? set.breads : [];
   set.group.traverse((o) => { o.frustumCulled = false; o.matrixAutoUpdate = o === set.group || moving.includes(o); if (!o.matrixAutoUpdate) o.updateMatrix(); });
   return set;
+}
+
+/** Where each spray of coriander comes to lie and when, so that its shadow can wait for it. */
+function landings(set) {
+  const { position: p, pid } = set.leaves.geometry.attributes;
+  const box = [];
+  for (let i = 0; i < p.count; i++) {
+    const b = (box[pid.getX(i)] ??= [9, 9, -9, -9]); const x = p.getX(i); const y = p.getY(i);
+    b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y);
+  }
+  /** fall: 0..1 as in the leaf's own shader. sun: towards the sun; the shadow lies on the other side. */
+  set.land = (fall, sun) => {
+    set.uBare.value = +(fall < 1);
+    box.forEach(([x0, y0, x1, y1], i) => {
+      const t = Math.min(1, Math.max(0, fall * 1.9 - ((i * 0.618) % 1) * 0.9)); const near = Math.min(1, Math.max(0, (t - 0.5) / 0.44));
+      set.uSpot.value[i].set(set.x + (x0 + x1) / 2 - (sun.x / sun.z) * 0.05, (y0 + y1) / 2 - (sun.y / sun.z) * 0.05, Math.hypot(x1 - x0, y1 - y0) / 2 + 0.13, 1 - near * near * (3 - 2 * near));
+    });
+  };
 }

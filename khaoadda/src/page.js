@@ -34,7 +34,7 @@ export function qr(text, { edge = 3, round = 2, ink = '#1b0e07', paper = '#fff8e
 }
 
 const kind = '<span><span lang="hi">शाकाहारी</span> / Veg</span>';
-const count = (m) => (m.count ? `<span class="count"><span lang="hi">${m.count.hi}</span> / ${esc(m.count.en)}</span>` : '');
+const count = (m) => (m.count ? `<span class="count"><span lang="hi">${m.count.hi}</span><span class="or"> / </span><span>${esc(m.count.en)}</span></span>` : '');
 /** One photograph of the 3D scene per shape of screen: tall phones, most phones, upright tablets (tall again), laptops, wide screens. */
 const still = (name, alt) => `<picture class="still"><source media="(max-aspect-ratio: 11/20)" srcset="/s/${name}-tall.webp"/><source media="(max-aspect-ratio: 7/10)" srcset="/s/${name}-short.webp"/><source media="(max-aspect-ratio: 1/1)" srcset="/s/${name}-tall.webp"/><source media="(max-aspect-ratio: 33/20)" srcset="/s/${name}-mid.webp"/><img src="/s/${name}-wide.webp" alt="${esc(alt)}" loading="lazy" decoding="async" width="1600" height="900"/></picture>`;
 
@@ -155,7 +155,7 @@ const body = `
   <div class="sheet-in">
     <h2 id="sheet-title" tabindex="-1" autofocus>${esc(copy.sheet)}</h2>
     <ul class="plates">
-      ${menu.map((m) => `<li><a href="#${m.id}" data-go="${m.id}"><img src="/s/plate-${m.id}.webp" alt="" width="640" height="480" loading="lazy" decoding="async"/><span class="names"><span class="hi" lang="hi">${m.hi}</span><span class="en">${esc(m.en)}</span>${count(m)}<span class="line">${esc(m.line)}</span></span></a></li>`).join('\n      ')}
+      ${menu.map((m) => `<li><a href="#${m.id}" data-go="${m.id}"><img src="/s/plate-${m.id}.webp" srcset="/s/plate-${m.id}.m.webp 640w, /s/plate-${m.id}.webp 1080w" sizes="(max-aspect-ratio: 1/1) 56vw, 400px" alt="" width="1080" height="810" loading="lazy" decoding="async"/><span class="names"><span class="hi" lang="hi">${m.hi}</span><span class="en">${esc(m.en)}</span>${count(m)}<span class="line">${esc(m.line)}</span></span></a></li>`).join('\n      ')}
     </ul>
     <div class="know">
       <p><b>${from}</b><span>${esc(site.order)}</span></p>

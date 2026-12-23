@@ -8,6 +8,7 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <style>
       @font-face { font-family: Anek; src: url('/f/anek-latin.woff2') format('woff2'); font-weight: 400 800; font-stretch: 75% 112.5%; font-display: swap; }
+      html { overflow-x: clip; }
       body { margin: 0; min-height: 100svh; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; padding: 5vh 6.2vw; background: linear-gradient(#f2e6d3, #ecdac0) fixed; color: #2a1206; font: 500 clamp(17px, 1.5vw, 24px)/1.4 Anek, 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased; }
       h1 { margin: 0; font-size: clamp(44px, 6.6vw, 124px); font-weight: 750; font-stretch: 90%; letter-spacing: -.034em; line-height: .9; }
       p { margin: 1em 0 1.5em; text-wrap: balance; }
@@ -23,6 +24,6 @@
       <p>This page isn’t here. The chole bhature is.</p>
       <a href="/">Back to Khao Adda</a>
     </div>
-    <img src="/s/plate-empty.webp" alt="An empty bronze plate with a wedge of lemon and one coriander leaf left on it" width="720" height="540" />
+    <img src="/s/plate-empty.webp" srcset="/s/plate-empty.m.webp 640w, /s/plate-empty.webp 1080w" sizes="(max-aspect-ratio: 1/1) 118vw, 64vw" alt="An empty bronze plate with a wedge of lemon and one coriander leaf left on it" width="1080" height="810" />
   </body>
 </html>

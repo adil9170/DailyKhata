@@ -1,8 +1,8 @@
-// Camera choreography maths. Every channel runs through a monotone cubic spline:
-// velocity is continuous (no kinks at keyframes) and it never overshoots a composition.
+// Camera choreography maths. Every channel runs through a monotone quintic spline: speed and
+// acceleration are continuous, so no move ever starts or stops with a jolt, and it never overshoots a composition.
 
 export class Track {
-  /** keys: [{ s, v: [numbers], hold?: true }] sorted by s. hold = come to rest here. */
+  /** keys: [{ s, v: [numbers], hold?, pass? }] sorted by s. hold = come to rest here, pass = be at your fastest here. */
   constructor(keys) {
     this.s = keys.map((k) => k.s);
     this.v = keys.map((k) => k.v);
@@ -18,7 +18,7 @@ export class Track {
         if (a * b <= 0 || keys[i].hold) continue;
         const h0 = this.s[i] - this.s[i - 1];
         const h1 = this.s[i + 1] - this.s[i];
-        this.m[i][c] = (3 * (h0 + h1)) / ((2 * h1 + h0) / a + (h1 + 2 * h0) / b);
+        this.m[i][c] = (keys[i].pass ?? 1) * (3 * (h0 + h1)) / ((2 * h1 + h0) / a + (h1 + 2 * h0) / b);
       }
       if (keys[0].free) this.m[0][c] = slope[0];
       if (keys[n - 1].free) this.m[n - 1][c] = slope[n - 2];
@@ -36,12 +36,11 @@ export class Track {
     while (s > S[i + 1]) i++;
     const h = S[i + 1] - S[i];
     const t = (s - S[i]) / h;
-    const t2 = t * t;
-    const t3 = t2 * t;
-    const a = 2 * t3 - 3 * t2 + 1;
-    const b = t3 - 2 * t2 + t;
-    const c = -2 * t3 + 3 * t2;
-    const d = t3 - t2;
+    const t3 = t * t * t;
+    const c = t3 * (10 - 15 * t + 6 * t * t);
+    const a = 1 - c;
+    const b = t - t3 * (6 - 8 * t + 3 * t * t);
+    const d = t3 * (7 * t - 4 - 3 * t * t);
     for (let k = 0; k < out.length; k++) {
       out[k] = a * this.v[i][k] + b * h * this.m[i][k] + c * this.v[i + 1][k] + d * h * this.m[i + 1][k];
     }

@@ -4,33 +4,33 @@
 import { clamp, mix } from './track.js';
 
 /** Where each chapter rests. Links and the clock jump to these. */
-export const BEATS = { hero: 0, reveal: 1.8, bhature: 3.95, puri: 5.95, rice: 7.95, find: 10.0, end: 11.9 };
+export const BEATS = { hero: 0, reveal: 1.8, bhature: 3.95, puri: 5.95, rice: 7.95, find: 10.4, end: 12.3 };
 
 /** The match cut: sun-coloured crust in the kadhai becomes the same crust on plate one. */
 export const CUT = 2.95;
-export const LENGTH = 11.9;
+export const LENGTH = 12.3;
 
 /** Copy: fade in from a to b, out from c to d. */
 export const COPY = {
   hero: [-1, -0.5, 0.3, 0.68],
   reveal: [1.22, 1.55, 1.94, 2.2],
   bhature: [3.42, 3.76, 4.24, 4.52],
-  puri: [5.42, 5.76, 6.24, 6.52],
-  rice: [7.42, 7.76, 8.22, 8.5],
-  find: [9.5, 9.86, 10.72, 11.0],
-  end: [11.2, 11.62, 99, 100],
+  puri: [5.48, 5.8, 6.24, 6.52],
+  rice: [7.46, 7.79, 8.22, 8.5],
+  find: [9.9, 10.26, 11.12, 11.4],
+  end: [11.6, 12.02, 99, 100],
 };
 
 /** Hour of the day at each point of the scroll. */
 export const HOURS = [
   [0, 6.0], [0.5, 6.15], [1.0, 6.45], [1.42, 6.65], [1.8, 6.75], [2.7, 6.95], [3.2, 7.45], [3.95, 8.1], [4.7, 9.1], [5.4, 10.2], [5.95, 10.9],
-  [6.7, 11.9], [7.4, 12.75], [7.95, 13.3], [8.6, 14.4], [9.4, 16.4], [10.0, 17.0], [10.8, 17.45], [11.9, 18.0],
+  [6.7, 11.9], [7.4, 12.75], [7.95, 13.3], [8.6, 14.4], [9.8, 16.4], [10.4, 17.0], [11.2, 17.45], [12.3, 18.0],
 ];
 
 /** Haze: distance where it starts, density. */
 export const HAZE = [
   [0, 3.6, 0.62], [0.55, 3.9, 0.5], [1.15, 9, 0.12], [1.8, 16, 0.05], [2.9, 16, 0.05], [4, 12, 0.05], [7, 12, 0.045],
-  [8.4, 12, 0.045], [9.3, 21, 0.045], [9.9, 6.6, 0.095], [10.7, 5.3, 0.1], [11.2, 5.2, 0.088], [11.9, 5, 0.09],
+  [8.4, 12, 0.045], [9.7, 21, 0.045], [10.3, 6.6, 0.095], [11.1, 5.3, 0.1], [11.6, 5.2, 0.088], [12.3, 5, 0.09],
 ];
 
 /** Where things stand on the counter. The kadhai is around the corner: nothing of the day is in its picture yet. */
@@ -43,6 +43,8 @@ const D = Math.PI / 180;
  * `size` is the width and height, in units, that must stay in view. Each layout then has its own
  * frame: w/h = share of the screen that box may fill, x/y = where its centre sits (-1..1).
  * One set of keys therefore composes itself for any screen, from a phone to an ultrawide.
+ * `pass` marks a key the camera flies through on its way: it is at its fastest there, not slowing down for it.
+ * `el` inside a frame looks from that height on that kind of screen instead.
  * `short` is where `tall` moves to when the phone, or what its browser leaves of it, is a short one.
  * `focus` moves the sharpest plane nearer (+) or further (-) than `at`, in units. `f` is how open the
  * lens is: the blur of something infinitely far away, as a share of the picture's height.
@@ -66,23 +68,23 @@ export function shots({ macro }) {
     { s: 4.26, at: [0.04, 0.1, 0.5], az: 3, el: 25, dist: 7.75, focus: 0.55, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.07 }, tall: { w: 1.25, h: 0.56, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
     // the chole, glossy, over the rim of the bowl
     { s: 4.76, at: [0.56, -0.62, 0.36], az: 15, el: 33, dist: 4.9, focus: 0.12, f: 0.028, size: [1.75, 1.2], wide: { w: 0.6, h: 0.86, x: 0.08, y: 0.0 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
-    { s: 5.24, at: [3.9, 0.45, 0.5], az: 13, el: 27, dist: 9.4, focus: 0.4, f: 0.013, size: [6.6, 3.0], wide: { w: 0.78, h: 0.8, x: 0.12, y: 0 }, tall: { w: 1.1, h: 0.5, x: 0, y: 0.14 } },
+    { s: 5.24, pass: 1.5, at: [3.9, 0.45, 0.5], az: 13, el: 27, dist: 9.4, focus: 0.4, f: 0.013, size: [6.6, 3.0], wide: { w: 0.78, h: 0.8, x: 0.12, y: 0 }, tall: { w: 1.1, h: 0.5, x: 0, y: 0.14 } },
     { s: 5.72, at: [7.5, 0.1, 0.43], az: 2, el: 26.5, dist: 8.2, focus: 0.5, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.07 }, tall: { w: 1.25, h: 0.56, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
     { s: 6.26, at: [7.52, 0.1, 0.43], az: -4, el: 28, dist: 8.0, focus: 0.5, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.07 }, tall: { w: 1.25, h: 0.56, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
     // low, along the crust of the puri
     { s: 6.76, at: [7.42, 0.05, 0.42], az: -20, el: 17, dist: 5.2, focus: 0.25, f: 0.026, size: [2.2, 1.35], wide: { w: 0.6, h: 0.86, x: 0.04, y: -0.04 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
-    { s: 7.24, at: [11.4, 0.45, 0.35], az: 4, el: 31, dist: 9.8, focus: 0.4, f: 0.013, size: [6.4, 3.0], wide: { w: 0.78, h: 0.84, x: 0.1, y: 0 }, tall: { w: 1.1, h: 0.5, x: 0, y: 0.16 } },
+    { s: 7.24, pass: 1.5, at: [11.4, 0.45, 0.35], az: 4, el: 31, dist: 9.8, focus: 0.4, f: 0.013, size: [6.4, 3.0], wide: { w: 0.78, h: 0.84, x: 0.1, y: 0 }, tall: { w: 1.1, h: 0.5, x: 0, y: 0.16 } },
     // the 45 degree food angle, kept a little low: any higher and the noon sun would mirror in the gravy
     { s: 7.74, at: [15.0, 0.31, 0.36], az: -1, el: 33, dist: 8.4, focus: 0.35, f: 0.0095, size: [3.8, 2.8], wide: { w: 0.56, h: 0.80, x: 0.30, y: -0.03 }, tall: { w: 1.12, h: 0.52, x: 0, y: 0.24 }, short: { w: 0.80, y: 0.44 } },
     { s: 8.24, at: [15.0, 0.29, 0.36], az: 2, el: 36, dist: 8.2, focus: 0.35, f: 0.0095, size: [3.7, 2.75], wide: { w: 0.56, h: 0.80, x: 0.30, y: -0.03 }, tall: { w: 1.12, h: 0.52, x: 0, y: 0.24 }, short: { w: 0.80, y: 0.44 } },
     // where the chole meets the rice
     { s: 8.7, at: [14.96, -0.32, 0.24], az: -12, el: 31, dist: 5.4, focus: 0.1, f: 0.026, size: [2.0, 1.35], wide: { w: 0.6, h: 0.86, x: 0.02, y: 0.02 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
     // up and over: the last plate on the counter is the neighbourhood itself, whole, with its rim
-    { s: 9.3, at: [cx - 0.3, cy - 0.3, top], az: -52, el: 41, dist: 23, focus: 0, f: 0.006, size: [14.8, 9.8], wide: { w: 0.90, h: 0.84, x: 0.03, y: 0.04 }, tall: { w: 1.02, h: 0.5, x: 0, y: 0.06 } },
+    { s: 9.7, at: [cx - 0.3, cy - 0.3, top], az: -52, el: 41, dist: 23, focus: 0, f: 0.006, size: [14.8, 9.8], wide: { w: 0.90, h: 0.79, x: 0.03, y: 0.10 }, tall: { w: 1.0, h: 0.6, x: 0, y: 0.03, el: 54 } },
     // then down to the station
-    { s: 9.85, at: [cx + 0.18, cy + 0.02, top + 0.10], az: -80, el: 29, dist: 5.6, focus: 0.05, f: 0.016, size: [3.5, 1.9], wide: { w: 0.78, h: 0.7, x: 0.12, y: 0.25 }, tall: { w: 1.30, h: 0.42, x: 0, y: 0.33 }, short: { w: 1.1, y: 0.56 } },
-    { s: 10.65, at: [cx + 0.02, cy, top + 0.09], az: -72, el: 23, dist: 4.2, focus: 0.03, f: 0.016, size: [2.5, 1.35], wide: { w: 0.78, h: 0.7, x: 0.12, y: 0.23 }, tall: { w: 1.26, h: 0.42, x: 0, y: 0.33 }, short: { w: 1.1, y: 0.56 } },
-    { s: 11.9, at: [cx + 1.2, cy + 0.5, top + 0.62], az: -70, el: 6.5, dist: 6.2, focus: 0, f: 0.010, size: [4.6, 2.6], wide: { w: 0.8, h: 0.62, x: 0, y: -0.44 }, tall: { w: 1.25, h: 0.42, x: 0, y: -0.10 }, hold: true },
+    { s: 10.25, at: [cx + 0.18, cy + 0.02, top + 0.10], az: -80, el: 29, dist: 5.6, focus: 0.05, f: 0.016, size: [3.5, 1.9], wide: { w: 0.78, h: 0.7, x: 0.12, y: 0.25 }, tall: { w: 1.30, h: 0.42, x: 0, y: 0.33 }, short: { w: 1.1, y: 0.56 } },
+    { s: 11.05, at: [cx + 0.02, cy, top + 0.09], az: -72, el: 23, dist: 4.2, focus: 0.03, f: 0.016, size: [2.5, 1.35], wide: { w: 0.78, h: 0.7, x: 0.12, y: 0.23 }, tall: { w: 1.26, h: 0.42, x: 0, y: 0.33 }, short: { w: 1.1, y: 0.56 } },
+    { s: 12.3, at: [cx + 1.2, cy + 0.5, top + 0.62], az: -70, el: 6.5, dist: 6.2, focus: 0, f: 0.010, size: [4.6, 2.6], wide: { w: 0.8, h: 0.62, x: 0, y: -0.44 }, tall: { w: 1.25, h: 0.42, x: 0, y: -0.10 }, hold: true },
   ].map((key) => {
     if (!key.macro) return { ...key, az: key.az * D, el: key.el * D, roll: 0 };
     return { focus: 0, f: 0.012, ...key, ...macro[key.macro] };
@@ -109,5 +111,5 @@ export function frame(key, aspect, height, seen = 1) {
   }
   const [w, h] = key.size;
   const tan = Math.max(h / 2 / key.dist / f.h, w / 2 / key.dist / (f.w * aspect));
-  return [...key.at, key.az, key.el, Math.log(key.dist), Math.log(tan / seen), f.x, f.y * seen + 1 - seen, key.roll, Math.log(1 - key.focus / key.dist), key.f];
+  return [...key.at, key.az, f.el ? f.el * D : key.el, Math.log(key.dist), Math.log(tan / seen), f.x, f.y * seen + 1 - seen, key.roll, Math.log(1 - key.focus / key.dist), key.f];
 }

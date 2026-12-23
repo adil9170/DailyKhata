@@ -36,7 +36,17 @@ export function materials(world) {
 
   // uT blends the two baked times of day. uLift keeps a set in step with the page's clock.
   const baked = (l0, l1, scale, set) => ({ tL0: u(l0), tL1: u(l1), tL0c: u(l0.tint ?? null), tL1c: u(l1.tint ?? null), uLS: u(scale), uT: set.uT, uLift: set.uLift });
-  const BAKED = 'uniform sampler2D tL0, tL1, tL0c, tL1c; uniform float uLS, uT; uniform vec3 uLift; vec3 light(vec2 q) { return mix(lit(tL0, tL0c, q), lit(tL1, tL1c, q), uT) * uLS * uLift; }';
+  const BAKED = 'uniform sampler2D tL0, tL1, tL0c, tL1c; uniform float uLS, uT; uniform vec3 uLift; vec3 light(vec2 q, float blur) { return mix(lit(tL0, tL0c, q, blur), lit(tL1, tL1c, q, blur), uT) * uLS * uLift; } vec3 light(vec2 q) { return light(q, 0.); }';
+  // The bake already knows the shadow of every spray of coriander. Until a spray has come down, open light stands in for it.
+  const LANDING = /* glsl */ `
+    uniform vec4 uSpot[9]; uniform float uBare;
+    vec3 landing(vec3 L, vec3 N) {
+      if (uBare == 0.) return L;
+      float k = 0.; vec3 sun = uSunC * .3183;
+      for (int i = 0; i < 9; i++) k = max(k, uSpot[i].w * (1. - smoothstep(.55, 1., distance(vWP.xy, uSpot[i].xy) / uSpot[i].z)));
+      return mix(L, max(L, sun * max(dot(N, uSun), 0.) + (uTableL - sun * uSun.z) * (.55 + .45 * N.z) * .86), k);
+    }`;
+  const landing = (set) => (set.uSpot ? { uSpot: set.uSpot, uBare: set.uBare } : {});
   const open = (L, a, b) => `smoothstep(${a}, ${b}, lum(${L}) / lum(uTableL))`; // how much of the sky this spot can see
 
   const plain = /* glsl */ `
@@ -53,7 +63,7 @@ export function materials(world) {
 
     /** Fried bread: colour + relief maps, baked light, a thin film of oil. */
     bread: (o) => make(plain, /* glsl */ `
-      in vec2 vUv; uniform sampler2D tAlb, tNrm; uniform mat3 uRot;
+      in vec2 vUv; uniform sampler2D tAlb, tNrm; uniform mat3 uRot; uniform float uAir;
       ${BAKED}
       void main() {
         vec3 alb = texture(tAlb, vUv).rgb;
@@ -63,20 +73,40 @@ export function materials(world) {
         L *= clamp(1. + .55 * (dot(N, uSun) - dot(Ng, uSun)), .55, 1.5);
         vec3 V = normalize(cameraPosition - vWP);
         L += uTableL * vec3(.215, .185, .135) * exp2(-L / uTableL * 6.);   // light bounces from crust to crust into every joint
+        if (uAir > 0.) {
+          // on its way down it carries no shadows from where it is going to lie: sun, sky, and light thrown back by the counter
+          vec3 sun = uSunC * .3183; float up = N.z * .5 + .5, side = max((dot(N, uSun) + .35) / 1.35, 0.);
+          vec3 free = sun * side * mix(side, 1., .35) + max(uTableL - sun * uSun.z, uTableL * .25) * up * up * (3. - 2. * up)
+            + uTableL * vec3(.40, .32, .22) * (1. - up) * smoothstep(.02, .70, vWP.z);
+          L = mix(L, free, uAir);
+        }
         float fine = crust(tAlb, vUv); alb *= 1. + fine * vec3(.20, .34, .42);
         float nv = max(dot(N, V), 0.), brown = 1. - smoothstep(.10, .62, alb.g), rough = mix(.44, .29, brown);
         float F = fresnel(nv, .040, rough);
         O = done(alb * L * (1. - F) + F * env(reflect(-V, N), rough) * ${open('L', '.10', '.80')} * .82);
-      }`, { tAlb: u(o.alb), tNrm: u(o.nrm), uRot: u(o.rot ?? new Matrix3()), ...baked(o.l0, o.l1, o.ls, o.set) }),
+      }`, { tAlb: u(o.alb), tNrm: u(o.nrm), uRot: u(o.rot ?? new Matrix3()), uAir: u(0), ...baked(o.l0, o.l1, o.ls, o.set) }),
 
     /** Plate, bowls and glasses. The bake holds what they mirror from one camera; moving adds the difference. */
     metal: (o) => make(plain, /* glsl */ `
       in vec2 vUv;
       uniform float uRough; uniform vec3 uEye, uLow, uHigh, uOrigin; uniform vec2 uLip, uRings;
-      uniform sampler2D tL0, tL1, tNp; uniform float uLS, uT, uNp; uniform vec3 uLift;
+      uniform sampler2D tL0, tL1; uniform float uLS, uT; uniform vec3 uLift;
+      ${o.np ? /* glsl */ `
+      uniform sampler2D tNp; uniform float uNp; uniform vec3 uBall[5];
+      // the bare plate, and on it the shadows of five puri that are still coming down: each one a ball between this point and the sky
+      vec3 bare() {
+        float shade = 1.;
+        for (int i = 0; i < 5; i++) {
+          vec3 v = uBall[i] - vWP; float d2 = dot(v, v), b = dot(v, uSun);
+          float sky = clamp(max(v.z, 0.) * inversesqrt(d2) * .22 / d2, 0., 1.);
+          float sun = b > 0. ? 1. - smoothstep(.34 - .1 * b, .44 + .22 * b, sqrt(max(d2 - b * b, 0.))) : 0.;
+          shade *= (1. - .72 * sky) * (1. - .42 * sun);
+        }
+        return texture(tNp, vUv).rgb * shade;
+      }` : ''}
       void main() {
         vec3 B = texture(tL0, vUv).rgb;
-        if (uNp > 0.) B = mix(B, texture(tNp, vUv).rgb, uNp);
+        ${o.np ? 'if (uNp > 0.) B = mix(B, bare(), uNp);' : ''}
         B = mix(B, texture(tL1, vUv).rgb, uT) * uLS * uLift;
         vec3 N = normalize(vN), V = normalize(cameraPosition - vWP), V0 = normalize(uEye - vWP);
         vec3 q = vWP - uOrigin;
@@ -91,21 +121,24 @@ export function materials(world) {
         O = done(c);
       }`, {
       ...baked(o.l0, o.l1, o.ls, o.set), uEye: o.eye ?? o.set.uEye, uOrigin: u(o.origin),
-      uRough: u(o.rough), uLow: u(o.low), uHigh: u(o.high), uLip: u(o.lip), uRings: u(o.rings), tNp: u(o.np ?? null), uNp: o.uNp ?? u(0),
+      uRough: u(o.rough), uLow: u(o.low), uHigh: u(o.high), uLip: u(o.lip), uRings: u(o.rings), ...(o.np && { tNp: u(o.np), uNp: o.set.uNp, uBall: o.set.uBall }),
     }, { side: DoubleSide }),
 
-    /** Chole gravy: wet, spiced, glossy where the oil has risen. */
+    /** Chole gravy: wet, spiced, glossy where the oil has risen. `pool`: it lies free on the plate and slopes down at its edge. */
     gravy: (o) => make(plain, /* glsl */ `
-      in vec2 vUv; uniform sampler2D tAlb, tNrm; ${BAKED}
+      in vec2 vUv; uniform sampler2D tAlb, tNrm; ${BAKED} ${o.pool ? LANDING : ''}
       void main() {
-        vec3 alb = texture(tAlb, vUv).rgb * vec3(1.05, 1.16, .74), m = texture(tNrm, vUv).rgb;   // turmeric before tomato
+        // the pictures were taken from above and are stretched along that slope: there the shape itself does the shading
+        vec3 Ng = normalize(vN); float slope = ${o.pool ? 'smoothstep(.82, .44, Ng.z)' : '0.'}, blur = slope * 2.2;
+        vec3 alb = texture(tAlb, vUv, blur).rgb * vec3(1.05, 1.16, .74), m = texture(tNrm, vUv, blur).rgb;   // turmeric before tomato
         vec2 xy = m.xy * 2. - 1.;
-        vec3 N = normalize(vec3(xy, sqrt(max(1. - dot(xy, xy), .04))));
-        vec3 L = light(vUv), V = normalize(cameraPosition - vWP); float nv = max(dot(N, V), 0.);
+        vec3 N = normalize(mix(vec3(xy, sqrt(max(1. - dot(xy, xy), .04))), Ng, slope * .85));
+        vec3 L = light(vUv, blur) * mix(vec3(1.), vec3(.95, .87, .80), slope), V = normalize(cameraPosition - vWP); float nv = max(dot(N, V), 0.);
+        ${o.pool ? 'L = landing(L, N);' : ''}
         float F = fresnel(nv, .046, m.b);
         vec3 R = reflect(-V, N);
         O = done(alb * L * (1. - F) + F * mix(alb * L, env(R, clamp(m.b, .10, .4)) * ${open('L', '.08', '.62')} * 1.45, smoothstep(.0, .42, R.z)));
-      }`, { tAlb: u(o.alb), tNrm: u(o.nrm), ...baked(o.l0, o.l1, o.ls, o.set) }),
+      }`, { tAlb: u(o.alb), tNrm: u(o.nrm), ...baked(o.l0, o.l1, o.ls, o.set), ...landing(o.set) }),
 
     /** Chickpeas: seven sculpted ones in an atlas, each with its own tone, and light per vertex. */
     chick: (o) => make(/* glsl */ `
@@ -120,7 +153,7 @@ export function materials(world) {
         gl_Position = projectionMatrix * viewMatrix * w;
       }`, /* glsl */ `
       in vec2 vUv; in vec4 vQ, vTone; in vec3 vL;
-      uniform sampler2D tAlb, tNrm;
+      uniform sampler2D tAlb, tNrm; ${o.set.uSpot ? LANDING : ''}
       void main() {
         vec3 alb = texture(tAlb, vUv).rgb * vTone.rgb * 1.1, n = texture(tNrm, vUv).rgb * 2. - 1.;
         alb = min(mix(alb, alb * vec3(1.214, .440, .034), vTone.a) * vec3(1.02, 1.10, .80), 1.);   // the part that sat in the gravy is deeper in colour
@@ -128,10 +161,11 @@ export function materials(world) {
         vec3 N = normalize(n + 2. * cross(q.xyz, cross(q.xyz, n) + q.w * n));
         vec3 V = normalize(cameraPosition - vWP); float nv = max(dot(N, V), 0.);
         vec3 L = vL * clamp(1. + .35 * (dot(N, uSun) - dot(normalize(vN), uSun)), .6, 1.4);
+        ${o.set.uSpot ? 'L = landing(L, N);' : ''}
         float F = fresnel(nv, .046, .16);
         vec3 R = reflect(-V, N);
         O = done(alb * L * (1. - F) + F * mix(alb * L * .9, env(R, .17) * ${open('vL', '.12', '.70')} * 1.2, smoothstep(.02, .55, R.z)));   // low down it mirrors the peas around it
-      }`, { tAlb: u(o.alb), tNrm: u(o.nrm), uLS: u(o.ls), uT: o.set.uT, uLift: o.set.uLift }),
+      }`, { tAlb: u(o.alb), tNrm: u(o.nrm), uLS: u(o.ls), uT: o.set.uT, uLift: o.set.uLift, ...landing(o.set) }),
 
     /** Rice bed: colour and light per vertex. */
     vertex: (o) => make(/* glsl */ `
@@ -168,33 +202,35 @@ export function materials(world) {
     leaf: (o) => make(/* glsl */ `
       in vec3 color, l0, l1, piv; in float pid; in vec2 uv;
       uniform float uLS, uT, uFall; uniform vec3 uLift; uniform float uTime;
-      out vec3 vC, vL; out vec2 vUv;
+      out vec3 vC, vL; out vec2 vUv; out float vAir;
       ${LIN}
       void main() {
         // uFall 0: all leaves high above the plate, 1: all settled
         float t = clamp(uFall * 1.9 - fract(pid * .618) * .9, 0., 1.);
         float r = 1. - t; r *= r;
         float a = r * (5. + 3. * sin(pid * 2.1)) , b = r * 1.3 * sin(t * 13. + pid * 2.);
-        vec3 p = position - piv;
-        p.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * p.xy;
-        p.yz = mat2(cos(b), sin(b), -sin(b), cos(b)) * p.yz;
+        mat2 A = mat2(cos(a), sin(a), -sin(a), cos(a)), B = mat2(cos(b), sin(b), -sin(b), cos(b));
+        vec3 p = position - piv, n = normal;
+        p.xy = A * p.xy; p.yz = B * p.yz; n.xy = A * n.xy; n.yz = B * n.yz;
         vec3 q = p + piv + vec3(sin(t * 9. + pid) * .55, cos(t * 7. + pid * 1.7) * .45, 3.4) * r;
         vec4 w = modelMatrix * vec4(q, 1.);
-        vWP = w.xyz; vN = normal; vC = lin(color); vUv = uv;
+        vWP = w.xyz; vN = n; vC = lin(color); vUv = uv; vAir = smoothstep(0., .05, r);
         vL = mix(lin(l0), lin(l1), uT) * uLS * uLift;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`, /* glsl */ `
-      in vec3 vC, vL; in vec2 vUv;
+      in vec3 vC, vL; in vec2 vUv; in float vAir;
       void main() {
         vec3 V = normalize(cameraPosition - vWP), N = normalize(vN); float side = sign(dot(N, V)); N *= side;
+        // on its way down it is lit by open sky, not by the corner it is going to lie in
+        vec3 sun = uSunC * .3183, L = mix(vL, sun * max(dot(N, uSun), 0.) + max(uTableL - sun * uSun.z, uTableL * .25) * (.68 + .32 * N.z) + uTableL * .16 * (1. - N.z), vAir);
         // veins fan out from the stalk
         float x = vUv.x * 9., v = abs(fract(x) - .5) / 9. * vUv.y, w = .008 + fwidth(vUv.x) * vUv.y;
         float vein = (1. - smoothstep(0., w, .0555 * vUv.y - v)) * step(.02, vUv.y) * min(.009 / w, 1.);
         vec3 alb = vC * (1. + .55 * vein) * (.94 + .12 * vnoise(vUv * vec2(40., 12.)));
         // a leaf is thin: sun on its far side comes through, yellower
-        float through = max(-side * dot(normalize(vN), uSun), 0.) * uSunC.r * .3183 * smoothstep(.15, .6, lum(vL) / lum(uTableL));
+        float through = max(-side * dot(normalize(vN), uSun), 0.) * uSunC.r * .3183 * smoothstep(.15, .6, lum(L) / lum(uTableL));
         float F = fresnel(max(dot(N, V), 0.), .045, .3);
-        O = done(alb * vL * 1.12 * (1. - F) + vC * vec3(1.25, 1.05, .35) * through * .55 + F * env(reflect(-V, N), .3) * ${open('vL', '.1', '.6')});
+        O = done(alb * L * 1.12 * (1. - F) + vC * vec3(1.25, 1.05, .35) * through * .55 + F * env(reflect(-V, N), .3) * ${open('L', '.1', '.6')});
       }`, { uLS: u(o.ls), uT: o.set.uT, uLift: o.set.uLift, uFall: o.set.uFall }, { side: DoubleSide }),
 
     /** Rice: one grain, instanced. */
@@ -213,14 +249,14 @@ export function materials(world) {
         vL = mix(lin(il0), lin(il1), uT) * uLS * uLift;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`, /* glsl */ `
-      in vec3 vC, vL; in vec4 vG; in float vE;
+      in vec3 vC, vL; in vec4 vG; in float vE; ${LANDING}
       void main() {
         vec3 N = normalize(vN), V = normalize(cameraPosition - vWP);
         // light also travels inside a cooked grain: that softens its dark side
-        vec3 L = vL * mix(1., max(1. + dot(vG.xyz, N) + vG.w * vE, .0), .78);
+        vec3 L = landing(vL * mix(1., max(1. + dot(vG.xyz, N) + vG.w * vE, .0), .78), normalize(N + vec3(0., 0., 1.4)));
         float F = fresnel(max(dot(N, V), 0.), .040, .34);
         O = done(vC * L * 1.06 * (1. - F) + F * env(reflect(-V, N), .34) * ${open('L', '.2', '.85')} * .9);
-      }`, { uLS: u(o.ls), uT: o.set.uT, uLift: o.set.uLift, uSpan: u(new Vector2(...o.span)), uHalf: u(o.half) }),
+      }`, { uLS: u(o.ls), uT: o.set.uT, uLift: o.set.uLift, uSpan: u(new Vector2(...o.span)), uHalf: u(o.half), ...landing(o.set) }),
 
     /** The dish's name in plaster. */
     name: (o) => make(plain, /* glsl */ `

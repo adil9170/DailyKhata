@@ -86,9 +86,12 @@ export async function city({ x, y, tex, mats, small }) {
     id: 'c', x, times: [head.times[0], head.times[2]], base: head.times.map((h) => counterLight(h, new Vector3())), group: new Group(),
     uT: { value: 0 }, uLift: { value: new Vector3(1, 1, 1) }, uW: { value: new Vector3(1, 0, 0) }, uLamp: { value: 0 }, uNight: { value: 0 },
     top: head.slab,
-    shop: new Vector3(x + head.shop.f[0], y + head.shop.f[1], head.slab + head.shop.h),
-    kadhai: new Vector3(x + head.kadhai[0], y + head.kadhai[1], head.slab + head.kadhai[2] + 0.012),
   };
+  // seen from the street: so far back, so far to the right, so high
+  const [ox, oy] = head.shop.out;
+  const spot = ([px, py], back, right, z) => new Vector3(x + px - ox * back - oy * right, y + py - oy * back + ox * right, head.slab + z);
+  set.roof = spot(head.shop.f, 0.105, 0.012, head.shop.h);          // where the flag stands, clear of the sign
+  set.steam = spot(head.kadhai, -0.012, 0.034, head.kadhai[2] + 0.012); // it drifts out past the awning
   set.group.position.set(x, y, head.slab);
   const shared = { uW: set.uW, uLift: set.uLift, uLamp: set.uLamp, uNight: set.uNight };
   const [g0, g1, g2, lamp, sign, floor, plaster] = await Promise.all([

@@ -34,6 +34,7 @@ export class Stage {
     this.onFrame = onFrame;
     this.onReady = onReady;
     this.s = 0;
+    this.pull = 0; // how fast the camera is under way, in screens a second
     this.goal = 0;
     this.time = 0;
     this.born = 0;
@@ -186,7 +187,7 @@ export class Stage {
   // ------------------------------------------------------------------ camera path
   path() {
     if (!this.aspect || !this.sets.k) return;
-    const keys = shots({ macro: this.macro() }).map((k) => ({ s: k.s, hold: k.hold, cut: k.cut, v: frame(k, this.width / this.seen, this.seen, this.seen / this.height) }));
+    const keys = shots({ macro: this.macro() }).map((k) => ({ s: k.s, hold: k.hold, pass: k.pass, cut: k.cut, v: frame(k, this.width / this.seen, this.seen, this.seen / this.height) }));
     const cut = keys.findIndex((k) => k.cut);
     this.before = new Track(keys.slice(0, cut));
     this.after = new Track(keys.slice(cut));
@@ -250,7 +251,7 @@ export class Stage {
   }
 
   /** Be there now, without passing everything in between. */
-  jump(s) { this.goal = s; this.s = s; this.cam = Math.min(s, this.limit); }
+  jump(s) { this.goal = s; this.s = s; this.pull = 0; this.cam = Math.min(s, this.limit); }
 
   // ------------------------------------------------------------------ frame
   tick(now) {
@@ -288,10 +289,17 @@ export class Stage {
     else if (average < target * 1.06 && ++p.rest > 12 && p.up < 3 && this.ratio < this.maxRatio) { p.rest = 0; this.sharpen(Math.min(this.maxRatio, this.ratio * 1.1)); }
   }
 
+  /** The camera has weight: it gathers speed and lets it go, however abruptly the page is scrolled. (Exact, so the same at any frame rate.) */
+  follow(dt) {
+    const w = 15.5; const off = this.s - this.goal; const c = (this.pull + w * off) * dt; const e = Math.exp(-w * dt);
+    this.s = this.goal + (off + c) * e;
+    this.pull = (this.pull - w * c) * e;
+    if (this.still || (Math.abs(this.s - this.goal) < 0.00004 && Math.abs(this.pull) < 0.001)) { this.s = this.goal; this.pull = 0; }
+  }
+
   step(dt) {
     const { world, sets } = this;
-    this.s = this.still ? this.goal : damp(this.s, this.goal, 7.5, dt);
-    if (Math.abs(this.s - this.goal) < 0.00004) this.s = this.goal;
+    this.follow(dt);
     // never show a scene that has not arrived yet: the page puts plain colour behind the words
     const was = this.blocked;
     this.blocked = this.s > this.limit + 0.001;
@@ -312,7 +320,9 @@ export class Stage {
 
     // who is on stage
     this.melt = sets.b ? smooth(CUT - MELT, CUT + MELT, s) : 0;
-    const show = { k: s < CUT + MELT, b: s > CUT - MELT && s < 5.75, p: s > 4.35 && s < 7.75, r: s > 6.3 && s < 9.75, c: s > 8.35 };
+    // everything comes and goes while it is out of the picture, whatever the shape of the screen
+    const gone = this.gone = this.aspect < 1 ? 9.37 : 9.9;
+    const show = { k: s < CUT + MELT, b: s > CUT - MELT && s < 6.7, p: s > 4.35 && s < 8.6, r: s > 6.7 && s < gone, c: s > 8.6 };
     for (const id in sets) {
       const set = sets[id];
       set.group.visible = show[id];
@@ -332,9 +342,9 @@ export class Stage {
       sets.c.update(this.time);
       sets.c.uNight.value = smooth(16.9, 18, h);
       sets.c.uLamp.value = 0.10 + 0.5 * smooth(16.4, 17.9, h);
-      if (this.far) { const k = smooth(10.7, 11.5, s); this.far.visible = k > 0; this.far.material.uniforms.uShow.value = k; }
+      if (this.far) { const k = smooth(11.1, 11.9, s); this.far.visible = k > 0; this.far.material.uniforms.uShow.value = k; }
     } else if (this.far) this.far.visible = false;
-    this.sky.uniforms.uDisc.value.x = smooth(9.6, 10.6, s);
+    this.sky.uniforms.uDisc.value.x = smooth(10.0, 11.0, s);
     this.air(s);
     this.aim(s, dt);
     const halo = world.uHalo.value;
@@ -351,6 +361,7 @@ export class Stage {
     this.fall = this.still ? +play : clamp((this.fall ?? 0) + (play ? dt / 2.1 : -dt / 0.7));
     if (s > 9.2) this.fall = 1;
     r.uFall.value = Math.max(0.001, clamp((this.fall - 0.16) / 0.84));
+    r.land?.(this.fall < 1 ? r.uFall.value : 1, this.world.uSun.value);
     this.close?.update(s, this.fall, this.camera);
   }
 
@@ -360,7 +371,7 @@ export class Stage {
     if (!c) return;
     const { k, b, p, r, c: town } = this.sets;
     const w = this.wall?.material.uniforms;
-    const pair = after ? [s < 5.75 ? b : s < 9.75 ? r : null, s < 7.75 ? p : town] : [k, null];
+    const pair = after ? [s < 6.7 ? b : s < this.gone ? r : null, s < 8.6 ? p : town] : [k, null];
     const place = (set, map, corner, rows, side) => {
       const f = set?.floor;
       c[map].value = f ? f.map : this.white; c[`${map}c`].value = f ? f.map.tint : this.white;
@@ -381,7 +392,7 @@ export class Stage {
     c.uAn.value.set(0, 0, pair[0]?.floor?.scale ?? 1, pair[1]?.floor?.scale ?? 1);
     c.uBn.value.set(p ? p.floor.tiles - 1 : 0, pair[1] && pair[1] === p ? p.uNp.value : 0);
     if (this.wall) {
-      this.wall.visible = after && s < 10;
+      this.wall.visible = after && s < this.gone;
       c.uWall.value.w = this.wall.visible ? this.sets.b.profile.prof.at(-1)[1] : 0;
       w.uRow.value = this.light.row(h);
     }
@@ -412,16 +423,16 @@ export class Stage {
     if (!p?.fall) return;
     const { pose: F, frames, objects: n } = p.fall;
     const T = (frames - 1) / 60;
-    const play = s > 5.34;
+    const play = s > (this.aspect < 1 ? 5.46 : 5.36); // once most of the plate is in the picture
     // the fall itself is a quarter of a second: show it the way a food film would, slowed down
     const pace = play ? mix(0.34, 1.0, smooth(0.5, 0.95, this.drop)) : -mix(0.5, 2.2, smooth(0.3, 0.7, this.drop));
     this.drop = this.still ? (play ? T : 0) : clamp(this.drop + dt * pace, 0, T);
     if (s > 6.9) this.drop = T;
-    p.uNp.value = 1 - smooth(0.2, 0.62, this.drop);
     if (this.drop === this.dropped) return;
     this.dropped = this.drop;
     const f = this.drop * 60; const i = Math.min(Math.floor(f), frames - 2); const t = f - i;
     const q0 = (this.q0 ??= new Quaternion()); const q1 = (this.q1 ??= new Quaternion()); const m = (this.m4 ??= new Matrix4());
+    let far = 0;
     p.breads.forEach((mesh, j) => {
       const a = (i * n + j) * 7; const b = a + n * 7;
       mesh.position.set(mix(F[a], F[b], t), mix(F[a + 1], F[b + 1], t), mix(F[a + 2], F[b + 2], t));
@@ -429,7 +440,12 @@ export class Stage {
       mesh.quaternion.slerpQuaternions(q0, q1, t);
       mesh.visible = this.drop > 0.001;
       mesh.material.uniforms.uRot.value.setFromMatrix4(m.makeRotationFromQuaternion(mesh.quaternion));
+      p.uBall.value[j].copy(mesh.position).add(p.group.position);
+      far = Math.max(far, mesh.position.distanceTo(mesh.userData.rest.at));
     });
+    // the light of the finished plate comes in as the last one settles
+    p.uNp.value = smooth(0.0, 0.42, far);
+    for (const mesh of p.breads) mesh.material.uniforms.uAir.value = p.uNp.value;
   }
 
   air(s) {
@@ -437,7 +453,8 @@ export class Stage {
     let amount = 0;
     if (s < CUT) { u.uAt.value.set(PLACE.k, 0.25, 1.3 + 0.62); u.uSize.value.set(1.9, 2.6, 0.46); amount = mix(0.20, 0.34, smooth(0.6, 1.5, s)) * (1 - smooth(2.2, 2.7, s)) * clamp((this.time - this.born - 1.4) / 2); }
     else if (s < 5.1) { u.uAt.value.set(PLACE.b + 0.5, -0.45, 0.36); u.uSize.value.set(1.15, 1.75, 0.22); amount = 0.40 * smooth(3.3, 3.8, s) * (1 - smooth(4.7, 5.1, s)); }
-    else { u.uAt.value.set(PLACE.p + 0.08, -0.42, 0.36); u.uSize.value.set(1.15, 1.65, 0.22); amount = 0.36 * smooth(5.4, 5.8, s) * (1 - smooth(6.6, 7.0, s)); }
+    else if (s < 8) { u.uAt.value.set(PLACE.p + 0.08, -0.42, 0.36); u.uSize.value.set(1.15, 1.65, 0.22); amount = 0.36 * smooth(5.4, 5.8, s) * (1 - smooth(6.6, 7.0, s)); }
+    else if (this.sets.c) { u.uAt.value.copy(this.sets.c.steam); u.uSize.value.set(0.062, 0.17, 0.007); amount = 0.9 * smooth(10.0, 10.35, s) * (1 - smooth(11.5, 12.0, s)); }   // and one more kadhai, the size of a grain of rice
     u.uAmount.value = amount;
     this.steam.mesh.visible = amount > 0.005;
   }
