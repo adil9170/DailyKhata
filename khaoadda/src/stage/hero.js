@@ -4,48 +4,47 @@ import {
   Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Scene, Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
 import { geometry, pack } from './load.js';
-import { measured } from './day.js';
+import { counterLight } from './day.js';
 import { PREMULTIPLIED } from './materials.js';
+import { turned } from './shapes.js';
 
-export async function kadhai({ x, eye, tex, mats, shared, small }) {
-  const head = await pack('k');
-  const scale = head.light;
-  head.times.forEach((h, i) => measured(h, head.base[i]));
-  const { oilr, zc, kc, loaf, ring } = head;
-
+export async function kadhai({ x, tex, mats, shared, small }) {
+  const head = await pack('k', small);
+  const { oilr, zc, kc, loaf, ring, eye, region } = head;
   const set = {
-    id: 'k', x, times: head.times, group: new Group(), base: head.base.map((c) => new Vector3(...c)),
+    id: 'k', x, times: head.times, group: new Group(), base: head.times.map((h) => counterLight(h, new Vector3())),
     uT: { value: 0 }, uLift: { value: new Vector3(1, 1, 1) }, uEye: { value: new Vector3(x + eye[0], eye[1], eye[2] - zc) },
-    uOrigin: { value: new Vector3(x, 0, -9) },
-    region: head.region, centre: [x + kc[0], kc[1]], oilr,
+    centre: [x + kc[0], kc[1]], oilr,
   };
-  set.group.position.set(x, 0, -zc);
   const z0 = -zc; // height of the oil above the counter
+  set.group.position.set(x, 0, z0);
   const pair = async (name, opts) => {
-    const [l0, l1] = await Promise.all([tex.get(`k_${name}_l0`, opts), tex.get(`k_${name}_l1`, opts)]);
-    return { tL0: { value: l0 }, tL1: { value: l1 }, uLS: { value: new Vector2(...scale[`k_${name}`]) }, uT: set.uT, uLift: set.uLift };
+    const [l0, l1] = await Promise.all([0, 1].map((i) => tex.get(`k_${name}_l${i}`, { light: true, ...opts })));
+    return { tL0: { value: l0 }, tL1: { value: l1 }, tL0c: { value: l0.tint ?? null }, tL1c: { value: l1.tint ?? null }, uLS: { value: new Vector2(...head.light[`k_${name}`]) }, uT: set.uT, uLift: set.uLift };
   };
-  const LIGHT = /* glsl */ `
-    uniform sampler2D tL0, tL1; uniform vec2 uLS; uniform float uT; uniform vec3 uLift;
-    vec3 light(vec2 uv) { return mix(texture(tL0, uv).rgb * uLS.x, texture(tL1, uv).rgb * uLS.y, uT) * uLift; }`;
+  const baked = (a, b) => `uniform sampler2D tL0, tL1, tL0c, tL1c; uniform vec2 uLS; uniform float uT; uniform vec3 uLift;
+    vec3 light(vec2 q) { return mix(${a} * uLS.x, ${b} * uLS.y, uT) * uLift; }`;
+  const LIGHT = baked('lit(tL0, tL0c, q)', 'lit(tL1, tL1c, q)');
+  const METAL = baked('texture(tL0, q).rgb', 'texture(tL1, q).rgb');
 
-  const [loafLight, loafLook, ironLight, oilLight, t0, t1] = await Promise.all([
-    pair('loaf', { half: true }), shared.hero(), pair('kadhai'), pair('oil'), tex.get('k_table_l0'), tex.get('k_table_l1'),
+  const [loafLight, loafLook, ironLight, oilLight, table] = await Promise.all([
+    pair('loaf', { half: true }), shared.hero(), pair('kadhai', { light: false }), pair('oil'), tex.get('k_table', { light: true, mips: false }),
   ]);
-  set.shadow = { a: t0, b: t1, scale: new Vector2(...scale.k_table) };
+  const [scale, tiles] = head.light.k_table;
+  set.floor = { map: table, steps: head.times, scale, tiles, corner: [set.centre[0] - region / 2, kc[1] - region / 2, 1 / region, 1 / region] };
 
   // ---------------------------------------------------------------- the bhatura
   const uLoaf = {
     uPuff: { value: 0 },  // 0 a flat disc of dough, 1 fully risen
     uGlow: { value: 1 },  // 1 reads as the sun, 0 reads as bread
-    uMacro: { value: 0 },
     uSwap: { value: 0 },  // before the match cut: fades to the light of the same loaf on plate one
-    tS0: { value: null }, tS1: { value: null }, uSS: { value: 1 }, uST: { value: 0 },
+    tS0: { value: null }, tS1: { value: null }, tS0c: { value: null }, tS1c: { value: null }, uSS: { value: 1 }, uST: { value: 0 },
     uDim: { value: new Vector3(...loaf.scale) }, uPos: { value: new Vector3(...loaf.pos) },
+    uTall: { value: 1 },  // at its fullest in the first light, then it settles. Measured from the oil, so the waterline never moves
   };
   const LOAF_VERTEX = /* glsl */ `
     in vec2 uv; out vec2 vUv; out vec3 vP; out float vRise;
-    uniform float uPuff, uTime; uniform vec3 uDim, uPos;
+    uniform float uPuff, uTime, uTall; uniform vec3 uDim, uPos;
     void main() {
       // steam lifts the skin in patches: every part of the disc inflates on its own clock
       float n = sin(position.x * 3.1 + 1.) * sin(position.y * 2.7 + 2.) * .5 + .5;
@@ -55,52 +54,51 @@ export async function kadhai({ x, eye, tex, mats, shared, small }) {
       s += sin(t * 9.4) * .10 * (1. - t) * t * 4.;
       vec3 p = position * mix(vec3(1.05, 1.05, .10), vec3(1.), s);
       vec3 q = p * uDim + uPos;
-      float bob = sin(uTime * 1.1) * .010;
-      q.z += bob; q.xy += vec2(sin(uTime * .53), cos(uTime * .47)) * .012;
+      q.z *= uTall;
+      q.z += sin(uTime * 1.1) * .010; q.xy += vec2(sin(uTime * .53), cos(uTime * .47)) * .012;
       vec4 w = modelMatrix * vec4(q, 1.);
-      vWP = w.xyz; vN = normalize(normal / uDim * vec3(1., 1., mix(3., 1., s))); vUv = uv; vP = position; vRise = s;
+      vWP = w.xyz; vN = normalize(normal / uDim * vec3(1., 1., mix(3., 1., s) / uTall)); vUv = uv; vP = position; vRise = s;
       gl_Position = projectionMatrix * viewMatrix * w;
     }`;
   const LOAF_FRAGMENT = /* glsl */ `
     in vec2 vUv; in vec3 vP; in float vRise;
-    uniform sampler2D tAlb, tNrm, tS0, tS1; uniform float uGlow, uMacro, uSwap, uSS, uST; uniform vec3 uDim, uPos;
+    uniform sampler2D tAlb, tNrm, tS0, tS1, tS0c, tS1c; uniform float uGlow, uSwap, uSS, uST, uTall; uniform vec3 uDim, uPos;
     ${LIGHT}
     vec3 bread() {
       vec3 alb = texture(tAlb, vUv).rgb;
       vec3 nt = texture(tNrm, vUv).rgb * 2. - 1.;
-      vec3 N = normalize(nt / uDim), Ng = normalize(vN);
+      vec3 N = normalize(nt / (uDim * vec3(1., 1., uTall))), Ng = normalize(vN);
       vec3 L = light(vUv);
-      L += uTableL * vec3(.95, .56, .20) * .62 * (1. - smoothstep(.0, .11, vWP.z - ${z0.toFixed(3)})) * (1. - uSwap);   // hot oil glows up onto the dough
-      if (uSwap > 0.) L = mix(L, mix(texture(tS0, vUv).rgb, texture(tS1, vUv).rgb, uST) * uSS, uSwap);
+      float up = vWP.z - ${z0.toFixed(3)};
+      L += uTableL * vec3(.95, .56, .20) * .50 * (1. - smoothstep(.0, .11, up)) * (1. - uSwap);   // hot oil glows up onto the dough
+      if (uSwap > 0.) L = mix(L, max(mix(lit(tS0, tS0c, vUv), lit(tS1, tS1c, vUv), uST) * uSS, L * .95), uSwap);   // but not the shade of its neighbour there
+      float fine = crust(tAlb, vUv); alb *= 1. + fine * vec3(.20, .34, .42);
       alb = mix(vec3(.86, .72, .46), alb, smoothstep(.25, 1., vRise));  // dough takes colour as it rises
-      if (uMacro > .01) {
-        vec3 q = vP * 58.; vec2 e = vec2(.35, 0.), a = q.xy + q.z * vec2(.7, .4);
-        float h = vnoise(a) + .5 * vnoise(a * 2.3 + 9.);
-        vec3 g = vec3(h - vnoise(a + e.xy) - .5 * vnoise((a + e.xy) * 2.3 + 9.), h - vnoise(a + e.yx) - .5 * vnoise((a + e.yx) * 2.3 + 9.), 0.);
-        N = normalize(N + (g - N * dot(g, N)) * .55 * uMacro);
-        alb *= 1. + (h - .75) * .16 * uMacro;
-      }
       float shape = clamp(1. + .55 * (dot(N, uSun) - dot(Ng, uSun)), .55, 1.5);
       vec3 V = normalize(cameraPosition - vWP); float nv = max(dot(N, V), 0.);
       float brown = 1. - smoothstep(.10, .62, alb.g), rough = mix(.44, .29, brown);
       float F = fresnel(nv, .04, rough), open = smoothstep(.10, .80, lum(L) / lum(uTableL));
-      vec3 c = alb * L * shape * (1. - F) + F * env(reflect(-V, N), rough) * open * 1.15;
-      // early light: haze and backlight turn the crust into a low sun, without hiding its blisters
+      vec3 c = alb * L * shape * (1. - F) + F * env(reflect(-V, N), rough) * open * .9;
+      // first light comes from right behind it. The risen crust is a thin skin around steam, so the
+      // sun shines through: brighter where the skin is thin, darker where it has browned.
       if (uGlow > 0.) {
-        float h = clamp((vWP.z - uPos.z - ${z0.toFixed(3)}) / (uDim.z * .74), 0., 1.);
-        float relief = clamp(.92 + 1.05 * (lum(alb) - .34) + .55 * (dot(N, normalize(vec3(-.35, -.75, .7))) - dot(Ng, normalize(vec3(-.35, -.75, .7)))), .25, 1.5);
-        vec3 disc = mix(vec3(.86, .150, .008), vec3(1.04, .325, .016), smoothstep(-.02, .42, h));
-        disc = mix(disc, vec3(1.26, .610, .070), smoothstep(.30, 1.0, h));
-        disc = mix(disc, vec3(1.42, .82, .19), pow(1. - nv, 3.) * .5);
-        c = mix(c, disc * relief / uExp, uGlow);
+        float h = clamp(up / uTall / (uDim.z * .74 + uPos.z), 0., 1.), g = max(dot(Ng, V), 0.);
+        float thin = clamp(.60 + 1.25 * alb.g, .30, 1.35);
+        float bump = clamp(1. + .9 * (dot(N, vec3(-.30, -.55, .78)) - dot(Ng, vec3(-.30, -.55, .78))), .5, 1.5);
+        float edge = pow(1. - g, 1.5);
+        vec3 k = mix(vec3(.78, .120, .006), vec3(1.00, .300, .014), smoothstep(-.02, .30, h));
+        k = mix(k, vec3(1.22, .620, .072), smoothstep(.24, 1., h));
+        bump = mix(1., bump, smoothstep(.02, .36, h));
+        k *= pow(vec3(mix(1., thin * bump, .9)), vec3(.56, 1.30, 1.55)) * (.86 + .34 * edge);     // toasted spots glow red, thin skin glows gold; fuller colour where we look through more of it
+        k += vec3(1.34, .90, .32) * (edge * .20 + pow(1. - g, 5.) * .75) * smoothstep(.02, .40, h);   // light wrapping round the edge
+        c = c * (1. - uGlow * uGlow) + k / uExp * uGlow;   // both lights add up while day takes over
       }
       return c;
     }`;
-  const loafMaterial = mats.make(LOAF_VERTEX, /* glsl */ `${LOAF_FRAGMENT}
-    void main() { O = vec4(encode(haze(bread(), vWP)), 1.); }`, { ...loafLight, tAlb: { value: loafLook.alb }, tNrm: { value: loafLook.nrm }, ...uLoaf });
+  const look = { ...loafLight, tAlb: { value: loafLook.alb }, tNrm: { value: loafLook.nrm }, ...uLoaf };
+  const loafMaterial = mats.make(LOAF_VERTEX, `${LOAF_FRAGMENT}\nvoid main() { O = done(bread()); }`, look);
   // for the reflection: linear colour, no tone curve
-  const mirrorMaterial = mats.make(LOAF_VERTEX, /* glsl */ `${LOAF_FRAGMENT}
-    void main() { if (vWP.z < ${z0.toFixed(3)}) discard; O = vec4(sqrt(clamp(bread() * .25, 0., 1.)), 1.); }`, { ...loafLight, tAlb: { value: loafLook.alb }, tNrm: { value: loafLook.nrm }, ...uLoaf }, { side: DoubleSide });
+  const mirrorMaterial = mats.make(LOAF_VERTEX, `${LOAF_FRAGMENT}\nvoid main() { if (vWP.z < ${z0.toFixed(3)}) discard; O = vec4(sqrt(clamp(bread() * uExp * .35, 0., 1.)), 1.); }`, look, { side: DoubleSide });
 
   const parts = Object.fromEntries(head.m.map((m) => [m.name, m]));
   const loafGeometry = geometry(parts.loaf);
@@ -108,31 +106,36 @@ export async function kadhai({ x, eye, tex, mats, shared, small }) {
   set.group.add(bread);
 
   // ---------------------------------------------------------------- iron
+  const uSea = { value: 1 };
   const IRON = /* glsl */ `
-    void shadeIron(vec3 B, float occ) {
+    uniform float uSea;
+    vec4 iron(vec3 B) {
       vec3 N = normalize(vN), V = normalize(cameraPosition - vWP), V0 = normalize(uEye - vWP);
-      vec3 tint = vec3(.060, .042, .030);
       vec3 d = env(reflect(-V, N), .5) - env(reflect(-V0, N), .5);
-      float l = lum(tint * d) * occ;   // moving light changes brightness, never hue
-      O = vec4(encode(haze(B * max(1. + l / max(lum(B), .02), .4), vWP)), 1.);
+      B *= clamp(1. + lum(vec3(.060, .042, .030) * d) * .8 / max(lum(B), .02), .4, 2.);   // moving light changes brightness, never hue
+      // at first light the iron is lost in the haze: there is only a sea. It comes out of it glowing, red first, like anything seen against the sun
+      return done(mix(B, backdrop(-V), pow(vec3(smoothstep(.42, 1., uSea)), vec3(.52, 1., 1.6))));
     }`;
-  const pan = new Mesh(geometry(parts.kadhai), mats.make(/* glsl */ `
+  const pan = new Mesh(turned(parts.kadhai.rows, small ? 128 : 224), mats.make(/* glsl */ `
     in vec2 uv; out vec2 vUv;
     void main() { vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; vN = normal; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`, /* glsl */ `
-    in vec2 vUv; uniform vec3 uEye; ${LIGHT} ${IRON}
-    void main() { shadeIron(light(vUv), .8); }`, { ...ironLight, uEye: set.uEye }, { side: DoubleSide }));
+    in vec2 vUv; uniform vec3 uEye; ${METAL} ${IRON}
+    void main() { O = iron(light(vUv)); }`, { ...ironLight, uEye: set.uEye, uSea }, { side: DoubleSide }));
   pan.position.set(kc[0], kc[1], 0);
   const iron = new Mesh(geometry(parts.iron), mats.make(/* glsl */ `
     in vec3 l0, l1; uniform vec2 uLS; uniform float uT; uniform vec3 uLift; out vec3 vL;
     vec3 lin(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }
     void main() { vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; vN = normal; vL = mix(lin(l0) * uLS.x, lin(l1) * uLS.y, uT) * uLift; gl_Position = projectionMatrix * viewMatrix * w; }`, /* glsl */ `
     in vec3 vL; uniform vec3 uEye; ${IRON}
-    void main() { shadeIron(vL, .8); }`, { uLS: { value: new Vector2(...parts.iron.ls) }, uT: set.uT, uLift: set.uLift, uEye: set.uEye }));
+    void main() { O = iron(vL); }`, { uLS: { value: new Vector2(...parts.iron.ls) }, uT: set.uT, uLift: set.uLift, uEye: set.uEye, uSea }));
   iron.position.copy(pan.position);
   set.group.add(pan, iron);
+  const { rows } = parts.kadhai; const wide = Math.max(...rows.map((q) => q[0]));
+  set.lip = rows.filter((q) => q[0] > wide - 0.09).map((q) => [q[0], q[1] + pan.position.z + z0]); // its rolled edge, ring by ring: radius, height
 
   // ---------------------------------------------------------------- oil
-  const mirror = new WebGLRenderTarget(small ? 320 : 640, small ? 320 : 640, { minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, samples: 0 });
+  const size = small ? 420 : 900;
+  const mirror = new WebGLRenderTarget(size, size, { minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, samples: small ? 0 : 4 });
   const mirrorCamera = new PerspectiveCamera();
   mirrorCamera.matrixAutoUpdate = mirrorCamera.matrixWorldAutoUpdate = false;
   const mirrorScene = new Scene();
@@ -140,70 +143,81 @@ export async function kadhai({ x, eye, tex, mats, shared, small }) {
   mirrored.position.copy(set.group.position); mirrored.frustumCulled = false; mirrorScene.add(mirrored);
   const oilUniforms = {
     tMirror: { value: mirror.texture }, uMirror: { value: new Matrix4() }, uTouch: { value: new Vector3(0, 0, -10) },
-    uCalm: { value: 1 }, uSea: { value: 1 }, uGlow: uLoaf.uGlow, uPuff: uLoaf.uPuff,
+    uSea, uGlow: uLoaf.uGlow, uPuff: uLoaf.uPuff,
   };
-  const oil = new Mesh(new CircleGeometry(oilr, small ? 64 : 96), mats.make(/* glsl */ `
+  const oil = new Mesh(new CircleGeometry(oilr, small ? 96 : 160), mats.make(/* glsl */ `
     in vec2 uv; out vec2 vUv;
     void main() { vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; vN = vec3(0, 0, 1); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`, /* glsl */ `
     in vec2 vUv; ${LIGHT}
-    uniform sampler2D tMirror; uniform mat4 uMirror; uniform vec3 uTouch; uniform float uCalm, uSea, uGlow, uPuff;
-    float slab(float v, float h, float e) { return smoothstep(h + e, h - e, abs(v)); }
-    // what hangs behind the camera and shows up in every wet surface: the shop's window, two tall panes
-    float window(vec3 R) {
-      const vec3 W = vec3(-.233, .617, .751), X = vec3(-.9355, -.3533, 0.), Y = vec3(.2653, -.7026, .6595);
-      vec2 q = vec2(dot(R, X), dot(R, Y)) / max(dot(R, W), .2);
-      return slab(abs(q.x) - .066, .040, .022) * slab(q.y, .105, .034) * step(0., dot(R, W));
-    }
+    uniform sampler2D tMirror; uniform mat4 uMirror; uniform vec3 uTouch; uniform float uSea, uGlow, uPuff;
     vec2 wave(vec2 p, vec2 d, float k, float w, float a) { return d * cos(dot(p, d) * k + uTime * w) * a; }
+    vec2 ripple(vec2 q) { return vec2(vnoise(q), vnoise(q + 31.)) - .5; }
     void main() {
       vec2 p = vWP.xy - vec2(${x.toFixed(2)}, 0.);
       float dist = length(cameraPosition - vWP);
-      // slow swell, plus fine shimmer that fades with distance so it never aliases
+      // slow swell, plus fine shimmer that fades with distance so it never flickers
       vec2 g = wave(p, vec2(.94, .34), 2.6, 1.05, .010) + wave(p, vec2(-.42, .91), 3.9, -1.3, .011) + wave(p, vec2(.20, .98), 6.7, 1.9, .010);
       float fine = 1. / (1. + dist * dist * .05);
-      vec2 q = p * 7. + vec2(uTime * .22, -uTime * .16);
-      g += (vec2(vnoise(q), vnoise(q + 31.)) - .5) * .085 * fine * mix(.45, 1., uSea);
-      vec2 q1 = p * 2.3 + vec2(-uTime * .13, uTime * .10);                          // from above: broad, lazy ripples
-      g += (vec2(vnoise(q1), vnoise(q1 + 43.)) - .5) * .046 * (1. - uSea);
-      vec2 q2 = p * 19. - vec2(uTime * .31, uTime * .27);
-      g += (vec2(vnoise(q2), vnoise(q2 + 17.)) - .5) * .060 * fine * fine * uSea;
+      g += ripple(p * 7. + vec2(uTime * .22, -uTime * .16)) * .085 * fine * mix(.45, 1., uSea);
+      g += ripple(p * 19. - vec2(uTime * .31, uTime * .27)) * .060 * fine * fine * uSea;
+      g += ripple(p * 2.3 + vec2(-uTime * .13, uTime * .10)) * .050 * (1. - uSea);      // from above: broad, lazy ripples
       // rings travel out from the frying edge
       float r = length(p); vec2 er = p / max(r, .001);
       float e = exp(-max(r - 1.35, 0.) * 1.6);
-      g += er * cos(r * 21. - uTime * 8.) * .050 * e * uPuff;
+      g += er * cos(r * 21. - uTime * 8.) * .042 * e * uPuff;
       g += er * cos(r * 13. - uTime * 6.3 + vnoise(p * 2.) * 3.) * .020 * exp(-max(r - 1.35, 0.) * 1.05) * uPuff * (1. - uSea);
       // and from a fingertip
       vec2 tp = p - uTouch.xy; float tr = length(tp), age = uTime - uTouch.z;
       g += tp / max(tr, .02) * cos(tr * 17. - age * 9.) * exp(-tr * 1.3 - age * 1.5) * .16 * step(0., age) * smoothstep(0., .25, tr);
-      vec3 N = normalize(vec3(-g * uCalm, 1.));
+      // the surface climbs a little where it meets the iron
+      vec2 rim = p - vec2(${kc[0].toFixed(2)}, ${kc[1].toFixed(2)}); float shore = ${oilr.toFixed(3)} - length(rim);
+      g -= rim / max(length(rim), .001) * smoothstep(.10, .0, shore) * .8 * (1. - uSea);
+      vec3 N = normalize(vec3(-g, 1.));
       vec3 V = normalize(cameraPosition - vWP);
-      vec3 R = reflect(-V, N); R.z = abs(R.z);
-      float F = fresnel(max(dot(N, V), 0.), .036, .02);
+      vec3 R = reflect(-V, normalize(vec3(-g * mix(1.9, 1., uSea), 1.))); R.z = abs(R.z);   // from above, ripples show in what they mirror
+      float F = fresnel(max(dot(N, V), 0.), .038, .02);
       vec3 L = light(vUv);
-      float edge = 1. - smoothstep(${(oilr - 0.55).toFixed(2)}, ${oilr.toFixed(2)}, length(p - vec2(${kc[0].toFixed(2)}, ${kc[1].toFixed(2)})));
-      // amber, deeper towards the middle, with slow clouds of hotter oil turning over
-      vec3 Lw = mix(L, lum(L) * vec3(1.20, .95, .70), .60);
+      // clear oil in a black iron bowl. Look into it: the ray bends at the surface, runs down to the iron and back up,
+      // and the longer its way the deeper the amber. Ripples focus the sun into a slow net of light on the bottom.
+      const float RO = ${oilr.toFixed(3)}, DEEP = 1.25;
       float churn = vnoise(p * 1.25 + vec2(uTime * .07, -uTime * .05) + g * 6.) * .65 + vnoise(p * 3.1 - uTime * .06 + g * 9.) * .35;
-      vec3 body = mix(vec3(1.06, .55, .10), mix(vec3(.50, .165, .014), vec3(.74, .275, .028), uSea), edge) * Lw * (.80 + .54 * churn);
-      body = mix(body, mix(vec3(.93, .47, .10), vec3(.70, .27, .035), edge) * (.80 + .40 * churn) / uExp, uSea * .85);   // sunrise: the oil itself is lit gold
-      // sky and haze above the surface
-      vec3 sky = mix(mix(hazeCol(R), uMid, smoothstep(0., .30, R.z)), uTop, smoothstep(.12, .78, R.z) * (1. - .85 * uSea));
-      float k = 260.; sky += uHazeB * exp(k * (dot(R, uSun) - 1.)) * 1.4;
-      sky += vec3(1.0, .80, .50) * window(R) * 4.4 * (1. - uSea);
+      vec3 T = refract(-V, N, .68);
+      float d0 = DEEP * (1. - dot(rim, rim) / (RO * RO));
+      vec2 pb = rim + T.xy / max(-T.z, .3) * max(d0, 0.) * .85;
+      float qb = clamp(dot(pb, pb) / (RO * RO), 0., 1.), down = DEEP * (1. - qb), way = max(down, .02) * (1. / max(-T.z, .3) + 1.1);
+      vec2 cq = pb * 2.1 + (vec2(vnoise(pb * 1.9 + uTime * .11), vnoise(pb * 1.9 + 7. - uTime * .09)) - .5) * 1.1;
+      float net = min(abs(vnoise(cq * 1.7 + uTime * .12) - .5), abs(vnoise(cq * 2.3 + 3.7 - uTime * .10) - .5));
+      net = 1. - smoothstep(.0, .42, net); net *= net * smoothstep(.0, .35, down) * smoothstep(.55, 1., lum(L) / lum(uTableL));
+      vec3 nb = normalize(vec3(-pb * .95, 1.));                                                  // the bowl's own slope
+      float slope = .62 + .55 * max(dot(nb, normalize(vec3(uSun.xy, max(uSun.z, .75)))), 0.);
+      vec3 Lw = mix(L, lum(L) * vec3(1.12, .975, .78), .82);
+      vec3 floorC = vec3(.150, .078, .040) * (slope + net * .20) * exp(-way * vec3(.06, .26, 1.10));
+      vec3 milk = mix(vec3(1.00, .385, .022), vec3(1.16, .550, .050), churn) * (1. - exp(-way * .43)) * .87;
+      vec3 body = (floorC + milk) * Lw * 1.06 * mix(vec3(1., .74, .58), vec3(1.), smoothstep(.15, .8, lum(L) / lum(uTableL)));
+      body *= clamp(1. - dot(g, normalize(uSun.xy)) * 1.9, .78, 1.38);   // every ripple is a weak lens
+      body = mix(body, mix(vec3(.80, .33, .040), vec3(.96, .52, .11), smoothstep(.55, .0, shore)) * (.82 + .36 * churn) / uExp, smoothstep(.0, .72, uSea) * .85);   // sunrise: the oil itself is lit gold
+      // sky and haze above the surface, and the sun broken into glints
+      vec3 sky = backdrop(R) + uFront * smoothstep(.42, .80, dot(R, vec3(0., -.8, .6)));
+      sky += uSunC * .9 * exp(520. * (dot(R, uSun) - 1.)) + uHazeB * 1.4 * exp(260. * (dot(R, uSun) - 1.)) * uSea;
+      sky += vec3(1.30, 1.02, .55) / uExp * uHalo.w * .55 * exp(34. * (dot(R, uHalo.xyz) - 1.));   // the path of light towards us
       // the bhatura, mirrored and broken up by the swell
       vec4 m = uMirror * vec4(vWP, 1.); vec2 mu = m.xy / m.w * .5 + .5;
       mu += N.xy * vec2(.22, .62) * (.35 + .65 * uSea);
       vec4 mir = texture(tMirror, clamp(mu, .002, .998));
-      vec3 mc = mir.rgb * mir.rgb * 4.;
-      sky = mix(sky, mc, mir.a);
-      vec3 c = mix(body, sky, clamp(F * 1.15 + uSea * (.18 + .30 * F), 0., 1.));
-      O = vec4(encode(haze(c, vWP)), 1.);
+      // a bright doorway beyond the pan: the soft streaks that tell you it is oil
+      sky += vec3(1.32, 1.06, .66) * uTableL * 2.1 * smoothstep(.975, .998, dot(R, vec3(-.36, .665, .654))) * (1. - uSea);
+      // low rays meet the iron wall on the far side before they reach the sky
+      vec2 rd = normalize(R.xy + 1e-5); float rb = dot(rim, rd), run = -rb + sqrt(max(rb * rb - dot(rim, rim) + RO * RO, 0.));
+      float wall = smoothstep(.98, .62, run * R.z / max(length(R.xy), .05)) * (1. - uSea);
+      sky = mix(sky, uTableL * vec3(.085, .046, .026), wall);
+      sky = mix(sky, mir.rgb * mir.rgb / .35 / uExp, mir.a);
+      O = done(mix(body, sky, clamp(F * mix(1.25, 1.1, uSea) + uSea * uSea * (.16 + .30 * F), 0., 1.)));
     }`, { ...oilLight, ...oilUniforms }));
   oil.position.set(kc[0], kc[1], 0);
   set.group.add(oil);
 
   // ---------------------------------------------------------------- bubbles: a ring that fizzes where dough meets oil
-  const count = small ? 620 : 1500;
+  const count = small ? 760 : 1900;
   const quad = new PlaneGeometry(2, 2);
   const bubbles = new InstancedBufferGeometry();
   bubbles.setIndex(quad.index); bubbles.setAttribute('position', quad.attributes.position);
@@ -213,16 +227,16 @@ export async function kadhai({ x, eye, tex, mats, shared, small }) {
   bubbles.setAttribute('seed', new InstancedBufferAttribute(seed, 4));
   bubbles.instanceCount = count;
   const fizz = new Mesh(bubbles, mats.make(/* glsl */ `
-    in vec4 seed; uniform float uTime, uPuff, uGlow, uRing[64]; out vec2 vQ; out float vA;
+    in vec4 seed; uniform float uTime, uPuff, uGlow, uRing[${ring.length}]; out vec2 vQ; out float vA;
     float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
     void main() {
       float life = mix(.35, 1.5, seed.y), c = uTime / life + seed.x * 7., n = floor(c), t = fract(c);
       float a = 6.2831853 * h1(n * 3.7 + seed.z * 91.) - 3.1415927, k = h1(n * 1.3 + seed.w * 57.);
-      float f = (a + 3.1415927) / 6.2831853 * 64.; int i0 = int(f) % 64;
-      float R = mix(uRing[i0], uRing[(i0 + 1) % 64], fract(f));
-      float far = pow(k, 5.);
-      float d = R - .03 + far * .62;
-      float size = mix(.012, .046, pow(h1(n + seed.w * 13.), 3.2)) * (1. - far * .5) * mix(1.6, 1., uGlow);
+      float f = (a + 3.1415927) / 6.2831853 * ${ring.length}.; int i0 = int(f) % ${ring.length};
+      float R = mix(uRing[i0], uRing[(i0 + 1) % ${ring.length}], fract(f));
+      float far = pow(k, 7.);
+      float d = R - .040 + (k * .05 + far * .40) * mix(1., 1.35, uGlow);
+      float size = mix(.011, .056, pow(h1(n + seed.w * 13.), 3.4)) * (1. - far * .62) * mix(1.35, 1., uGlow);
       float grow = sqrt(min(t * 2.2, 1.));
       vA = (1. - smoothstep(.86, 1., t)) * smoothstep(0., .08, t) * smoothstep(.12, .5, uPuff);
       size *= grow * smoothstep(.1, .45, uPuff);
@@ -252,6 +266,7 @@ export async function kadhai({ x, eye, tex, mats, shared, small }) {
   set.group.add(fizz);
 
   set.group.traverse((o) => { o.frustumCulled = false; if (o !== set.group) { o.matrixAutoUpdate = false; o.updateMatrix(); } });
+  set.loose = true; // everything here is shaped by its shader, so its size on paper means nothing
 
   const flip = new Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 2 * z0, 0, 0, 0, 1);
   set.loaf = { mesh: bread, uniforms: uLoaf, scale: loaf.scale, pos: loaf.pos, z0 };

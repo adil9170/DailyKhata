@@ -8,7 +8,7 @@ import {
 import { PREMULTIPLIED } from './materials.js';
 
 const OVER = { ...PREMULTIPLIED, depthTest: false };
-// top half: colour x coverage (square root, linear light). bottom half: coverage.
+// top half: colour (square root, linear light), carried on past the outline. bottom half: coverage.
 const CARD = /* glsl */ `
   uniform sampler2D tCard; uniform float uScale;
   vec4 card(vec2 q) { vec3 c = texture(tCard, vec2(q.x, q.y * .5)).rgb; return vec4(c * c * uScale, texture(tCard, vec2(q.x, .5 + q.y * .5)).g); }`;
@@ -34,7 +34,7 @@ export async function near({ tex, mats, meta }) {
       gl_Position = projectionMatrix * viewMatrix * vec4(vWP, 1.);
     }`, /* glsl */ `
     in vec2 vQ; ${CARD}
-    void main() { vec4 t = card(vQ); if (t.a < .004) discard; O = vec4(encode(t.rgb / t.a) * t.a, t.a); }`, {
+    void main() { vec4 t = card(vQ); if (t.a < .004) discard; O = vec4(encode(t.rgb) * t.a, t.a); }`, {
     tCard: { value: jug }, uScale: { value: meta.jug.scale }, uAt: { value: new Vector3(...meta.jug.at) }, uSize: { value: new Vector2(...meta.jug.size) },
   }, OVER));
 
@@ -59,7 +59,7 @@ export async function near({ tex, mats, meta }) {
       gl_Position = projectionMatrix * v;
     }`, /* glsl */ `
     in vec2 vQ; in float vA; ${CARD}
-    void main() { vec4 t = card(vQ); if (t.a < .004) discard; O = vec4(encode(t.rgb / t.a) * t.a, t.a) * vA; }`, {
+    void main() { vec4 t = card(vQ); if (t.a < .004) discard; O = vec4(encode(t.rgb) * t.a, t.a) * vA; }`, {
     tCard: { value: leaf }, uScale: { value: meta.leaf.scale }, uClock, uFrom, uBack,
   }, OVER));
 
@@ -69,6 +69,7 @@ export async function near({ tex, mats, meta }) {
   card.visible = pinch.visible = false;
   return {
     group,
+    get active() { return card.visible || pinch.visible; },
     /** s: scroll. clock: 0..1 progress of the pinch. */
     update(s, clock, camera) {
       card.visible = s > 4.66 && s < 5.72;

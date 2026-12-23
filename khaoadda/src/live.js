@@ -5,6 +5,7 @@ import { clamp, smooth } from './stage/track.js';
 import { LOGO } from './logo.js';
 import { words } from './ui/copy.js';
 import { dock } from './ui/dock.js';
+import { rim } from './ui/rim.js';
 
 const $ = (q) => document.querySelector(q);
 
@@ -21,10 +22,8 @@ export async function live() {
   const bye = $('.end .copy');
   const pin = $('[data-pin]');
   const hint = $('[data-hint]');
-  const heads = [...document.querySelectorAll('.top > *')].map((el) => ({ el, dark: false, at: [], y: 0 }));
   const coarse = matchMedia('(pointer: coarse)').matches;
   const { small } = window.opening; // decided in index.html
-  if (coarse) hint.textContent = 'Drag sideways to look around';
 
   const say = words();
   const point = { x: 0, y: 0, front: true };
@@ -33,10 +32,12 @@ export async function live() {
   let height = 0;
   let seen = 0; // height never covered by the browser's own bars: words and picture are laid out in it
   let gap = 0; // top of the words under the first plate
-  let turned = false;
+  let turned = false; // has the visitor found out that plates can be turned?
+  let shown = 0; // how long the invitation to try has been on screen, in seconds
   let glide = null;
 
   const stage = new Stage(canvas, { small, onFrame: frame });
+  const head = rim(stage);
   // someone who only came to look at the hours should not pay for the whole day: the later scenes
   // start loading at the first touch, scroll or key, or when the visitor stays for a few seconds
   stage.interest = new Promise((ok) => {
@@ -61,7 +62,7 @@ export async function live() {
     stage.resize(w, h, v);
     crest.w = crest.offsetWidth;
     gap = plate.getBoundingClientRect().top;
-    for (const h of heads) { const r = h.el.getBoundingClientRect(); h.at = [0.12, 0.5, 0.88].map((k) => r.x + r.width * k); h.y = r.y + r.height / 2; }
+    head.measure();
     if (s !== null) scrollTo({ top: s * unit, behavior: 'instant' });
   }
   measure(true);
@@ -149,15 +150,12 @@ export async function live() {
   const was = {};
   let waited = false;
   const set = (key, value, apply) => { if (was[key] !== value) { was[key] = value; apply(value); } };
-  function frame() {
+  function frame(dt = 0) {
     const { s, hour } = stage;
     say(s);
     tell(s, hour);
     set('turn', canTurn(s), (v) => canvas.classList.toggle('can-turn', v));
-    for (const h of heads) {
-      const dark = s > 1.4 && s < CUT && h.at.filter((x) => stage.iron(x, h.y)).length > 1;
-      if (dark !== h.dark) { h.dark = dark; h.el.classList.toggle('lit', dark); }
-    }
+    head.step(stage.ready && s > 1.4 && stage.melt < 1, stage.melt);
     set('blocked', stage.ready && stage.blocked, (v) => {
       canvas.classList.toggle('dip', v);
       root.classList.toggle('wait', v);
@@ -181,11 +179,14 @@ export async function live() {
       hint.style.transform = `translate3d(${point.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translateX(-50%)`;
     }
     set('hint', q.toFixed(2), (v) => { hint.style.opacity = v; });
+    // and to show what it means, the plate turns a little by itself, once
+    if (q > 0.98 && Math.abs(stage.goal - s) < 0.01) { const before = shown; shown += dt; if (before < 0.9 && shown >= 0.9) stage.spin.vaz = -0.62; }
 
     // one mark at a time: the header clears before the big one comes down with the sun
     const clear = 1 - smooth(11.0, 11.14, s);
     set('logo', clear.toFixed(2), (v) => { logo.style.opacity = v; logo.style.visibility = v > 0 ? '' : 'hidden'; });
-    set('note', Math.max(clear, smooth(11.56, 11.72, s)).toFixed(2), (v) => { note.style.opacity = v; });
+    // the first and the last screen say it themselves, in larger words
+    set('note', (clear * smooth(0.62, 0.86, s)).toFixed(2), (v) => { note.style.opacity = v; });
 
     // the day ends where the logo says it does: the sun is the dot on its arc
     const e = smooth(11.12, 11.5, s);
@@ -212,6 +213,7 @@ export async function live() {
     // test hook: settle everything at scroll position s and draw one frame
     window.stage = stage;
     window.go = (at, t = 7) => {
+      if (stage.ratio !== stage.maxRatio) stage.sharpen(stage.maxRatio); // a slow test machine has traded it away by now
       stage.frozen = true; stage.born = 0; stage.time = t; seek(at); stage.goal = at; stage.jump(at);
       for (let i = 0; i < 90; i++) { stage.goal = at; stage.step(0.05); }
       stage.time = t; stage.step(0.0001); stage.draw(); frame();

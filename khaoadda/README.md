@@ -1,20 +1,19 @@
 # khaoadda.com
 
-One day at the Adda. Scrolling moves the time from 6 AM to 6 PM: a bhatura rises out of the kadhai
+One day at the Adda. Scrolling moves the time from 6 AM to sunset: a bhatura rises out of the kadhai
 like the sun, the three dishes arrive on one cream counter as the light changes, and the day ends
 over a model of the real streets around Wadala station.
 
 This is a separate, static website. It shares nothing with the DailyKhata app in the folder above.
 
-## Change prices, hours, phone or links
+## Change the opening time, phone or links
 
 Everything a visitor reads lives in **`src/content.js`**. The page, the menu, Google's search data
 and the QR code are all built from it.
 
 | To change | Edit |
 | --- | --- |
-| A price | `price: null` → `price: 120` on that dish. `null` hides the price. |
-| Opening hours | `const open = 6` and `const close = 18` at the top (24-hour clock, `5.5` is 5:30 AM). The headline, the closing words, the "open now" note and the search data all follow. |
+| Opening time | `const open = 6` at the top (24-hour clock, `5.5` is 5:30 AM). The headline, the header, the early-morning countdown and the search data all follow. The site never mentions a closing time. |
 | Weekly closed day | `closedOn: []` open all week, `[1]` closed on Mondays, `null` not confirmed |
 | Phone, Instagram, Zomato or Swiggy | `phone`, `instagram`, `orderOnline`. Empty means hidden; once filled, they appear beside the directions and in the menu. |
 | Words on the page | `copy` |
@@ -52,7 +51,7 @@ uses `wrangler.toml`; add khaoadda.com to the worker afterwards. `public/_header
 
 | Folder | Contents |
 | --- | --- |
-| `src/content.js` | all words, prices, hours, links |
+| `src/content.js` | all words, opening time, links |
 | `src/page.js`, `src/style.css` | the page, written at build time |
 | `src/live.js`, `src/ui/` | joins page and stage: header, dock, menu, look-around |
 | `src/stage/` | the 3D stage |

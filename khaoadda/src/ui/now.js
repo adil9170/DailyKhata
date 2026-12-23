@@ -1,9 +1,9 @@
-// What time is it at the counter? Opening status and today's real sunrise, both for Mumbai.
+// What time is it at the counter? The opening time and today's real sunrise, both for Mumbai.
 import { clock } from '../clock.js';
 import { site } from '../content.js';
 
 const H = 3600e3;
-const { open, close, closedOn } = site.hours;
+const { open, closedOn } = site.hours;
 
 /** A Date whose UTC fields read as the wall clock in Mumbai (India has no daylight saving). */
 export function mumbai() {
@@ -13,29 +13,23 @@ export function mumbai() {
 
 const span = (min) => {
   const h = Math.floor(min / 60);
-  const m = Math.ceil(min % 60);
+  const m = Math.ceil((min % 60) - 1e-6);
   return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ');
 };
 
+/** Early birds get a countdown. After that the line only says what is always true: when the day starts. */
 export function status(d = mumbai()) {
   const h = d.getUTCHours() + d.getUTCMinutes() / 60;
   const shut = (day) => closedOn?.includes(day % 7);
   const today = d.getUTCDay();
-  if (!shut(today) && h >= open && h < close) {
-    const left = (close - h) * 60;
-    return left <= 45 ? { open: true, text: 'Open now', more: `, closes in ${span(left)}`, brief: `, till ${clock(close)}` } : { open: true, text: `Open now, till ${clock(close)}` };
-  }
-  if (!shut(today) && h < open) {
-    const wait = (open - h) * 60;
-    return wait <= 180 ? { open: false, text: `Opens at ${clock(open)}`, more: `, in ${span(wait)}` } : { open: false, text: `Opens at ${clock(open)}` };
-  }
-  if (shut(today) || shut(today + 1)) {
+  if (shut(today)) {
     let k = 1;
     while (k < 7 && shut(today + k)) k++;
     const name = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][(today + k) % 7];
-    return { open: false, text: `Opens ${k === 1 ? 'tomorrow' : name} at ${clock(open)}` };
+    return { text: `Opens ${k === 1 ? 'tomorrow' : name} at ${clock(open)}` };
   }
-  return { open: false, text: `Opens at ${clock(open)}` };
+  const wait = (open - h) * 60;
+  return wait > 0 && wait <= 180 ? { text: `Opens at ${clock(open)}`, wait: span(wait) } : { text: `Open from ${clock(open)}` };
 }
 
 /** Sunrise in hours, Indian time (NOAA solar equations, good to about a minute). */
@@ -50,18 +44,17 @@ export function sunrise(d = mumbai(), { lat, lng } = site.geo) {
 }
 
 export function keepTime() {
-  const root = document.documentElement;
   const now = document.querySelector('[data-now]');
-  const text = now.querySelector('span');
-  const sun = document.querySelector('[data-sunrise]');
-  sun.innerHTML = `Today the sun <br class="tall"/>is up at ${clock(sunrise(), { full: true, half: false })}`;
-  let last = '';
+  const fact = document.querySelector('[data-sunrise]');
+  const say = (el, html) => { if (el.innerHTML !== html) el.innerHTML = html; };
+  const up = sunrise();
+  const sun = clock(up, { full: true, half: false });
   const tick = () => {
-    const s = status();
-    root.classList.toggle('open', s.open);
-    // the exact countdown needs room: a narrow header shows the short form
-    const html = s.text + (s.more ? `<span class="more">${s.more}</span>` : '') + (s.brief ? `<span class="brief">${s.brief}</span>` : '');
-    if (html !== last) { last = html; text.innerHTML = html; }
+    const { text, wait } = status();
+    say(now, wait ? `${text}<span class="more">, in ${wait}</span>` : text);
+    say(fact, wait
+      ? `<b>We open in ${wait}</b> <span>The sun is up at ${sun}.</span>`
+      : `<b>Sunrise today at ${sun}</b> <span>${up > open ? `Ours is at ${clock(open, { half: false })}.` : site.tagline}</span>`);
   };
   tick();
   setInterval(tick, 15000);

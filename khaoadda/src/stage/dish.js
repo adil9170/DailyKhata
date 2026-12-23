@@ -1,39 +1,32 @@
-// Builds one dish from its Blender export: geometry pack + baked light.
-import {
-  Group, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Matrix3, Matrix4, Mesh, Quaternion,
-  Vector2, Vector3,
-} from 'three';
+// Builds one dish from its Blender export: geometry, colour, and the light of two hours of the day.
+import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix3, Matrix4, Mesh, Quaternion, Sphere, Vector3 } from 'three';
 import { geometry, pack } from './load.js';
-import { measured } from './day.js';
+import { counterLight } from './day.js';
+import { BRONZE, STEEL } from './materials.js';
+import { turned } from './shapes.js';
 
-const BRONZE = { rough: 0.4, low: new Vector3(0.147, 0.053, 0.023), high: new Vector3(0.485, 0.254, 0.112) };
-const STEEL = { rough: 0.22, low: new Vector3(0.74, 0.72, 0.69), high: new Vector3(0.74, 0.72, 0.69) };
-
-export async function dish({ id, x, eye, letters, tex, mats, shared, small, narrow, extra = {} }) {
+export async function dish({ id, x, tex, mats, shared, small, narrow }) {
   const set = {
     id, x, group: new Group(), breads: [],
     uT: { value: 0 },
     uLift: { value: new Vector3(1, 1, 1) },
     uFall: { value: 1 },
-    uEye: { value: new Vector3(x + eye[0], eye[1], eye[2]) },
-    uOrigin: { value: new Vector3(x, 0, 0) },
     uNp: { value: 0 },
+    uEye: { value: new Vector3() },
   };
   set.group.position.x = x;
-  const L = narrow ? 'S' : 'L'; // the lettering comes in two sizes, each in its own file
-  const [head, word] = await Promise.all([pack(id), pack(id + L)]);
+  const L = narrow ? 'S' : 'L'; // the name comes in two sizes, each in its own files
+  const [head, word] = await Promise.all([pack(id, small), pack(id + L, small)]);
   set.times = head.times;
-  set.base = head.base.map((c) => new Vector3(...c));
-  head.times.forEach((h, i) => measured(h, head.base[i]));
-  const scale = head.light;
-  const pair = async (name, half) => {
-    const [l0, l1] = await Promise.all([
-      tex.get(`${id}_${name}_l0`, { half }), tex.get(`${id}_${name}_l1`, { half }),
-    ]);
-    return { l0, l1, ls: scale[`${id}_${name}`], set };
+  set.base = head.times.map((h) => counterLight(h, new Vector3()));
+  set.uEye.value.set(x + head.eye[0], head.eye[1], head.eye[2]);
+  const around = small ? 96 : 176;
+  const pair = async (name, half, light = true) => {
+    const [l0, l1] = await Promise.all([0, 1].map((i) => tex.get(`${id}_${name}_l${i}`, { light, half })));
+    return { l0, l1, ls: head.light[`${id}_${name}`], set };
   };
-  const add = (m, material) => {
-    const mesh = new Mesh(geometry(m), material);
+  const add = (m, material, g = geometry(m)) => {
+    const mesh = new Mesh(g, material);
     mesh.name = m.name;
     if (m.matrix) {
       mesh.matrix.fromArray(m.matrix);
@@ -42,66 +35,76 @@ export async function dish({ id, x, eye, letters, tex, mats, shared, small, narr
     set.group.add(mesh);
     return mesh;
   };
-  const jobs = [...head.m, ...word.m].map(async (m) => {
-    switch (m.kind) {
-      case 'metal': {
-        const look = m.name === 'plate' ? BRONZE : STEEL;
-        const np = m.name === 'plate' && extra.empty ? await tex.get(`${id}_plate_np`) : null;
-        return add(m, mats.metal({ ...(await pair(m.name)), ...look, np, uNp: np ? set.uNp : undefined }));
-      }
-      case 'bread': {
-        const [light, look] = await Promise.all([pair(m.name, true), shared.bread(m.map)]);
-        const rot = new Matrix3().setFromMatrix4(new Matrix4().makeRotationFromQuaternion(new Quaternion(m.pose[4], m.pose[5], m.pose[6], m.pose[3])));
-        const mesh = add(m, mats.bread({ ...light, ...look, rot }));
-        mesh.userData.pose = m.pose;
-        set.breads.push(mesh);
-        return mesh;
-      }
-      case 'gravy': {
-        const [light, look] = await Promise.all([pair('gravy', true), shared.gravy(m.map)]);
-        return add(m, mats.gravy({ ...light, ...look }));
-      }
-      case 'chick': return add(m, mats.chick({ ...(await shared.chick()), ls: m.ls, set }));
-      case 'leaf': set.leaves = add(m, mats.leaf({ ls: m.ls, set })); return set.leaves;
-      case 'vert': return add(m, mats.vertex({ ls: m.ls, set, rough: m.mat === 'onion' ? 0.2 : 0.5, spec: m.mat === 'onion' ? 1.1 : 0.4 }));
-      case 'lemon': return add(m, mats.lemon({ ...(await pair('lemon')), alb: await shared.lemon() }));
-      case 'grain': if (!set.grain || m.name === (small ? 'grainS' : 'grain')) set.grain = geometry(m); return null;
-      case 'rice': set.rice = m; return null;
-      case 'letters': {
-        const mesh = add(m, mats.letters(await pair(`let${L}`)));
-        // two slim posts carry the word
-        const h = letters.h * (narrow ? 0.68 : 1) * 0.74;
-        const post = new LatheGeometry([[0.058, 0], [0.057, 0.009], [0.017, 0.011], [0.017, h]].map(([r, z]) => new Vector2(r, z)), 20).rotateX(Math.PI / 2);
-        for (const k of [-0.36, 0.33]) {
-          const p = new Mesh(post, mats.post());
-          p.position.set(k * m.width, letters.y + 0.1, 0);
-          set.group.add(p);
-        }
-        return mesh;
-      }
-      case 'anim': set.frames = m.attrs.pose.array; set.frameCount = m.count / m.objects; return null;
-      default: return null;
-    }
-  });
-  const [s0, s1, n0] = await Promise.all([
-    tex.get(`${id}_table${L}_l0`), tex.get(`${id}_table${L}_l1`),
-    extra.empty ? tex.get(`${id}_table${L}_np`) : null, ...jobs,
+
+  const grains = {};
+  const kinds = {
+    async metal(m) {
+      const plate = m.name === 'plate';
+      const np = plate && id === 'p' ? await tex.get('p_plate_np') : null; // the bare plate, before the puri land
+      const origin = new Vector3(x + m.matrix[12], m.matrix[13], m.matrix[14]);
+      return add(m, mats.metal({ ...(await pair(m.name, false, false)), ...(plate ? BRONZE : STEEL), origin, np, uNp: np ? set.uNp : undefined }), turned(m.rows, around));
+    },
+    /** What stands ready on the wall is only passed by: one hour of light is enough for it. */
+    async props(m) {
+      const { base, eye, scale } = head.props;
+      const l = await tex.get(`${id}_props`, { half: true });
+      const own = { uT: { value: 0 }, uLift: { value: new Vector3() }, uEye: { value: new Vector3(x + eye[0], eye[1], eye[2]) } };
+      set.follow = (open) => own.uLift.value.set(open.x / base[0], open.y / base[1], open.z / base[2]);
+      m.at.forEach((at, i) => {
+        const mesh = add({ name: `${m.name}${i}` }, mats.metal({ l0: l, l1: l, ls: scale, set: own, ...STEEL, origin: new Vector3(x + at[0], at[1], at[2]) }), turned(m.rows, small ? 48 : 80, i, m.at.length));
+        mesh.position.set(...at);
+      });
+    },
+    async bread(m) {
+      const [light, look] = await Promise.all([pair(m.name, true), shared.bread(m.map)]);
+      const q = new Quaternion(m.pose[4], m.pose[5], m.pose[6], m.pose[3]); // Blender puts w first
+      const mesh = add(m, mats.bread({ ...light, ...look, rot: new Matrix3().setFromMatrix4(new Matrix4().makeRotationFromQuaternion(q)) }));
+      mesh.userData.rest = { at: mesh.position.clone(), turn: mesh.quaternion.clone() };
+      set.breads[+m.name.slice(5)] = mesh;
+    },
+    async gravy(m) { const [light, look] = await Promise.all([pair('gravy', true), shared.gravy(m.map)]); add(m, mats.gravy({ ...light, ...look })); },
+    async garnish(m) { const [light, alb] = await Promise.all([pair('garnish', true), shared.garnish()]); add(m, mats.garnish({ ...light, alb })); },
+    async chick(m) { add(m, mats.chick({ ...(await shared.chick()), ls: m.ls, set })); },
+    leaf(m) { set.leaves = add(m, mats.leaf({ ls: m.ls, set })); },
+    vert(m) { add(m, mats.vertex({ ls: m.ls, set })); },
+    grain(m) { grains[m.name] = geometry(m); },
+    rice(m) { set.rice = m; },
+    anim(m) { set.fall = m; },
+    async name(m) { set.name = add(m, mats.name(await pair(`name${L}`))); set.width = m.width; },
+  };
+  const [floor, ledge] = await Promise.all([
+    tex.get(`${id}_floor${L}`, { light: true, half: true, mips: false }), tex.get(`${id}_ledge${L}`, { light: true, mips: false }),
+    ...[...head.m, ...word.m].map((m) => kinds[m.kind]?.(m)),
   ]);
-  set.shadow = { a: s0, b: s1, n: n0, scale: scale[`${id}_table${L}`] };
+
+  // the shadows this dish leaves on the counter, for several hours, one above the other in a single picture
+  const [scale, tiles] = head.light[`${id}_floor${L}`];
+  const [x0, y0, x1, y1] = head.region;
+  set.floor = { map: floor, steps: head.steps, scale, tiles, corner: [x + x0, y0, 1 / (x1 - x0), 1 / (y1 - y0)] };
+  set.ledge = { map: ledge, corner: [x + head.ledge.x[0], 1 / (head.ledge.x[1] - head.ledge.x[0])] };
+  set.profile = head.ledge;
 
   if (set.rice) {
-    const g = new InstancedBufferGeometry();
-    for (const k in set.grain.attributes) g.setAttribute(k, set.grain.attributes[k]);
-    g.setIndex(set.grain.index);
+    // one grain, thousands of times over. While the plate is still on its way in or out, a simpler grain does
+    const each = {};
     for (const k in set.rice.attrs) {
       const { array, size, norm } = set.rice.attrs[k];
-      g.setAttribute(k, new InstancedBufferAttribute(array, size, norm));
+      each[k] = new InstancedBufferAttribute(array, size, norm);
     }
-    g.instanceCount = set.rice.count;
-    const mesh = new Mesh(g, mats.rice({ ls: set.rice.ls, set }));
-    mesh.name = 'rice';
-    set.group.add(mesh);
+    const heap = (grain) => {
+      const g = new InstancedBufferGeometry();
+      for (const k in grain.attributes) g.setAttribute(k, grain.attributes[k]);
+      g.setIndex(grain.index);
+      for (const k in each) g.setAttribute(k, each[k]);
+      g.instanceCount = set.rice.count;
+      g.boundingSphere = new Sphere(new Vector3(-0.5, 0, 0.15), 1.4);
+      return g;
+    };
+    const far = heap(grains.grainS); const close = small ? far : heap(grains.grain);
+    const mesh = add({ name: 'rice' }, mats.rice({ ls: set.rice.ls, span: set.rice.span, half: head.grain, set }), close);
+    set.detail = (yes) => { mesh.geometry = yes ? close : far; };
   }
-  set.group.traverse((o) => { o.frustumCulled = false; o.matrixAutoUpdate = o === set.group || set.breads.includes(o); if (!o.matrixAutoUpdate) o.updateMatrix(); });
+  const moving = id === 'p' ? set.breads : [];
+  set.group.traverse((o) => { o.frustumCulled = false; o.matrixAutoUpdate = o === set.group || moving.includes(o); if (!o.matrixAutoUpdate) o.updateMatrix(); });
   return set;
 }

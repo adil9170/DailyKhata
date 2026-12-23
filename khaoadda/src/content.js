@@ -1,11 +1,10 @@
-// Everything a visitor reads or acts on. Change prices, hours, address or links here and
+// Everything a visitor reads or acts on. Change the opening time, address or links here and
 // nowhere else: the page, the menu, the search data and the QR code are all built from it.
 import { clock } from './clock.js';
 
-// Opening hours on a 24-hour clock, Indian time. Half hours work too: 5.5 is 5:30 AM.
-// Every sentence below that mentions the opening time follows this line.
+// Opening time on a 24-hour clock, Indian time. Half hours work too: 5.5 is 5:30 AM.
+// Every sentence that mentions it follows this line. The site does not say when the day ends.
 const open = 6;
-const close = 18;
 const from = clock(open);
 
 export const site = {
@@ -18,7 +17,7 @@ export const site = {
 
   // closedOn: [] = open all week, [1] = closed on Mondays (0 Sunday ... 6 Saturday),
   // null = not confirmed yet, so nothing on the page or in search claims particular days.
-  hours: { open, close, closedOn: null },
+  hours: { open, closedOn: null },
 
   order: 'Order at the counter',
 
@@ -42,7 +41,6 @@ export const site = {
   orderOnline: [], // [{ name: 'Zomato', url: 'https://…' }]
 };
 
-// price: a number in rupees, for example 120. null hides the price until you add one.
 export const menu = [
   {
     id: 'bhature',
@@ -50,7 +48,6 @@ export const menu = [
     en: 'Chole Bhature',
     count: { hi: '२ भटूरे', en: '2 bhature' },
     line: 'Two big bhature, garma garam chole, onion and lemon. Our number one.',
-    price: null,
   },
   {
     id: 'puri',
@@ -58,7 +55,6 @@ export const menu = [
     en: 'Chole Puri',
     count: { hi: '५ पूरी', en: '5 puri' },
     line: 'Five small puri, same chole. The lighter cousin.',
-    price: null,
   },
   {
     id: 'rice',
@@ -66,7 +62,6 @@ export const menu = [
     en: 'Chole Rice',
     count: null,
     line: 'Rice on one side, chole on the other. The one you eat with a spoon.',
-    price: null,
   },
 ];
 
@@ -77,6 +72,6 @@ export const copy = {
     lead: 'Wadala is still asleep. One orange counter isn’t. The kadhai is already hot.',
   },
   find: { title: ['Find the', 'orange counter.'], lead: 'By Wadala station, on the west side.' },
-  end: { title: `Sun’s down. See you at ${clock(open, { half: false })}.`, lead: 'Adda #1. Many more on the way.' },
+  end: { title: 'Sun’s down. See you at sunrise.', lead: 'Adda #1. Many more on the way.' },
   sheet: 'One chole, three ways.',
 };

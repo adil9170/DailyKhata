@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter,
-  ClampToEdgeWrapping, RepeatWrapping, SRGBColorSpace, NoColorSpace, Texture,
+  ClampToEdgeWrapping, RedFormat, RepeatWrapping, SRGBColorSpace, NoColorSpace, Texture,
 } from 'three';
 import Unpack from './unpack.worker.js?worker&inline';
 
@@ -36,7 +36,7 @@ let worker;
 let next = 0;
 const waiting = new Map();
 
-export function pack(name) {
+export function pack(name, small) {
   if (!worker) {
     worker = new Unpack();
     worker.onmessage = ({ data }) => {
@@ -49,7 +49,7 @@ export function pack(name) {
   return new Promise((done, fail) => {
     const id = next++;
     waiting.set(id, { done, fail });
-    file(`${name}.bin`, 'arrayBuffer').then((data) => worker.postMessage({ id, data }, [data]), fail);
+    file(`${name}.bin`, 'arrayBuffer').then((data) => worker.postMessage({ id, data, small }, [data]), fail);
   });
 }
 
@@ -63,6 +63,15 @@ export function geometry(m) {
   return g;
 }
 
+async function quarter(image) {
+  const w = Math.max(1, image.width >> 2), h = Math.max(1, image.height >> 2);
+  const small = await createImageBitmap(image, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  if (small.width === w) return small;
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); // a browser that can't resize on the way
+  c.getContext('2d').drawImage(image, 0, 0, w, h);
+  return c;
+}
+
 /** Images are decoded off-thread, then uploaded one per frame by the stage. */
 export class Textures {
   constructor(renderer, small) {
@@ -73,9 +82,29 @@ export class Textures {
     this.aniso = Math.min(small ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
   }
 
-  /** half: a half-size version exists for phones. */
-  async get(name, { srgb = true, half = false, repeat = false, aniso = false, mips = true } = {}) {
+  /**
+   * half: a half-size version exists for phones.
+   * light: baked light. Shadows need every pixel of its strength, but nobody can see fine detail in its colour. So the
+   * card keeps one byte per pixel (the red part) and a quarter-size picture of the colour, `tint`: less than a third of
+   * the memory, and that much less to send while the page is scrolling. `lit()` in glsl.js puts the two together again.
+   * (Not for metal: a thin polished lip is all colour.)
+   */
+  async get(name, { half = false, light = false, ...how } = {}) {
     const image = await createImageBitmap(await file(`${name}${half && this.small ? '.m' : ''}.webp`, 'blob'), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const all = [];
+    const t = this.texture(image, how);
+    if (light) {
+      t.format = RedFormat;
+      t.colorSpace = NoColorSpace;
+      all.push(t.tint = this.texture(await quarter(image), how));
+    }
+    all.push(t);
+    for (const { image: { width, height }, format, generateMipmaps } of all) this.bytes += width * height * (format === RedFormat ? 1 : 4) * (generateMipmaps ? 4 / 3 : 1);
+    await new Promise((ok) => this.queue.push({ all, ok }));
+    return t;
+  }
+
+  texture(image, { srgb = true, repeat = false, aniso = false, mips = true }) {
     const t = new Texture(image);
     t.flipY = false;
     t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
@@ -85,8 +114,6 @@ export class Textures {
     t.wrapS = t.wrapT = repeat ? RepeatWrapping : ClampToEdgeWrapping;
     if (aniso) t.anisotropy = this.aniso;
     t.needsUpdate = true;
-    this.bytes += image.width * image.height * 4 * (mips ? 4 / 3 : 1);
-    await new Promise((ok) => this.queue.push({ t, ok }));
     return t;
   }
 
@@ -94,8 +121,7 @@ export class Textures {
   step() {
     const job = this.queue.shift();
     if (!job) return false;
-    this.renderer.initTexture(job.t);
-    job.t.image.close?.();
+    for (const t of job.all) { this.renderer.initTexture(t); t.image.close?.(); }
     job.ok();
     return true;
   }

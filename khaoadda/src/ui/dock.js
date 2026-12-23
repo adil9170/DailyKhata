@@ -13,10 +13,13 @@ export function dock({ hours, seek, go }) {
   const sun = el.querySelector('.sun');
   const past = el.querySelector('.past');
   const time = el.querySelector('[data-time]');
+  const name = el.querySelector('[data-name]');
+  const beads = [...el.querySelectorAll('.bead')].map((n) => ({ n, p: +n.dataset.p, done: false }));
   const range = el.querySelector('[data-scrub]');
-  const small = document.querySelector('.logo .mark-sun');
+  const small = document.querySelectorAll('.logo .mark-sun');
   const { cx, cy, r, from, to } = LOGO.arc;
   let held = false;
+  let aim = 0; // where the hand has moved the sun
   let last = -1;
 
   const list = Object.entries(BEATS);
@@ -27,9 +30,12 @@ export function dock({ hours, seek, go }) {
     return (lo + hi) / 2;
   };
 
-  range.addEventListener('pointerdown', () => { held = true; });
-  for (const e of ['pointerup', 'pointercancel', 'blur', 'change']) range.addEventListener(e, () => { held = false; });
-  range.addEventListener('input', () => seek(toScroll(range.value / 1000)));
+  const hold = (on) => { held = on; el.classList.toggle('held', on); };
+  range.addEventListener('pointerdown', () => { aim = state.s; hold(true); });
+  for (const e of ['pointerup', 'pointercancel', 'blur']) range.addEventListener(e, () => hold(false));
+  range.addEventListener('input', () => { aim = toScroll(range.value / 1000); seek(aim); });
+  // let go of the sun and the day settles on the nearest chapter, never on an empty moment in between
+  range.addEventListener('change', () => { hold(false); go(at(toScroll(range.value / 1000))); });
   range.addEventListener('keydown', (e) => {
     const step = { ArrowRight: 1, ArrowUp: 1, PageDown: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: -1 }[e.key];
     const i = list.findIndex(([id]) => id === at(state.s));
@@ -48,12 +54,17 @@ export function dock({ hours, seek, go }) {
     last = key;
     const a = (149.25 - p * 118.5) * D;
     const x = 74 + 52 * Math.cos(a); const y = 74.8 - 52 * Math.sin(a);
-    sun.style.transform = `translate(${(x - 29.3).toFixed(2)}px, ${(y - 48.2).toFixed(2)}px)`;
-    past.style.strokeDasharray = `${p.toFixed(4)} 1`;
+    sun.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+    for (const b of beads) { const done = p >= b.p - 0.004; if (done !== b.done) { b.done = done; b.n.classList.toggle('done', done); } }
+    past.style.strokeDasharray = `${p.toFixed(4)} 2`; // 2: longer than the arc, or a dot would show at its far end
     const b = (from + (to - from) * p) * D;
-    small.setAttribute('cx', (cx + r * Math.cos(b)).toFixed(1)); small.setAttribute('cy', (cy - r * Math.sin(b)).toFixed(1));
-    const text = clock(Math.round(hour * 12) / 12, { full: true });
-    if (time.textContent !== text) { time.textContent = text; range.setAttribute('aria-valuetext', `${text}, ${NAMES[at(s)]}`); }
+    for (const dot of small) { dot.setAttribute('cx', (cx + r * Math.cos(b)).toFixed(1)); dot.setAttribute('cy', (cy - r * Math.sin(b)).toFixed(1)); }
+    // the story's own time of day; the last chapter is simply sunset, so that nobody reads an hour there as closing time
+    const late = p > 0.97;
+    const text = late ? NAMES.end : clock(Math.round(hour * 12) / 12, { full: true });
+    if (time.textContent !== text) { time.textContent = text; range.setAttribute('aria-valuetext', late ? text : `${text}, ${NAMES[at(s)]}`); }
+    const here = NAMES[at(held ? aim : s)]; // the chapter it will settle on when let go
+    if (name.textContent !== here) name.textContent = here;
     if (!held) range.value = p * 1000;
   };
 }
