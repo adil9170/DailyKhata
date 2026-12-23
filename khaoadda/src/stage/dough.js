@@ -51,7 +51,7 @@ export async function dough({ tex, mats, shared, small }) {
   for (const m of [shadow, word]) { m.frustumCulled = false; m.matrixAutoUpdate = false; group.add(m); }
 
   return {
-    group, loose: true,
+    group, loose: true, ink: [x0, y0, x1, y1],
     /**
      * Where it lies. Letters on a table lean and squat when you look at them from an angle, so these are laid out through the resting camera,
      * like the words on a road: from there they read as if set on the page, from `left` to `right`, with their heads at `top` (page pixels).

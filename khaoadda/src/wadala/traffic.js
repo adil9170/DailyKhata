@@ -23,7 +23,7 @@ const FRAGMENT = /* glsl */ `
   in vec3 vP, vN, vC; in float vA, vO; flat in int vM; flat in float vBase; uniform float uHead;
   void main() {
     if (vA < .5 && hash(gl_FragCoord.xy) > vA * 2.) discard;
-    vec3 n = normalize(vN), V = normalize(cameraPosition - vP), c = lin(vC); float s = sunlit(vP, n), nl = max(dot(n, uSunDir), 0.), open = clamp(vO, 0., 1.); vec3 L = ambient(n, open) + uSunCol * nl * s, o = c * L * .3183 + c * lamplight(vP, n);
+    vec3 n = normalize(vN), V = normalize(cameraPosition - vP), c = lin(vC); float s = sunlit(vP, n), nl = max(dot(n, uSunDir), 0.), open = clamp(vO, 0., 1.); vec3 L = ambient(n, open) + uSunCol * nl * s, o = c * (L + lamplight(vP, n)) * .3183;
     float f0 = vM == 1 ? .10 : vM == 2 ? .05 : vM == 5 ? .35 : 0.; if (f0 > 0.) { vec3 r = reflect(-V, n); float f = f0 + (1. - f0) * pow(1. - max(dot(n, V), 0.), 5.); vec3 m = r.z > 0. ? mix(hazeAt(r), uHigh, 1. - exp(-r.z * 3.1)) : uBounce * .4; o += (m * open + uSunCol * s * pow(max(dot(r, uSunDir), 0.), 160.) * 4.) * f; }
     if (vM == 3) o += vec3(1., .86, .62) * uHead; if (vM == 4) o += vec3(.9, .05, .02) * uHead * .6; if (vM == 1) o += vec3(1., .74, .42) * uHead * .06;
     O = done(o, vP);
@@ -44,8 +44,12 @@ export function traffic({ part, way, routes, make, add, small }) {
   rail.forEach((w, i) => { const sense = i % 2 ? -1 : 1; const every = w.length / (small ? 2 : 3); for (let k = 0; k * every < w.length - 100; k++) for (let c = 0; c < N; c++) put(c === 0 || c === N - 1 ? 'cab' : 'coach', { w, s: k * every + i * 260 - sense * c * COACH, v: sense * (i % 2 ? 13 : 11), flip: c === N - 1, long: 7.2, tint: [1, 1, 1] }); });
   (ways.park ?? []).slice(0, small ? 2 : 4).forEach((w, i) => { const n = Math.min(12, Math.floor(w.length / COACH) - 2); const s0 = w.length * 0.5 - (n * COACH) / 2; for (let c = 0; c < n; c++) put(c === 0 || c === n - 1 ? 'cab' : 'coach', { w, s: s0 + c * COACH, v: 0, flip: c === 0, long: 7.2, tint: i % 3 ? [1, 1, 1] : [0.86, 0.80, 0.72] }); });
   (ways.mono ?? []).forEach((w, i) => { const sense = i ? -1 : 1; for (let k = 0; k < (small ? 2 : 3); k++) for (let c = 0; c < 4; c++) put(c === 0 || c === 3 ? 'nose' : 'pod', { w, s: k * (w.length / 3) + i * 400 + 200 - sense * c * 10.9, v: sense * 9, flip: c === 3, long: 3.4, tint: [1, 1, 1], floor: 0.2 }); });
+  // A road that ends on another one ends at the lights: whoever is on it waits for green, instead of vanishing at the crossing.
+  const crosses = (w) => { const e = w.spot(w.length, [0, 0, 0]); const q = [0, 0, 0]; return ways.road.some((v) => { if (v !== w) for (let s = 45; s < v.length - 45; s += 3) { v.spot(s, q); if (Math.hypot(q[0] - e[0], q[1] - e[1]) < 8) return true; } return false; }); };
+  const wait = dice(3); const QUEUE = ['taxi', 'white', 'bike', 'van', 'taxi', 'silver', 'taxi', 'bus', 'white', 'red'];
   // the road: drive on the left, keep your distance
   (ways.road ?? []).forEach((w, i) => {
+    if (i > 1 && crosses(w)) { w.lanes.forEach((side, l) => { let s = w.length - 17; for (let k = 0; k < 5; k++) { const kind = QUEUE[(k * 2 + l * 5 + (k > 2)) % QUEUE.length]; const long = kind === 'bus' ? 10 : kind === 'bike' ? 2.4 : 4.4; s -= long / 2; put(kind, { w, s, v: 0, side, long: kind === 'bus' ? 3.4 : 1.4, tint: [0.9 + wait() * 0.2, 0.9 + wait() * 0.2, 0.9 + wait() * 0.2] }); s -= long / 2 + 1.5 + wait() * 1.6; } }); return; }
     const both = i < 2; let s = r() * 20; const lanes = both ? [-2.6, 2.6] : w.lanes;
     lanes.forEach((side, l) => { for (s = r() * 30; s < w.length; s += (13 + r() * 46) * (small ? 1.7 : 1)) { const q = r(); const kind = q < 0.30 ? 'taxi' : q < 0.48 ? 'white' : q < 0.60 ? 'silver' : q < 0.67 ? 'red' : q < 0.74 ? 'van' : q < 0.82 ? 'bus' : 'bike'; const sense = both && l === 0 ? -1 : 1;
       put(kind, { w, s, v: sense * (kind === 'bus' ? 7.4 : 8.2) * (0.96 + 0.08 * l), side: side + (kind === 'bike' ? 0.5 : 0), long: kind === 'bus' ? 3.4 : 1.4, tint: kind === 'white' || kind === 'silver' ? [0.8 + r() * 0.35, 0.8 + r() * 0.3, 0.78 + r() * 0.3] : [1, 1, 1] }); if (kind === 'bus') s += 9; } });
@@ -86,7 +90,7 @@ export function traffic({ part, way, routes, make, add, small }) {
       for (const q of f.items) {
         const L = q.w.length; let s = q.s + q.v * t; s -= Math.floor(s / L) * L; q.w.spot(s, a); const d = Math.hypot(a[0] - eye.x, a[1] - eye.y, a[2] - eye.z); if (d > reach) continue; ball.center.set(a[0], a[1], a[2]); if (!view.intersectsSphere(ball)) continue;
         q.w.spot(s - q.long, a); q.w.spot(s + q.long, b); const dx = b[0] - a[0]; const dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; const side = q.side ?? 0; const back = q.v < 0 !== !!q.flip;
-        const x = (a[0] + b[0]) / 2 + (dy / l) * side; const y = (a[1] + b[1]) / 2 - (dx / l) * side; const z = (a[2] + b[2]) / 2; const w = Math.atan2(dy, dx) + (back ? Math.PI : 0); const fade = Math.min(1, Math.max(0, Math.min(s, L - s) / 14 - 0.3));
+        const x = (a[0] + b[0]) / 2 + (dy / l) * side; const y = (a[1] + b[1]) / 2 - (dx / l) * side; const z = (a[2] + b[2]) / 2; const w = Math.atan2(dy, dx) + (back ? Math.PI : 0); const fade = q.v ? Math.min(1, Math.max(0, Math.min(s, L - s) / 14 - 0.3)) : 1;
         write(d < f.reach ? f.near : f.far, x, y, z, w, q, fade); if (d < f.shade) write(f.cast, x, y, z, w, q, fade);
       }
       for (const set of [f.near, f.far, f.cast]) { set.g.instanceCount = set.n; for (const k of ['at', 'tint']) { set[k].clearUpdateRanges(); set[k].addUpdateRange(0, set.n * 4); set[k].needsUpdate = true; } }

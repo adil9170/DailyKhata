@@ -19,6 +19,7 @@ uniform vec3 uHazeB;    // haze towards the sun
 uniform vec3 uMid;      // sky above the haze
 uniform vec3 uTop;      // sky overhead, as seen
 uniform vec4 uHalo;     // sunrise: where the air glows, and how much
+uniform vec3 uDawn;     // and in which colour
 uniform vec2 uHaze;     // start, density
 uniform vec2 uLens;     // focus distance, blur far behind it (1 = the most the lens pass can do)
 uniform vec3 uExp;
@@ -86,7 +87,7 @@ vec3 backdrop(vec3 d) {
   c = mix(c, uHazeB * 1.06, .55 * pow(max(dot(d, uSun), 0.), 26.));
   if (uHalo.w > 0.) {
     float a = acos(clamp(dot(d, uHalo.xyz), -1., 1.));
-    c = mix(c, vec3(1.22, 1.03, .62) / uExp, uHalo.w * exp(-a * a * 7.5));
+    c = mix(c, uDawn / uExp, uHalo.w * exp(-a * a * 7.5));
   }
   return c;
 }

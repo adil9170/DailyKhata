@@ -162,6 +162,8 @@ for r in ground_roads:
             for s in np.arange(8, o.length, 27.):
                 c, a = along(o, s)
                 if Z.contains(Point(c)) and not car.contains(Point(c)) and not COURT.buffer(1.5).contains(Point(c)) and not station.buffer(2).contains(Point(c)) and not foot_u.contains(Point(c)): lamps.append((*c, .16, a - math.pi / 2, 9.))
+for a, b in [(v, 25.1) for v in (-54, -31, -8, 15, 38, 61)] + [(v, -13.7) for v in (-52, -30, -8.5)]:                      # and by hand round the shop, on the far pavements of R.A.K. Road and of the station lane
+    c = spot(a, b); w = BX * (-1 if b > 0 else 1); lamps.append((*c, .16, math.atan2(w[1], w[0]), 9. if b > 0 else 7.))
 V, N_, C, U, F = M.arrays(); print('landmarks', len(V), 'points', len(F), 'triangles', 'lamps', len(lamps), 'wires', len(WR), sum(map(len, WR)))
 if __name__ == '__main__':
     import bpy

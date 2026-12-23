@@ -5,6 +5,7 @@ import { counterLight } from './day.js';
 import { BRONZE, STEEL } from './materials.js';
 import { turned } from './shapes.js';
 import open from './open.json';
+import { spoon } from './spoon.js';
 
 export async function dish({ id, x, tex, mats, shared, small }) {
   const set = {
@@ -99,6 +100,7 @@ export async function dish({ id, x, tex, mats, shared, small }) {
     const mesh = add({ name: 'rice' }, mats.rice({ ls: set.rice.ls, span: set.rice.span, half: head.grain, set }), close);
     set.detail = (yes) => { mesh.geometry = yes ? close : far; };
   }
+  if (id === 'r') set.group.add(...await spoon({ tex, mats, small }));
   const moving = id === 'p' ? set.breads : [];
   set.group.traverse((o) => { o.frustumCulled = false; o.matrixAutoUpdate = o === set.group || moving.includes(o); if (!o.matrixAutoUpdate) o.updateMatrix(); });
   return set;

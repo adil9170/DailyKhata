@@ -9,13 +9,13 @@ export const place = (a, b, z = 0) => [a * ROW[0] - b * ROW[1], a * ROW[1] + b *
 const TURN = `const mat2 ROW = mat2(${ROW[0]}, ${ROW[1]}, -${ROW[1]}, ${ROW[0]});`;
 
 const VERTEX = /* glsl */ `
-  in vec4 color, day; in vec4 id; in vec2 uv; out vec3 vP, vL, vN, vC, vDay; out float vLamp; out vec2 vUv; flat out int vM; ${TURN}
-  void main() { vL = position; vP = vec3(ROW * position.xy, position.z); vN = vec3(ROW * normal.xy, normal.z); vC = color.rgb; vLamp = color.a; vDay = day.rgb; vUv = uv; vM = int(id.x + .5); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`;
+  in vec4 color, day; in vec4 id; in vec2 uv; out vec3 vP, vL, vN, vC, vDay; out float vLamp, vDepth; out vec2 vUv; flat out int vM; ${TURN}
+  void main() { vL = position; vP = vec3(ROW * position.xy, position.z); vN = vec3(ROW * normal.xy, normal.z); vC = color.rgb; vLamp = color.a; vDay = day.rgb; vDepth = day.a; vUv = uv; vM = int(id.x + .5); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`;
 
 const FRAGMENT = /* glsl */ `
-  in vec3 vP, vL, vN, vC, vDay; in float vLamp; in vec2 vUv; flat in int vM; uniform sampler2D tSign; uniform float uLamps; uniform vec3 uShade; ${TURN}
+  in vec3 vP, vL, vN, vC, vDay; in float vLamp, vDepth; in vec2 vUv; flat in int vM; uniform sampler2D tSign; uniform float uLamps; uniform vec3 uShade; ${TURN}
   void main() {
-    vec3 n = normalize(vN), V = normalize(cameraPosition - vP), c = lin(vC), day = vDay * vDay * 1.2 * uShade; float lamp = vLamp * vLamp * 3.;
+    vec3 n = normalize(vN), V = normalize(cameraPosition - vP), c = lin(vC), day = vDay * vDay * 1.2 * uShade; float lamp = vLamp * vLamp * 3.; if (vM == 7) day *= 1. + vec3(2.5, 2.3, 2.0) * uDusk;   // after dark a whole street of lamps and windows lights the paving, not only the sky
     float gloss = 0., f0 = .04, through = 0.; vec2 w = fwidth(vL.xy);
     if (vM == 9) { c = texture(tSign, vUv).rgb; f0 = .05; gloss = .5; }
     else if (vM == 7) {                                                       // paving blocks, laid like bricks, walked on for years
@@ -30,12 +30,28 @@ const FRAGMENT = /* glsl */ `
     if (through > 0. && nl < 0.) o += c * c * 1.5 * sunl * -nl * sunlit(vP - n * .05, -n) * through;                                 // canvas glows when the sun is behind it
     if (gloss > 0.) { vec3 r = reflect(-V, n); float f = f0 + (1. - f0) * pow(1. - max(dot(n, V), 0.), 5.) * gloss; vec3 m = r.z > 0. ? mix(hazeAt(r), uHigh, 1. - exp(-r.z * 3.1)) : uBounce * .4; float seen = clamp(lum(day) * 5.5, 0., 1.); o += m * f * seen * gloss + uSunCol * f * s * pow(max(dot(r, uSunDir), 0.), mix(60., 260., gloss)) * 5. + vec3(1., .62, .3) * f * lamp * uLamps * .5; }
     if (vM == 10) o += vec3(1., .60, .24) * (.25 + 7. * uLamps); if (vM == 3) o += vec3(.5, .45, .35) * lum(day) * 2.;
-    O = done(o, vP);
+    O = done(o, vP); O.rgb = slide(O.rgb, vP, vDepth);
   }`;
 
-export function shop({ part, make, shell, add, sign, badge }) {
+/** Places of the bulbs: strings to the tree and to the pillar, a row along the canvas, five over the sign. The same as in blender/shop.py. */
+const STRINGS = [[[-3.6, 0.2, 4.5], [-15.4, -0.5, 5.2], 0.9, 13], [[-3.6, 6.2, 4.5], [-13.3, 10.45, 7.3], 0.75, 11]];
+function bulbs() {
+  const out = []; const put = (a, b, z, r) => out.push(...place(a, b, z), r);
+  for (const [p, q, sag, n] of STRINGS) for (let i = 0; i < n; i++) { const t = (2 * i + 1) / (2 * n); put(...[0, 1, 2].map((k) => p[k] + (q[k] - p[k]) * t - (k === 2 ? sag * 4 * t * (1 - t) + 0.09 : 0)), 1); }
+  for (let i = 0; i < 17; i++) put(-6.38, -0.25 + 8.37 * ((i + 0.5) / 17), 2.22, 0.62);
+  for (let i = 0; i < 11; i++) put(1.0 - 7.23 * ((i + 0.5) / 11), 8.22, 2.22, 0.62);
+  for (let i = 0; i < 5; i++) put(-4.36, 0.6 + 1.275 * i, 4.43, 0.8);
+  return new Float32Array(out);
+}
+
+export function shop({ part, make, dark, shell, add, sign, badge }) {
   const uLamps = { value: 0.45 }; const uShade = { value: null };
-  add(geometry(part), make(VERTEX, FRAGMENT, { tSign: { value: sign }, uLamps, uShade }), shell);
+  add(geometry(part), make(VERTEX, FRAGMENT, { tSign: { value: sign }, uLamps, uShade }), shell).userData.behind = dark(`in vec4 day; out float vDepth; ${TURN} void main() { vDepth = day.a; gl_Position = projectionMatrix * viewMatrix * vec4(ROW * position.xy, position.z, 1.); }`, { side: DoubleSide, fragmentShader: 'precision highp float; in float vDepth; out vec4 O; void main() { if (vDepth > .25) discard; O = vec4(1.); }' });
+
+  // every bulb has its halo: small and warm, a little larger on a hazy day than it is
+  const h = new InstancedBufferGeometry(); h.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); h.setAttribute('normal', new BufferAttribute(new Float32Array(16), 4)); h.setIndex([0, 1, 2, 0, 2, 3]); const all = bulbs(); h.setAttribute('at', new InstancedBufferAttribute(all, 4)); h.instanceCount = all.length / 4;
+  add(h, make(`in vec4 at; out vec2 vQ; out vec3 vP; out float vA; uniform float uDusk, uTime; void main() { vP = at.xyz; vec4 p = viewMatrix * vec4(at.xyz, 1.); float d = -p.z; p.xy += position.xy * (.20 + d * .0042) * at.w * 1.35; p.z += .12; vQ = position.xy; vA = at.w * (.93 + .07 * sin(uTime * 1.7 + at.x * 9. + at.y * 5.)); gl_Position = uDusk < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix * p; }`,
+    'in vec2 vQ; in vec3 vP; in float vA; void main() { float d = length(vQ), a = pow(max(1. - d, 0.), 3.2) * .62 + smoothstep(.20, .06, d) * .55; O = vec4(vec3(1., .56, .20) * a * vA * uDusk * exp(-thick(vP)), 0.); }', {}, { transparent: true, depthWrite: false, premultipliedAlpha: true, blending: 5, blendSrc: 201, blendDst: 201 }), null).renderOrder = 9;
 
   // painted on the roof, for anybody who comes by air: the round badge, the right way up when you arrive from the station
   const lid = new BufferGeometry(); const q = []; const uv = []; for (const [i, j] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) { q.push(...place(2.05 - j * 5.0, 5.72 - i * 5.0, 3.772)); uv.push(1 - i, 1 - j); }

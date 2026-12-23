@@ -18,10 +18,10 @@ const STREET = 130;
 export const PAINT = {
   b: { wall: '#f5dcae', ink: '#c5300c', x: [PLACE.b - 22, PLACE.b + 5.8] },
   p: { wall: '#f08a14', ink: '#fff0d6', x: [PLACE.p - 8.3, PLACE.p + 5.9] },
-  r: { wall: '#7d1a0e', ink: '#ffe2b0', x: [PLACE.r - 4.8, PLACE.r + 20] },
+  r: { wall: '#7d1a0e', ink: '#ffe2b0', x: [PLACE.r - 8.2, PLACE.r + 20] },
 };
 /** The painted table top the rice stands on: x from and to, y from and to. */
-export const TABLE = [PLACE.r - 7.2, PLACE.r + 14, -9, 6.4];
+export const TABLE = [PLACE.r - 10.6, PLACE.r + 14, -9, 6.4];
 
 /** The ground: black stone all round the kadhai; or the counter as far as BACK, and the table a little further. */
 export function ground(kitchen) {

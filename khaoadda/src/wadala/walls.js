@@ -66,14 +66,14 @@ export const WALL_FRAGMENT = /* glsl */ `
         vec3 T = vec3(-n.y, n.x, 0.); float phi = atan(dot(uSunDir, T), max(dot(uSunDir, n), 1e-3)) * 57.29578; if (turned) phi = -phi;     // the sun, as this wall sees it
         float p = clamp((phi + 68.) / 34., 0., 3.999), i = floor(p), u = p - i; float S5[5] = float[5](O1.g, O1.b, O2.r, O2.g, O2.b); float a = S5[int(i)], b = S5[int(i) + 1]; float S = mix(a * a, b * b, u) * 1.6;
         float sky = O1.r * O1.r * 1.25; c = mix(A, A * worn * 1.75, M.r); if (M.r < .3) c *= .74 + .3 * dust.g;
-        o = c * (ambient(n, open) * sky + uSunCol * nl * S * s) * .3183 + c * lamplight(vP, n);
+        o = c * (ambient(n, open) * sky + uSunCol * nl * S * s) * .3183 + c * .3183 * lamplight(vP, n);
         // glass: a little sky, a lot when seen from the side
         vec3 r = reflect(-V, normalize(n + vec3((hash3(cell + seed).xy - .5) * .05, 0.))); float fr = .05 + .95 * pow(1. - max(dot(V, n), 0.), 5.); vec3 m = r.z > -.02 ? mix(hazeAt(r), uHigh, 1. - exp(-max(r.z, 0.) * 3.1)) : uBounce * .3;
         o += M.g * (m * fr * (.3 + .7 * open) + uSunCol * 1.6 * pow(max(dot(r, uDisc), 0.), 220.) * s);
         // when it gets dark, somebody is home
         float home = step(hash(cell * 2.3 + seed * .7), .52); vec3 lamp = mix(vec3(1., .55, .20), vec3(.72, .80, .86), step(.78, hash(cell + seed * 1.3)));
         o += M.b * home * lamp * uDusk * (k >= 14 && k <= 16 ? 1.1 : .55) * (.35 + .65 * (1. - f.y));
-      } else o = worn * (ambient(n, open) + uSunCol * nl * s) * .3183 + worn * lamplight(vP, n);
+      } else o = worn * (ambient(n, open) + uSunCol * nl * s) * .3183 + worn * .3183 * lamplight(vP, n);
     }
     O = done(o, vP);
   }`;

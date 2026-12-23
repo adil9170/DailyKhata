@@ -134,6 +134,7 @@ export const newWorld = () => ({
   uMid: { value: new Vector3(0.9, 0.8, 0.7) },
   uTop: { value: new Vector3(0.7, 0.75, 0.85) },
   uHalo: { value: new Vector4(0, 1, 0, 0) },
+  uDawn: { value: new Vector3(1.22, 1.03, 0.62) },
   uHaze: { value: new Vector2(14, 0.03) },
   uLens: { value: new Vector2(8, 0) },
   uExp: { value: new Vector3(1, 1, 1) },

@@ -1,7 +1,12 @@
-"""The shop with its baked light -> s.bin, w_sign.webp; everything that drives -> t.bin.   python export_city_parts.py [shop] [traffic]"""
+"""The shop with its baked light -> s.bin, w_sign.webp; everything that drives -> t.bin; the light of its lamps on the ground -> w_glow.webp.   python export_city_parts.py [shop] [traffic] [glow]"""
 import sys, os
 from webio import *
 TMP = os.environ.get('CITY', '/tmp/claude-0/s/552354625088/scratchpad/city/')
+def front(d):
+    """which of the two evening pictures a point is painted from (evening.py): 0 = the back one, 1 = the front one (people, tables, canvas, flowers), .5 = neither (strings of bulbs, the far end of the forecourt)"""
+    from shop import G, MAT
+    V, F, M = d['V'], d['F'], d['M']; c = V[F].mean(1); k = ((c[:, 0] < -3.79) & (c[:, 2] > G + .03) | (M[F[:, 0]] == MAT['cloth'])).astype(float)
+    k[(c[:, 2] > 3.0) & (c[:, 0] < -3.79) & ~((c[:, 0] > -4.6) & (c[:, 2] < 4.75) & (c[:, 1] > .4) & (c[:, 1] < 5.9))] = .5; o = np.zeros(len(V)); np.maximum.at(o, F.ravel(), np.repeat(k, 3)); return o
 def shop():
     from shop import normals, MAT, G
     d = dict(np.load(TMP + 'shop.npz')); V, F = d['V'], d['F']; N = normals(V, F); sky, sun, lamp = [np.load(TMP + f'shop_{k}.npy') for k in ('sky', 'sun', 'lamp')]
@@ -12,7 +17,7 @@ def shop():
         for _ in range(k): w = np.bincount(a, minlength=n) + np.bincount(b, minlength=n); m = np.stack([np.bincount(a, g[b, i], n) + np.bincount(b, g[a, i], n) for i in range(3)], 1); g = g * .5 + .5 * m / np.maximum(w, 1)[:, None]
         return g[inv]
     day = even(sky) + even(sun); lamp = even(lamp, 1); q = lambda x, s: np.sqrt(np.clip(x / s, 0, 1)); warm = lamp.mean(1); print('day', np.percentile(day, 99.5, 0).round(3), 'lamp', np.percentile(warm, [50, 90, 99, 99.8]).round(3))
-    p = Pack(); p.mesh('shop', 'mesh', V, F, normal=(N, 'nrm'), color=(np.c_[lin2srgb(np.clip(d['C'], 0, 1)), q(warm, 3.)], 'u8'), day=(q(day, 1.2), 'u8'), id=(np.c_[d['M'], d['M'] * 0, d['M'] * 0, d['M'] * 0], 'id'), uv=(np.clip(d['U'], 0, 1), 'uv')); p.write('s.bin')
+    p = Pack(); p.mesh('shop', 'mesh', V, F, normal=(N, 'nrm'), color=(np.c_[lin2srgb(np.clip(d['C'], 0, 1)), q(warm, 3.)], 'u8'), day=(np.c_[q(day, 1.2), front(d)], 'u8'), id=(np.c_[d['M'], d['M'] * 0, d['M'] * 0, d['M'] * 0], 'id'), uv=(np.clip(d['U'], 0, 1), 'uv')); p.write('s.bin')
     im = np.asarray(Image.open(TMP + 'sign.png').convert('RGB'), np.float32) / 255; img('w_sign', im, 82); print({k: v for k, v in sizes.items()})
 def traffic():
     from shop import small, normals
@@ -30,6 +35,10 @@ def traffic():
             nn = N[i]; t = np.cross(nn, [0, 0, 1.] if abs(nn[2]) < .9 else [1., 0, 0]); t /= np.linalg.norm(t) + 1e-9; W = D[:, :1] * t + D[:, 1:2] * np.cross(nn, t) + D[:, 2:] * nn; o[i] = np.mean([1. if T.ray_cast(Vector(P[i]), Vector(w), 30.)[0] is None else 0. for w in W])
         o = np.clip(o / np.maximum(.5 + .5 * N[:, 2], .35), 0, 1); p.mesh(name, 'mesh', V, F, normal=(np.c_[N, o], 'nrm'), color=(np.c_[lin2srgb(np.clip(d['C'], 0, 1)), d['M'] / 16.], 'u8')); print(name, len(V), len(F), o.mean().round(2), flush=True)
     p.write('t.bin')
+def glow():
+    """the light of all lamps on the ground (evening.py glow), north up, square root of a half"""
+    a = np.load('/tmp/claude-0/s/552354625088/scratchpad/ev/glow.npy')[::-1]; import cv2; a = cv2.GaussianBlur(np.maximum(a, 0), (0, 0), .8); img('w_glow', np.sqrt(np.clip(a / 2., 0, 1)), 84, False); print({k: v for k, v in sizes.items()})
 if __name__ == '__main__':
+    if 'glow' in sys.argv: glow()
     if 'shop' in sys.argv: shop()
     if 'traffic' in sys.argv: traffic()

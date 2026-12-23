@@ -1,6 +1,6 @@
 // Joins the page to the stage: scroll in, camera and words out.
 import { Stage } from './stage/stage.js';
-import { BEATS, CUT, LENGTH, chapter } from './stage/timeline.js';
+import { BEATS, CUT, LENGTH, chapter, scroll, story as at } from './stage/timeline.js';
 import { clamp, smooth } from './stage/track.js';
 import { words } from './ui/copy.js';
 import { dock } from './ui/dock.js';
@@ -25,15 +25,12 @@ export async function live() {
   const coarse = matchMedia('(pointer: coarse)').matches;
   const { small, insist } = window.opening; // decided in index.html
 
-  const point = { x: 0, y: 0, front: true };
   let unit = 700;
   const say = words(() => unit);
   let width = 0;
   let height = 0;
   let seen = 0; // height never covered by the browser's own bars: words and picture are laid out in it
-  let gap = 0; // top of the words under the first plate
-  let place = ''; // where the invitation to turn the plate stands in this window: 'under' it, 'beside' its name or in the 'corner'
-  let tall = 0; // and how high it is
+  let place = ''; // where the invitation to turn the plate stands in this window: 'beside' the facts under its name or in the 'corner'
   let turned = false; // has the visitor found out that plates can be turned?
   let shown = 0; // how long the invitation to try has been on screen, in seconds
   let glide = null;
@@ -51,24 +48,29 @@ export async function live() {
   for (const i of document.querySelectorAll('.still img')) i.addEventListener('load', () => i.classList.add('in'), { once: true });
 
   // ------------------------------------------------------------ scroll <-> the day
+  const here = () => at(scrollY / unit);
+  const put = (s) => scrollTo({ top: scroll(s) * unit, behavior: 'instant' });
   const lvh = () => { const p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;height:100lvh;width:0'; document.body.append(p); const h = p.offsetHeight; p.remove(); return h || innerHeight; };
   // everything that hangs on the size of words
   function align() {
     say.measure();
-    const c = chole.getBoundingClientRect(); stage.keep(c); // the lettering makes room for the word that stays
+    // Where the words are, in px from the top of the page. offsetTop does not see that some of them are on the move
+    const c = chole.getBoundingClientRect(); const top = (q) => { let n = $(q); let y = 0; while (n && n !== root) { y += n.offsetTop; n = n.offsetParent; } return y; };
+    const lines = [...title.querySelectorAll('.ln')]; const last = lines.at(-1).getBoundingClientRect(); const size = parseFloat(getComputedStyle(title).fontSize);
+    stage.fit({
+      left: c.left, right: c.right, bottom: c.bottom, head: $('.top').offsetHeight + 4, words: c.top, em: size, base: last.top + (0.12 + BASE) * size, lead: top('.hero .lead'), joke: top('.joke'), deck: top('.reveal .copy'), dish: Math.min(...['bhature', 'puri', 'rice'].map((id) => top(`#${id} .copy`))),
+      place: top('.air > [data-say="place"]') + $('.air > [data-say="place"]').offsetHeight, find: top('.find .copy'), bye: top('.end .copy') + $('.end .copy').offsetHeight, facts: top('.end .facts'),
+    });
     // the headline is built a second time in the scene, letter for letter. The box of a line does not move with its letters
     const em = parseFloat(getComputedStyle(title).fontSize);
     stage.lines([...title.querySelectorAll('.ln')].map((l) => { const r = l.getBoundingClientRect(); return { x: r.left + 0.14 * em, base: r.top + (0.12 + BASE) * em, em }; }));
-    gap = plate.getBoundingClientRect().top;
     // the invitation keeps one place per window, or it would jump while the camera moves. Wide windows: on the line of the dock,
-    // below the opening hours, if both fit. Upright ones: at the end of the line under the name, or between plate and name
+    // below the opening hours, if both fit. Upright ones: at the end of the last line under the name
     const line = plate.querySelector('.meta');
-    const end = line.lastElementChild;
-    tall = hint.offsetHeight;
     if (width > seen) place = note.getBoundingClientRect().right - bar.getBoundingClientRect().right > hint.offsetWidth + 48 ? 'corner' : '';
-    else place = end.offsetLeft + end.offsetWidth + 40 + hint.offsetWidth < plate.offsetWidth ? 'beside' : 'under';
+    else place = 'beside';
     hint.className = `hint ${place}`;
-    hint.style.transform = place === 'beside' ? `translate3d(0, ${(gap + line.offsetTop + (line.offsetHeight - tall) / 2).toFixed(1)}px, 0)` : 'none';
+    hint.style.transform = place === 'beside' ? `translate3d(0, ${(plate.getBoundingClientRect().top + line.offsetTop + (line.offsetHeight - hint.offsetHeight) / 2).toFixed(1)}px, 0)` : 'none';
     head.measure();
   }
   function measure(force) {
@@ -76,13 +78,13 @@ export async function live() {
     const h = lvh();
     const v = Math.min(h, story.offsetHeight);
     if (!force && w === width && Math.abs(h - height) < 2 && Math.abs(v - seen) < 2) return;
-    const s = unit && width ? scrollY / unit : null;
+    const s = unit && width ? here() : null;
     width = w; height = h; seen = v;
     unit = clamp(h * (w < h ? 0.84 : 0.8), 460, 900);
-    track.style.height = `${Math.ceil(LENGTH * unit + h)}px`;
+    track.style.height = `${Math.ceil(scroll(LENGTH) * unit + h)}px`;
     stage.resize(w, h, v);
     align();
-    if (s !== null) scrollTo({ top: s * unit, behavior: 'instant' });
+    if (s !== null) put(s);
   }
   measure(true);
   addEventListener('resize', () => measure());
@@ -93,27 +95,27 @@ export async function live() {
     if (glide) {
       const t = clamp((performance.now() - glide.t0) / glide.ms);
       const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
-      scrollTo({ top: (glide.a + (glide.b - glide.a) * e) * unit, behavior: 'instant' });
+      put(glide.a + (glide.b - glide.a) * e);
       if (t === 1) glide = null;
     }
-    return scrollY / unit;
+    return here();
   };
   const stop = () => { glide = null; };
   addEventListener('wheel', stop, { passive: true });
   addEventListener('touchstart', stop, { passive: true });
   addEventListener('keydown', (e) => { if (!e.target.closest?.('[data-scrub]')) stop(); });
 
-  const seek = (s) => { stop(); scrollTo({ top: s * unit, behavior: 'instant' }); };
+  const seek = (s) => { stop(); put(s); };
   function go(id, { cut = false } = {}) {
     const s = BEATS[id] ?? 0;
-    const far = Math.abs(scrollY / unit - s);
+    const far = Math.abs(here() - s);
     if (cut || far > 2.6) {
       // too far to fly without rushing past dinner: blink, and be there
       canvas.classList.add('dip');
       setTimeout(() => { seek(s); stage.jump(s); canvas.classList.remove('dip'); }, cut ? 0 : 230);
       return;
     }
-    glide = { t0: performance.now(), ms: 900 + far * 650, a: scrollY / unit, b: s };
+    glide = { t0: performance.now(), ms: 900 + far * 650, a: here(), b: s };
   }
   const beatOf = (hash) => ({ top: 'hero', kadhai: 'reveal', wadala: 'air', evening: 'end' })[hash] ?? hash;
   document.addEventListener('click', (e) => {
@@ -204,11 +206,6 @@ export async function live() {
     set('past', s > CUT, (v) => sky.classList.toggle('counter', v));
 
     const q = place && stage.ready && !turned ? smooth(3.8, 3.95, s) * (1 - smooth(4.2, 4.34, s)) : 0;
-    if (q > 0 && place === 'under') {
-      stage.front(point);
-      const y = point.y + Math.min(36, (gap + 8 - point.y - tall) / 2); // in the middle of the gap, but never far from the plate
-      hint.style.transform = `translate3d(${point.x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translateX(-50%)`;
-    }
     set('hint', q.toFixed(2), (v) => { hint.style.opacity = v; });
     // and to show what it means, the plate turns a little by itself, once
     if (q > 0.98 && Math.abs(stage.goal - s) < 0.01) { const before = shown; shown += dt; if (before < 0.9 && shown >= 0.9) stage.spin.vaz = -0.62; }

@@ -214,7 +214,7 @@ def route(start, ways, reach):
         line = line[::-1]
     return soft(line, 9., .4)
 def pick(name, ways, tags): c = [(LineString(p).distance(Point(0, -40)), i) for i, p in ways.items() if name in str(tags[i].get('name', ''))]; return min(c)[1] if c else None
-trees.insert(0, (*KATTA, .62, 1)); trees = np.array(trees)
+trees.insert(0, (*KATTA, .46, 1)); trees = np.array(trees)
 print(len(houses), 'houses', len(boxes), 'boxes', len(roads), 'roads', len(rails), 'rails', len(land), 'land', len(trees), 'trees', 'near houses', sum(h['d'] < NEAR for h in houses), 'near trees', sum(1 for t in trees if corridor([t[:2]]) < NEAR))
 if __name__ == '__main__' and len(sys.argv) > 1:
     from PIL import Image, ImageDraw

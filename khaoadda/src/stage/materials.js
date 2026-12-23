@@ -277,9 +277,16 @@ export function materials(world, small) {
     /** The street behind the walls: a picture of the real one, far out of focus. `from`: what it shows straight ahead of there. Below its lower edge the paving runs on. */
     street: (o) => make(plain, /* glsl */ `
       in vec2 vUv; uniform sampler2D tMap; uniform float uFrom;
+      float slab(vec2 p, vec2 a, vec2 b, float s) { vec2 e = smoothstep(a - s, a + s, p) * (1. - smoothstep(b - s, b + s, p)); return e.x * e.y; }
       void main() {
         vec2 q = vec2(abs(fract((vWP.x - uFrom) / 148. + .29) * 2. - 1.), (30. - vWP.z) / 41.6);
-        vec3 c = texture(tMap, vec2(q.x, min(q.y, .985))).rgb, floor_ = vec3(.520, .335, .215);
+        vec3 c = texture(tMap, vec2(q.x, min(q.y, .985))).rgb, floor_ = vec3(.520, .335, .215), air = vec3(.62, .47, .38);
+        // somebody is always on the way: a red bus one way, a black and yellow taxi the other. One metre is 1.9 units here; the pillar stands in front of them
+        float behind = 1. - slab(q, vec2(.678, -.1), vec2(.757, .69), .004), h = (.652 - q.y) * 41.6; vec2 b = vec2(mod(vWP.x + 13. * uTime + 96., 330.) - 165., h), t = vec2(mod(vWP.x - 19. * uTime - 22., 240.) - 120., h);
+        vec3 bus = mix(vec3(.62, .035, .025), vec3(.36, .35, .33), slab(b, vec2(-9.6, 3.0), vec2(9.6, 4.7), .2) * smoothstep(-.96, -.7, sin(b.x * 2.05))); bus = mix(bus, vec3(.05), slab(b, vec2(-11., -.6), vec2(11., .75), .25) * .8);
+        c = mix(c, mix(bus, air, .20), slab(b, vec2(-10.4, .15), vec2(10.4, 5.9), .3) * behind);
+        vec3 taxi = mix(vec3(.030, .026, .028), vec3(.86, .50, .03), smoothstep(1.35, 1.75, t.y)); taxi = mix(taxi, vec3(.30, .31, .31), slab(t, vec2(-1.75, 1.75), vec2(1.45, 2.35), .16));
+        c = mix(c, mix(taxi, air, .16), max(slab(t, vec2(-3.9, .10), vec2(3.9, 1.65), .26), slab(t, vec2(-2.15, 1.3), vec2(1.85, 2.80), .28)) * behind);
         c = mix(c, floor_ * (.9 + .2 * vnoise(vec2(vWP.x * .12, q.y * 9.))), smoothstep(.80, 1.02, q.y));
         O = vec4(encode(c / uExp), lens());
       }`, { tMap: u(o.map), uFrom: u(o.from) }),

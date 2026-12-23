@@ -1,7 +1,7 @@
 // Which of its two colours a word of the page wears. Dark where the picture behind it is light, cream where it is dark:
 // the header, and the "Chole" that stays, change over exactly along the edge that passes behind them, letter by letter.
 import { BACK, PAINT, TABLE, WALL } from './set.js';
-import { CUT, ROOF } from './timeline.js';
+import { CUT, PARTED, ROOF } from './timeline.js';
 import { clamp, smooth } from './track.js';
 import { late } from '../wadala/flight.js';
 
@@ -61,7 +61,7 @@ function below(w, line, turn) {
 export function tone(stage, w) {
   const { s, melt, height, world } = stage; let r = null; let fade = 1;
   if (stage.up) {
-    const k = smooth(0.34, 0.6, late(stage.u)); // the lamps are on: the sky is dark too
+    const k = smooth(0.15, 0.20, late(stage.u)); // the sun is down: the sky is dark too
     if (k > 0) return { ...{ cream: box(w, all(w)), ink: 'polygon(0 0)' }, fade: k };
     const { elements: P } = stage.eye.projectionMatrix; const { elements: M } = stage.eye.matrixWorld;
     if (M[6] < 0.05) r = { cream: box(w, all(w)), ink: 'polygon(0 0)' }; // straight down
@@ -70,7 +70,9 @@ export function tone(stage, w) {
     fade = smooth(0.76, 0.86, s) * clamp((0.5 - melt) / 0.2); if (!fade) return null; // the kitchen is dark; under the dissolve the dark word already waits behind the cream one
     const loaf = s > 2.3 ? stage.loaf() : null; if (!loaf) return { cream: box(w, all(w)), ink: 'polygon(0 0)', fade };
     r = below(w, [...w.xs].map((x) => { if (loaf(x, w.top)) return w.top; let a = w.top; let b = w.end; if (!loaf(x, b)) return b; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (loaf(x, m)) b = m; else a = m; } return b; }), true);
-  } else r = strips(w, (x, y) => deep(stage, x, y, w.big));
+  } else {
+    r = strips(w, (x, y) => deep(stage, x, y, w.big && s < PARTED[1])); if (w.big && s < PARTED[1]) fade = 1 - smooth(...PARTED, s);
+  }
   if (!r) return null;
   if (Math.abs(s - ROOF) < 0.4 && stage.cloth?.visible) { const u = stage.cloth.material.uniforms; fade *= 1 - smooth(-0.16, 0.16, u.uEdge.value - 1 + ((w.top + w.end) / height)) * u.uShow.value; }
   return fade > 0 ? { ...r, fade } : null;

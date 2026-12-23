@@ -202,7 +202,7 @@ export async function kadhai({ x, tex, mats, shared, small }) {
       // sky and haze above the surface, and the sun broken into glints
       vec3 sky = backdrop(R) + uFront * smoothstep(.42, .80, dot(R, vec3(0., -.8, .6)));
       sky += uSunC * .9 * exp(520. * (dot(R, uSun) - 1.)) + uHazeB * 1.4 * exp(260. * (dot(R, uSun) - 1.)) * uSea;
-      sky += vec3(1.30, 1.02, .55) / uExp * uHalo.w * .55 * exp(34. * (dot(R, uHalo.xyz) - 1.));   // the path of light towards us
+      sky += vec3(1.06, .99, .89) * uDawn / uExp * uHalo.w * .55 * exp(34. * (dot(R, uHalo.xyz) - 1.));   // the path of light towards us
       // the bhatura, mirrored and broken up by the swell
       vec4 m = uMirror * vec4(vWP, 1.); vec2 mu = m.xy / m.w * .5 + .5;
       mu += N.xy * vec2(.22, .62) * (.35 + .65 * uSea);

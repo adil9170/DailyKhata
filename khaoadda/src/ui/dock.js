@@ -59,8 +59,8 @@ export function dock({ hours, seek, go }) {
     past.style.strokeOpacity = clamp(p * 13 - 1).toFixed(2); // not before it is clear of the sun, or it hangs there like a drip
     const b = (from + (to - from) * p) * D;
     for (const dot of small) { dot.setAttribute('cx', (cx + r * Math.cos(b)).toFixed(1)); dot.setAttribute('cy', (cy - r * Math.sin(b)).toFixed(1)); }
-    // the story's own time of day; the last chapter is simply sunset, so that nobody reads an hour there as closing time
-    const late = p > 0.97;
+    // the story's own time of day; once the lamps are on it is simply sunset, so that nobody reads an hour there as closing time
+    const late = hour > 17.55;
     const text = late ? NAMES.end : clock(Math.round(hour * 12) / 12, { full: true });
     if (time.textContent !== text) { time.textContent = text; range.setAttribute('aria-valuetext', late ? text : `${text}, ${NAMES[chapter(s)]}`); }
     const here = NAMES[chapter(held ? aim : s)]; // the chapter it will settle on when let go

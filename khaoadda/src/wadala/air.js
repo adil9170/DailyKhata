@@ -18,6 +18,8 @@ uniform sampler2DShadow tCast0, tCast1, tCast2, tCastW;
 uniform float uWord;                    // the word standing in the yard throws a shadow of its own
 uniform sampler2D tCloud;
 uniform vec3 uCloud;                    // sunlight on the clouds
+uniform sampler2D tGlow;                // the light of all lamps on the ground round the shop
+uniform sampler2D tBack, tFront; uniform highp sampler2DShadow tSeen; uniform mat4 uEye; uniform vec2 uEve;   // the evening photograph (evening.js): how much of it, and whether it is here
 
 float lum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -54,11 +56,12 @@ vec3 ambient(vec3 n, float open) {
   return sky * open + uBounce * (.5 - .5 * n.z) * (.35 + .65 * open);
 }
 
-/** What the lamps of the shop send to the things around it after sunset. */
+/** What the lamps send to the things around the shop after sunset. Measured on the ground (blender/evening.py glow); walls take it from the ground at their foot. */
 vec3 lamplight(vec3 p, vec3 n) {
   if (uDusk < .01) return vec3(0.);
-  vec3 a = vec3(-6.4, -2.2, 3.6) - p; float d = dot(a, a); if (d > 3600.) return vec3(0.);
-  vec3 l = a / sqrt(d + .01); return vec3(1., .56, .22) * uDusk * 58. / (9. + d) * (.25 + .75 * max(dot(n, l), 0.)) * (1. - d / 3600.);
+  vec2 g = p.xy + n.xy * 1.6, q = vec2(dot(g, vec2(.6428, .7660)) + 4., dot(g, vec2(-.7660, .6428)) - 6.) / 104. + .5, e = min(q, 1. - q); if (min(e.x, e.y) < 0.) return vec3(0.);
+  float up = max(n.z, 0.), wall = 1. - abs(n.z); vec3 a = textureLod(tGlow, vec2(q.x, 1. - q.y), 5. * (1. - smoothstep(.6, 1., up))).rgb; a *= a * 2.;
+  return a * uDusk * (up * exp(-max(p.z - .35, 0.) * .9) + wall * .50 * exp(-p.z * .16) + max(-n.z, 0.) * .22 * exp(-p.z * .10)) * smoothstep(0., .08, min(e.x, e.y));
 }
 
 // ---- sky and haze share one function, so nothing far away has an edge it should not have
@@ -103,6 +106,17 @@ vec3 film(vec3 c) {
   c = pow(max(c, 0.), vec3(1.34)) * 1.06; float l = lum(c); c = max(l + (c - l) * (1.50 - .28 * l), 0.); c += vec3(-.012, -.002, .020) * (1. - smoothstep(0., .42, l));
   c = mat3(1.196879, -.0528969, -.0529716, -.0980209, 1.151903, -.0980435, -.0990297, -.0989612, 1.151074) * c;
   return c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;
+}
+`;
+/** The photograph on the model. c: what the model shows by itself; depth: 0 = the picture behind, 1 = the one in front, .5 = neither. */
+export const SLIDE = /* glsl */ `
+vec3 slide(vec3 c, vec3 p, float depth) {
+  float w = uEve.x * uEve.y; if (w < .002) return c;
+  vec4 q = uEye * vec4(p, 1.); float far = max(q.w, .5); vec2 u = q.xy / far * .5 + .5, e = min(u, 1. - u);
+  float near = far - .25 - far * far * .0012, seen = depth > .25 ? 1. : texture(tSeen, vec3(u, .5 + .5 * (1.002002 - 2.002002 / max(near, 1.01)))); u.y = 1. - u.y;
+  vec3 b = texture(tBack, u).rgb; vec4 f = texture(tFront, u); if (depth > .75) b = mix(b, f.rgb, f.a);
+  w *= smoothstep(0., .14, e.x) * smoothstep(0., .07, e.y) * smoothstep(0., .22, 1. - u.y) * step(1., q.w) * (1. - smoothstep(75., 115., q.w)) * step(.25, abs(depth - .5)) * seen;
+  return mix(c, b + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255., w);
 }
 `;
 export const HEAD = 'precision highp float;\nprecision highp int;\nin vec3 position;\nin vec4 normal;\nuniform mat4 modelMatrix, viewMatrix, projectionMatrix;\n';

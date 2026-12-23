@@ -1,8 +1,10 @@
 // Words that stay while the picture behind them changes from light to dark. Each has a double in cream,
 // and an edge that runs through both at the same place: dark on one side, cream on the other (stage/tone.js says where).
+import { alone } from '../stage/timeline.js';
 import { tone } from '../stage/tone.js';
 
 const N = 32; // columns across each word
+const BRICK = [197, 48, 12]; const INK = [42, 18, 6]; // --brick and --ink
 
 export function rim(stage) {
   const words = [...document.querySelectorAll('.top > *, .chole')].map((el) => {
@@ -28,6 +30,7 @@ export function rim(stage) {
 
   const step = () => {
     for (const w of words) {
+      if (w.big) { const k = Math.round(alone(stage.s) * 40) / 40; if (k !== w.dark) { w.dark = k; w.ink.style.color = k ? `rgb(${BRICK.map((c, i) => Math.round(c + (INK[i] - c) * k)).join()})` : ''; } }
       const t = stage.ready ? tone(stage, w) : null;
       const state = t ? `${t.fade.toFixed(3)}${t.cream}` : '';
       if (w.state === state) continue;

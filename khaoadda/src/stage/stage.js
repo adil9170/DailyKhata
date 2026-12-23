@@ -17,12 +17,11 @@ import { Pace } from './pace.js';
 import { near } from './near.js';
 import nearMeta from './near.json';
 import { Track, clamp, damp, mix, smooth } from './track.js';
-import { BEATS, CUT, FILTER, FLIGHT, HAZE, HOURS, LENGTH, PLACE, ROOF, frame, shots, slim } from './timeline.js';
-import { WORD, early, late, steer, word } from '../wadala/flight.js';
+import { BEATS, CUT, EDGE, FILTER, FLIGHT, HAZE, HOURS, LENGTH, PLACE, ROOF, ROUND, frame, hidden, shots, slim } from './timeline.js';
+import { WORD, call, early, late, picture, steer, trim, word } from '../wadala/flight.js';
 
 const UP = new Vector3(0, 0, 1);
 const MELT = 0.05; // half-width of the dissolve at the match cut, in screens
-const EDGE = 0.035; // letters keep this share of the width clear on either side
 
 /** What draws the picture, as far as the browser will say. */
 function chip(gl) {
@@ -165,7 +164,11 @@ export class Stage {
     for (const o of town.scene.children) o.frustumCulled = o.userData.cull;
     town.rise(0);
     this.town = town;
+    this.dusk();
   }
+
+  /** The last picture of the flight: the one for upright windows or the wide one. The city can do without it while it is on its way. */
+  dusk() { this.town?.evening.use(this.width >= this.seen ? 'wide' : 'tall').catch((e) => console.warn('No evening picture.', e)); }
 
   /** Draw something without anyone seeing it: a single point, right before a real picture. */
   onePixel(draw) {
@@ -217,15 +220,17 @@ export class Stage {
   // ------------------------------------------------------------------ camera path
   path() {
     if (!this.aspect || !this.sets.k) return;
-    const aspect = this.width / this.seen;
-    const keys = shots({ macro: this.macro() }).map((k) => ({ s: k.s, hold: k.hold, pass: k.pass, cut: k.cut, v: frame(k, aspect, this.seen, this.seen / this.height) }));
+    const aspect = this.width / this.seen; const { k } = this.sets; const { eye } = this; this.eye = this.camera; // everything is laid out for the camera at the counter, even while the drone is up
+    const band = this.band();
+    const room = this.page && { ...this.page, letters: LETTERS, shout: band ? band.base + 2 : this.seen * 0.24, pan: [...k.centre, ...k.lip.reduce((a, b) => (b[0] > a[0] ? b : a)).toReversed()] };
+    const keys = shots({ macro: this.macro() }).map((q) => ({ s: q.s, hold: q.hold, pass: q.pass, cut: q.cut, v: frame(q, aspect, this.seen, this.seen / this.height, room) }));
     const cut = keys.findIndex((k) => k.cut);
     this.before = new Track(keys.slice(0, cut));
     this.after = new Track(keys.slice(cut));
-    this.sets.k.turn(slim(aspect) ? -0.16 : 0);
+    k.turn(slim(aspect, this.seen, room) ? -0.16 : 0);
     if (this.set) this.lay();
-    this.lines(); this.shout();
-    this.town?.stand(...(this.width >= this.seen ? WORD.wide : WORD.tall));
+    this.lines(); this.shout(); this.trim = this.page && trim(this.width / this.seen, this.seen, this.page, this.flight.at(BEATS.find)[0]);
+    this.town?.stand(...(this.width >= this.seen ? WORD.wide : WORD.tall)); this.dusk(); this.eye = eye;
   }
 
   /** The page's headline, line by line: the stage builds the same letters in the same place, so that the bread can rise in front of them. */
@@ -237,15 +242,26 @@ export class Stage {
   /** The word behind the pan fills its line of this very screen when the camera comes to rest. */
   shout() {
     if (!this.dough || !this.before) return;
-    const { width, height, seen: H } = this; const wide = width >= H; const left = this.free?.left ?? width * 0.055; this.pose(BEATS.reveal, false, 0);
-    this.dough.set(this.camera, { width, height, left, right: wide ? width * 0.615 : width - left, top: H * (wide ? 0.135 : 0.118) });
+    this.pose(BEATS.reveal, false, 0); const line = this.band(true); this.dough.set(this.camera, { width: this.width, height: this.height, ...line });
     this.pose(this.cam ?? 0, (this.cam ?? 0) >= CUT);
   }
+  /** Its line. Upright it runs from margin to margin; else it ends where the pan begins, and its lowest curl stays above the words. `posed`: the camera is where it will be read. */
+  band(posed) {
+    if (!this.dough) return null;
+    const { width: W, seen: H, page: room } = this; const wide = W >= H; const left = room?.left ?? W * 0.055; const [x0, y0, x1, y1] = this.dough.ink; const head = room?.head ?? 62;
+    const top = wide ? Math.max(H * 0.135, head) : Math.max(head + 2, H * 0.118 - 0.30 * Math.max(0, 800 - H)); let right = wide ? W * 0.615 : W - left;
+    if (wide && posed) {
+      const { lip, centre } = this.sets.k; const [r, z] = lip.reduce((a, b) => (b[0] > a[0] ? b : a)); const v = new Vector3(); const out = {};
+      right = Math.min(right, left + ((x1 - x0) * ((room?.deck ?? H * 0.69) - 8 - top)) / (y1 - y0)); const foot = () => top + (y1 * (right - left)) / (x1 - x0);
+      for (let n = 0; n < 3; n++) for (let i = 0; i < 90; i++) { const t = (i / 45) * Math.PI; this.project(v.set(centre[0] + r * Math.cos(t), centre[1] + r * Math.sin(t), z), out); if (out.y > top && out.y < foot() + 6) right = Math.min(right, out.x - 14); }
+    }
+    return { left, right, top, base: top + (y1 * (right - left)) / (x1 - x0) };
+  }
 
-  /** Where the page keeps the word that stays while the dishes change. */
-  keep({ left, top, right, bottom }) {
-    if (this.free && Math.abs(this.free.right - right) < 1 && Math.abs(this.free.bottom - bottom) < 1) return;
-    this.free = { left, top, right, bottom }; if (this.set) this.lay(); this.shout();
+  /** Where the page keeps its words (live.js): the camera, the lettering and the flight arrange themselves around them. */
+  fit(room) {
+    const was = this.page; this.page = room;
+    if (!was || Object.keys(room).some((k) => Math.abs(was[k] - room[k]) > 0.8)) this.path();
   }
 
   /**
@@ -256,23 +272,27 @@ export class Stage {
     const { width: W, seen: H } = this; const out = {}; const v = new Vector3(); const wide = W >= H;
     // name, chapter, height it may have, where its foot stands if it is painted flat, where it begins and ends. "Chole" stays above the first and
     // the third and in front of the second; the third runs under the plate, but no further than its last letter can still be read
-    const kept = this.free ?? { right: W * 0.28, bottom: H * 0.29 };
+    const kept = this.page ?? { right: W * 0.28, bottom: H * 0.29, head: 62, dish: H * 0.69 };
+    const beside = kept.right / W + 0.012; const low = H <= 480; // a phone on its side: every name follows "Chole" on the same line, and the words lie right below it
     for (const [id, beat, tallest, base, from, to] of wide
-      ? [['b', 'bhature', 0.42, 0, EDGE, 1 - EDGE], ['p', 'puri', 0.42, 0, kept.right / W + 0.012, 1 - EDGE], ['r', 'rice', 0.44, 0.655, EDGE, 0]]
-      : [['b', 'bhature', 0.42, 0, EDGE, 1 - EDGE], ['p', 'puri', 0.40, 0, EDGE, 1 - EDGE], ['r', 'rice', 0.36, 0.34, EDGE, 1 - EDGE]]) {
+      ? [['b', 'bhature', 0.42, 0, low ? beside : EDGE, 1 - EDGE], ['p', 'puri', 0.42, 0, beside, 1 - EDGE], ['r', 'rice', 0.44, low ? (kept.dish - 14) / H : 0.655, low ? beside : EDGE, 0]]
+      : [['b', 'bhature', 0.42, 0, EDGE, 1 - EDGE], ['p', 'puri', 0.40, 0, EDGE, 1 - EDGE], ['r', 'rice', 0.36, 0, EDGE, 1 - EDGE]]) {
       const w = this.set.words[id]; const flat = id === 'r'; this.pose(BEATS[beat], true, 0);
       const px = (x, y, z) => { this.project(v.set(x, y, z), out); return { x: out.x, y: out.y }; };
-      const y0 = flat ? 1 : LETTERS; let x = PLACE[id] - 3; let y = y0; let k = 1; const left = W * from; const right = to ? W * to : px(PLACE[id] - 1.18, 0, 0.1).x;
+      const y0 = flat ? 1 : LETTERS; let x = PLACE[id] - 3; let y = y0; let k = 1; let left = W * from; const right = to ? W * to : px(PLACE[id] - 1.18, 0, 0.1).x;
+      if (!base && wide && from === EDGE) { const tall_ = ((right - left) * (w.z1 - w.z0)) / (w.x1 - w.x0); if (px(x, LETTERS, 0).y - Math.min(tall_, H * tallest) < kept.bottom - 4) left = W * beside; }
       const at = (dx, up) => (flat ? px(x + dx, y + up, 0) : px(x + dx, y, up));
+      const foot = base || (flat ? (px(PLACE[id], ROUND[id].at[3] * 0.97, 0.13).y + (this.page ? hidden(this.page, W, true) - 0.04 : 0.18) * ROUND[id].name * (right - left)) / H : 0); // upright: the plate covers the last fifth of the name, or a little more
       const fit = (locked) => { for (let i = 0; i < 9; i++) {
         const mid = ((w.z0 + w.z1) / 2) * k; const len = (w.x1 - w.x0) * k; const a = at(0, mid).x; const b = at(len, mid).x;
-        if (flat) { const d = at(0, 0).y; y += (d - H * base) / Math.max(1, Math.abs(at(0, 1).y - d)); }
+        if (flat) { const d = at(0, 0).y; y += (d - H * foot) / Math.max(1, Math.abs(at(0, 1).y - d)); }
         if (!locked) k *= clamp((right - left) / Math.max(1, b - a), 0.5, 2);
         x += (left - at(0, ((w.z0 + w.z1) / 2) * k).x) / Math.max(1, at(1, mid).x - at(0, mid).x);
       } };
       fit(false);
       const high = Math.abs(at(0, w.z0 * k).y - at(0, w.z1 * k).y);
-      if (high > H * tallest) { k *= (H * tallest) / high; fit(true); if (!wide) { const c = at((w.x1 - w.x0) * k, 0).x; x += ((W - c + left) / 2 - left) / Math.max(1, at(1, 0).x - at(0, 0).x); } }
+      const most = wide ? H * tallest : Math.min(H * tallest, at(0, w.z0 * k).y - kept.head - 2); // on a phone the name stops under the header
+      if (high > most) { k *= most / high; fit(true); if (!wide) { const c = at((w.x1 - w.x0) * k, 0).x; x += ((W - c + left) / 2 - left) / Math.max(1, at(1, 0).x - at(0, 0).x); } }
       this.set.put(id, x, y, k); w.top = at(0, w.z1 * k).y; w.foot = at(0, 0).y; w.left = at(0, 0).x;
     }
     this.pose(Math.max(this.cam ?? 0, CUT), true);
@@ -438,8 +458,11 @@ export class Stage {
     const { world, set } = this; const E = world.uExp.value;
     const paint = (out, hex) => { const c = ((this.tins ??= {})[hex] ??= untone(((q) => [q.r, q.g, q.b])(new Color(hex)))); out.set(c[0] / E.x, c[1] / E.y, c[2] / E.z); };
     if (s < CUT) {
+      // smoke takes the blue out of the light first, then the green: the sunrise burns down to an ember instead of merely getting dim
       const k = smooth(0.58, 0.96, s); const deep = (this.deep ??= new Vector3()); paint(deep, '#1b0c06');
-      if (k > 0) for (const n of ['uHazeA', 'uHazeB', 'uMid', 'uTop']) world[n].value.lerp(deep, k);
+      const burn = (v, q) => v.set(v.x * Math.exp(-0.7 * q), v.y * Math.exp(-1.9 * q), v.z * Math.exp(-3.4 * q));
+      if (k > 0) for (const n of ['uHazeA', 'uHazeB', 'uMid', 'uTop']) burn(world[n].value, k).lerp(deep, k * k);
+      burn(world.uDawn.value.set(1.22, 1.03, 0.62), smooth(0.50, 0.96, s));
     }
     if (!set) return;
     for (const id in PAINT) { paint(set.walls[id].material.uniforms.uCol.value, PAINT[id].wall); if (id !== 'r') paint(set.words[id].m.material.uniforms.uCol.value, PAINT[id].ink); }
@@ -448,13 +471,13 @@ export class Stage {
   /** A pinch of coriander for the rice. It falls in its own time and never hangs in the air. */
   garnish(s, dt) {
     const { r } = this.sets;
-    if (!r) { this.close?.update(s, 0, this.camera); return; }
+    if (!r) { this.close?.update(s, 0, this.camera, this.width < this.seen); return; }
     const play = s > 7.26;
     this.fall = this.still ? +play : clamp((this.fall ?? 0) + (play ? dt / 2.1 : -dt / 0.7));
     if (s > 8.28) this.fall = 1;
     r.uFall.value = Math.max(0.001, clamp((this.fall - 0.16) / 0.84));
     r.land?.(this.fall < 1 ? r.uFall.value : 1, this.world.uSun.value);
-    this.close?.update(s, this.fall, this.camera);
+    this.close?.update(s, this.fall, this.camera, this.width < this.seen);
   }
 
   /** Which shadows lie on the counter. after: on which side of the cut we are. */
@@ -588,10 +611,14 @@ export class Stage {
     look.x = damp(look.x, look.tx, 2.2, dt); look.y = damp(look.y, look.ty, 2.2, dt);
     drone.aspect = this.width / this.seen; drone.setViewOffset(this.width, this.seen, 0, 0, this.width, this.height);
     steer(drone, u, this.width >= this.seen);
+    if (this.trim) {
+      const { g, c } = this.trim(u); const e = drone.projectionMatrix.elements; const d = 1 - g - (2 * c) / this.height;
+      if (g !== 1 || c) { for (let i = 0; i < 16; i += 4) { e[i] *= g; e[i + 1] = g * e[i + 1] + d * e[i + 3]; } drone.projectionMatrixInverse.copy(drone.projectionMatrix).invert(); }
+    }
     drone.rotateY((-look.x * 0.030 + Math.sin(t * 0.21) * 0.0028) * live); drone.rotateX((-look.y * 0.016 + Math.sin(t * 0.17 + 2) * 0.0022) * live); drone.rotateZ(Math.sin(t * 0.13 + 1) * 0.0022 * live);
     drone.updateMatrix(); drone.updateMatrixWorld(true);
     this.lens.finish.u.uGrad.value.set(...this.filter[this.width >= this.seen ? 'wide' : 'tall'].at(s));
-    town.rise(word(u)); town.mood(late(u), early(u)); town.air.uTime.value = t; town.air.uView.value.set(this.width, this.height); town.traffic.drive(t, drone);
+    town.rise(word(u)); town.call(call(u)); town.mood(late(u), early(u)); town.air.uEve.value.x = picture(u); town.air.uTime.value = t; town.air.uView.value.set(this.width, this.height); town.traffic.drive(t, drone);
     this.cover(s);
   }
 
@@ -620,12 +647,6 @@ export class Stage {
     const p = (this.pv ??= new Vector3()).copy(v).project(this.eye);
     out.x = (p.x * 0.5 + 0.5) * this.width; out.y = (0.5 - p.y * 0.5) * this.height; out.front = p.z < 1;
     return out;
-  }
-
-  /** The point of the first plate's rim that is nearest to the visitor, wherever the camera has turned to. */
-  front(out) {
-    const f = (this.fv ??= new Vector3()).copy(this.camera.position).setX(this.camera.position.x - PLACE.b).setZ(0).setLength(1.504);
-    return this.project(f.set(f.x + PLACE.b, f.y, 0.13), out);
   }
 
   /** The outline of the bhatura in the oil as the lens sees it: how far it reaches from its middle in 90 directions. */
