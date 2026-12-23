@@ -45,6 +45,7 @@ const D = Math.PI / 180;
  * `size` is the width and height, in units, that must stay in view. Each layout then has its own
  * frame: w/h = share of the screen that box may fill, x/y = where its centre sits (-1..1).
  * One set of keys therefore composes itself for any screen, from a phone to an ultrawide.
+ * `bleed` instead of x: this share of the box runs off the right edge, however wide the screen is.
  * `pass` marks a key the camera flies through on its way: it is at its fastest there, not slowing down for it.
  * `el` inside a frame looks from that height on that kind of screen instead.
  * `short` is where `tall` moves to when the phone, or what its browser leaves of it, is a short one.
@@ -61,8 +62,8 @@ export function shots({ macro }) {
     // ---- before the cut: the kadhai
     { s: 0, at: [k, 0, oil + 0.60], az: 0, el: -4.2, dist: 3.96, focus: 0.8, f: 0.0045, size: [2.95, 2.2], wide: { w: 0.42, h: 0.68, x: 0, y: -0.27 }, low: { size: 0.86, y: -0.055 }, tall: { w: 0.80, h: 0.36, x: 0, y: -0.20 } },
     { s: 0.62, at: [k, 0, oil + 0.60], az: 1.5, el: 1.5, dist: 3.9, focus: 0.8, f: 0.006, size: [2.95, 2.2], wide: { w: 0.46, h: 0.76, x: 0.04, y: -0.16 }, tall: { w: 0.90, h: 0.4, x: 0, y: -0.04 } },
-    { s: 1.42, at: [k + 0.05, -0.75, oil - 0.05], az: 7, el: 43, dist: 10.6, focus: 0.2, f: 0.012, size: [7.9, 6.6], wide: { w: 0.55, h: 1.0, x: 0.475, y: -0.03 }, tall: { w: 1.02, h: 0.49, x: 0, y: 0.36 }, short: { w: 0.72, y: 0.47 } },
-    { s: 2.12, at: [k + 0.05, -0.65, oil - 0.02], az: 3, el: 45, dist: 9.9, focus: 0.2, f: 0.012, size: [7.4, 6.2], wide: { w: 0.55, h: 1.0, x: 0.465, y: -0.03 }, tall: { w: 1.04, h: 0.5, x: 0, y: 0.36 }, short: { w: 0.72, y: 0.47 } },
+    { s: 1.42, at: [k + 0.05, -0.75, oil - 0.05], az: 7, el: 43, dist: 10.6, focus: 0.2, f: 0.012, size: [7.9, 6.6], wide: { w: 0.57, h: 1.04, bleed: 0.14, y: -0.03 }, tall: { w: 1.02, h: 0.49, x: 0, y: 0.36 }, short: { w: 0.72, y: 0.47 } },
+    { s: 2.12, at: [k + 0.05, -0.65, oil - 0.02], az: 3, el: 45, dist: 9.9, focus: 0.2, f: 0.012, size: [7.4, 6.2], wide: { w: 0.57, h: 1.04, bleed: 0.13, y: -0.03 }, tall: { w: 1.04, h: 0.5, x: 0, y: 0.36 }, short: { w: 0.72, y: 0.47 } },
     { s: CUT, macro: 'a', hold: true },
     // ---- after the cut: the counter
     { s: CUT, macro: 'b', hold: true, cut: true },
@@ -120,5 +121,6 @@ export function frame(key, aspect, height, seen = 1) {
   }
   const [w, h] = key.size;
   const tan = Math.max(h / 2 / key.dist / f.h, w / 2 / key.dist / (f.w * aspect));
+  if (f.bleed) f.x = 1 - (1 - 2 * f.bleed) * w / 2 / key.dist / (tan * aspect);
   return [...key.at, key.az, f.el ? f.el * D : key.el, Math.log(key.dist), Math.log(tan / seen), f.x, f.y * seen + 1 - seen, key.roll, Math.log(1 - key.focus / key.dist), key.f];
 }

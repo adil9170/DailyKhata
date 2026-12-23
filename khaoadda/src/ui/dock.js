@@ -56,6 +56,7 @@ export function dock({ hours, seek, go }) {
     sun.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
     for (const b of beads) { const done = p >= b.p - 0.004; if (done !== b.done) { b.done = done; b.n.classList.toggle('done', done); } }
     past.style.strokeDasharray = `${p.toFixed(4)} 2`; // 2: longer than the arc, or a dot would show at its far end
+    past.style.strokeOpacity = clamp(p * 13 - 1).toFixed(2); // not before it is clear of the sun, or it hangs there like a drip
     const b = (from + (to - from) * p) * D;
     for (const dot of small) { dot.setAttribute('cx', (cx + r * Math.cos(b)).toFixed(1)); dot.setAttribute('cy', (cy - r * Math.sin(b)).toFixed(1)); }
     // the story's own time of day; the last chapter is simply sunset, so that nobody reads an hour there as closing time
