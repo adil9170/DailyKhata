@@ -292,7 +292,7 @@ html:not(.live) .clock { display: none; }
   .go-row { margin-top: 1.05em; }
   .end .crest { width: 87vw; margin-top: 24svh; }
   .end .scrim { top: 40%; }
-  .bye { font-size: clamp(24px, 6.4vw, 48px); }
+  .bye { font-size: clamp(23px, 7.37vw, 76px); } /* as wide as GOOD FOOD BETTER MOOD above it */
   .sheet-in { --w: calc(52dvh - 166px); padding-block: clamp(16px, 3.4dvh, max(24px, 3vw)) clamp(14px, 2.8dvh, max(20px, 2.6vw)); } .sheet h2 { font-size: clamp(34px, 6.2vw, 62px); }
   .plates { grid-template-columns: 1fr; gap: clamp(3px, 1.2dvh, 8px); margin-top: clamp(8px, 2.4dvh, 18px); } .plates li:nth-child(3) { --y: 0; }
   .plates a { display: grid; grid-template-columns: minmax(0, .78fr) minmax(0, 1fr); align-items: center; column-gap: clamp(14px, 4vw, 40px); }
@@ -328,17 +328,17 @@ html:not(.live) .clock { display: none; }
   .top { padding-top: 12px; }
   .logo { width: 126px; }
   .facts { font-size: 13px; }
-  .fact .alt, .end .more { display: block; } .fact :is(i, span.wide) { display: none; } /* the facts stand beside the dock: only what fits there */
+  .fact .alt { display: block; } .fact :is(i, span.wide) { display: none; } /* the facts stand beside the dock: only what fits there */
   @media (max-width: 720px) { :root { --dock-w: 340px; } html:not(.live) { --dock-w: 270px; } .live .dock { font-size: 16.5px; } .live .dock-side { left: 5px; } .live .dock-side ~ .dock-side { left: -5px; } }
   @media (max-width: 660px) { .facts { display: none; } }
   .find .copy { align-items: start; row-gap: 10px; } .find h2 { font-size: min(5.7vw, 14svh); } /* ends before the shop */
   .find .go { padding: .55em 1.2em .48em; }
   .pin span { height: 62px; }
   .end .crest { width: min(42vw, 108svh); margin-top: 8svh; }
-  .end .copy { margin-top: 8px; } .end .more { margin-top: .2em; }
+  .end .copy { margin-top: 10px; }
   .end .scrim { top: 60%; background: linear-gradient(transparent, rgb(34 12 10 / .66) 34%, rgb(27 9 8 / .84)); }
   .find .scrim { background: linear-gradient(rgb(250 208 156 / .78), rgb(250 208 156 / 0) 26%), linear-gradient(100deg, rgb(228 188 148 / .86), rgb(228 188 148 / .74) 36%, rgb(228 188 148 / 0) 62%); }
-  .bye { font-size: 21px; }
+  .bye { font-size: calc(min(42vw, 108svh) * .0847); }
   .sheet-in { padding: 16px 24px 14px; }
   .sheet h2 { font-size: 27px; }
   .shut { top: 6px; }

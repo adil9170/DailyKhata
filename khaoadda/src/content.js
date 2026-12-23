@@ -74,6 +74,6 @@ export const copy = {
     lead: ['Wadala is still asleep.', 'One orange counter isn’t.', 'The kadhai is already hot.'],
   },
   find: { title: ['Find the', 'orange counter.'], lead: 'By Wadala station, on the west side.' },
-  end: { title: 'Sun’s down. See you at sunrise.', lead: 'Adda #1. Many more on the way.' },
+  end: { title: 'See you at sunrise.', lead: 'Adda #1. Many more on the way.' }, // no word about the evening: it would read as a closing time
   sheet: 'One chole, three ways.',
 };
