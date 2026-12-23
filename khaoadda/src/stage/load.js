@@ -4,7 +4,7 @@ import {
 } from 'three';
 import Unpack from './unpack.worker.js?worker&inline';
 
-const url = (file) => new URL(`${import.meta.env.BASE_URL}a/${file}${__ART__}`, location.href).href;
+const url = (file) => new URL(`${import.meta.env.BASE_URL}a/${file}${__ART__}`, document.baseURI).href;
 
 // How long to wait before asking again when the line drops, in seconds. Before the first picture there is
 // little patience (photographs take over); after it there is a lot: this shop is next to a railway line.
