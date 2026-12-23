@@ -10,10 +10,6 @@ def _planes(a,bits):
     for c in range(a.shape[1]):
         for b in range(bits//8): o.append(((d[:,c]>>(8*b))&255).astype(np.uint8).tobytes())
     return b''.join(o)
-def octa_tris(n):
-    """octahedral grid -> triangles whose diagonals run along the rim of the loaf instead of across it (no saw-tooth edge)"""
-    q=grid_faces(n); i,j=np.divmod(q[:,0],n); c=(n-1)/2; s=((i+.5-c)*(j+.5-c)>0)[:,None,None]
-    return np.where(s,np.stack([q[:,[0,1,3]],q[:,[1,2,3]]],1),np.stack([q[:,[0,1,2]],q[:,[0,2,3]]],1)).reshape(-1,3)
 class Pack:
     def __init__(s): s.head={'m':[]}; s.buf=[]; s.off=0
     def _add(s,b): o=s.off; s.buf.append(b); s.off+=len(b); return o
@@ -47,6 +43,4 @@ def img(fn,a,q=84,mobile=True,mq=None,exact=False):
     u=(np.clip(a,0,1)*255+.5).astype(np.uint8); im=Image.fromarray(u); im.save(WEB+fn+'.webp',quality=q,method=6,use_sharp_yuv=True); sizes[fn+'.webp']=os.path.getsize(WEB+fn+'.webp')
     if mobile: m=im.resize((im.width//2,im.height//2),Image.BOX); m.save(WEB+fn+'.m.webp',quality=mq or q,method=6,use_sharp_yuv=True); sizes[fn+'.m.webp']=os.path.getsize(WEB+fn+'.m.webp')
 def enc_light(L,scale): return lin2srgb(np.clip(L/scale,0,1))          # same curve as colour textures: the GPU decodes it for free
-def rgb9e5(c):
-    c=np.clip(np.asarray(c,np.float64),0,65408); m=c.max(-1); e=np.maximum(-16,np.floor(np.log2(np.maximum(m,1e-12))))+16; d=2.**(e-24); mm=np.floor(m/d+.5); e=np.where(mm==512,e+1,e); d=2.**(e-24); q=np.clip(np.floor(c/d[...,None]+.5),0,511).astype(np.uint32); return q[...,0]|(q[...,1]<<9)|(q[...,2]<<18)|(e.astype(np.uint32)<<27)
 def corner_avg(a): return (a[:-1,:-1]+a[1:,:-1]+a[:-1,1:]+a[1:,1:])/4

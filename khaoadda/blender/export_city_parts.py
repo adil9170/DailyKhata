@@ -1,7 +1,7 @@
-"""The shop with its baked light -> s.bin, w_sign.webp; everything that drives -> t.bin; the light of its lamps on the ground -> w_glow.webp.   python export_city_parts.py [shop] [traffic] [glow]"""
+"""The shop with its baked light -> s.bin, w_sign.webp, w_badge.webp; everything that drives -> t.bin; the light of its lamps on the ground -> w_glow.webp.   python export_city_parts.py [shop] [traffic] [glow]"""
 import sys, os
 from webio import *
-TMP = os.environ.get('CITY', '/tmp/claude-0/s/552354625088/scratchpad/city/')
+HERE = os.path.dirname(os.path.abspath(__file__)); TMP = os.environ.get('CITY', HERE + '/bake/city/'); SIGN = os.environ.get('SIGN', HERE + '/maps/sign.png')
 def front(d):
     """which of the two evening pictures a point is painted from (evening.py): 0 = the back one, 1 = the front one (people, tables, canvas, flowers), .5 = neither (strings of bulbs, the far end of the forecourt)"""
     from shop import G, MAT
@@ -16,9 +16,15 @@ def shop():
         c = np.bincount(inv, minlength=n); g = np.stack([np.bincount(inv, L[:, i], n) for i in range(3)], 1) / c[:, None]
         for _ in range(k): w = np.bincount(a, minlength=n) + np.bincount(b, minlength=n); m = np.stack([np.bincount(a, g[b, i], n) + np.bincount(b, g[a, i], n) for i in range(3)], 1); g = g * .5 + .5 * m / np.maximum(w, 1)[:, None]
         return g[inv]
-    day = even(sky) + even(sun); lamp = even(lamp, 1); q = lambda x, s: np.sqrt(np.clip(x / s, 0, 1)); warm = lamp.mean(1); print('day', np.percentile(day, 99.5, 0).round(3), 'lamp', np.percentile(warm, [50, 90, 99, 99.8]).round(3))
+    # what the street throws up at the canvas is soft: no fold of it may be brighter than its neighbour (the drone starts a hand's breadth above it)
+    from scipy.spatial import cKDTree
+    day = even(sky) + even(sun)
+    for up in (1, -1):
+        i = np.where((d['M'] == MAT['cloth']) & (N[:, 2] * up > .5))[0]; W = [(j, np.exp(-((V[i[j]] - V[i[k]]) ** 2).sum(1) / (2 * .30 ** 2))) for k, j in enumerate(cKDTree(V[i]).query_ball_point(V[i], .9))]; day[i] = np.array([(day[i[j]] * w[:, None]).sum(0) / w.sum() for j, w in W])
+    lamp = even(lamp, 1); q = lambda x, s: np.sqrt(np.clip(x / s, 0, 1)); warm = lamp.mean(1); print('day', np.percentile(day, 99.5, 0).round(3), 'lamp', np.percentile(warm, [50, 90, 99, 99.8]).round(3))
     p = Pack(); p.mesh('shop', 'mesh', V, F, normal=(N, 'nrm'), color=(np.c_[lin2srgb(np.clip(d['C'], 0, 1)), q(warm, 3.)], 'u8'), day=(np.c_[q(day, 1.2), front(d)], 'u8'), id=(np.c_[d['M'], d['M'] * 0, d['M'] * 0, d['M'] * 0], 'id'), uv=(np.clip(d['U'], 0, 1), 'uv')); p.write('s.bin')
-    im = np.asarray(Image.open(TMP + 'sign.png').convert('RGB'), np.float32) / 255; img('w_sign', im, 82); print({k: v for k, v in sizes.items()})
+    im = np.asarray(Image.open(SIGN).convert('RGB'), np.float32) / 255; img('w_sign', im, 82)
+    b = Image.open(HERE + '/data/badge.webp').convert('RGBA'); a = Image.new('RGBA', b.size, '#ee7a10'); a.alpha_composite(b); img('w_badge', np.asarray(a.convert('RGB').resize((512, 512), Image.LANCZOS), np.float32) / 255, 84); print(sizes)
 def traffic():
     from shop import small, normals
     from traffic import FLEET, MAT
@@ -37,7 +43,7 @@ def traffic():
     p.write('t.bin')
 def glow():
     """the light of all lamps on the ground (evening.py glow), north up, square root of a half"""
-    a = np.load('/tmp/claude-0/s/552354625088/scratchpad/ev/glow.npy')[::-1]; import cv2; a = cv2.GaussianBlur(np.maximum(a, 0), (0, 0), .8); img('w_glow', np.sqrt(np.clip(a / 2., 0, 1)), 84, False); print({k: v for k, v in sizes.items()})
+    a = np.load(os.environ.get('EV', HERE + '/bake/evening/') + 'glow.npy')[::-1]; import cv2; a = cv2.GaussianBlur(np.maximum(a, 0), (0, 0), .8); img('w_glow', np.sqrt(np.clip(a / 2., 0, 1)), 84, False); print({k: v for k, v in sizes.items()})
 if __name__ == '__main__':
     if 'glow' in sys.argv: glow()
     if 'shop' in sys.argv: shop()

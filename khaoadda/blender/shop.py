@@ -1,11 +1,12 @@
 """The Adda: the shop at the head of the market row, its forecourt and everyone in it. a runs north-east along the row, b north-west across it, z up; metres.
 Light is path-traced once and kept per point: what sky and sunlit ground send to it (day), what the shop's own lamps send to it (dusk).
-python shop.py look [view]   test picture;   python shop.py bake [samples]   -> s.bin, w_sign.webp"""
+python shop.py look [view]   test picture;   python shop.py bake [samples]   -> bake/city/; then export_city_parts.py"""
 import sys, os
 from traffic import *
 from bl import *
 MAT.update(cloth=6, paver=7, tile=8, sign=9, glow=10, wood=11)
-G = .19; R_ = np.random.RandomState(5); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE_ = os.path.dirname(os.path.abspath(__file__)); TMP_ = os.environ.get('CITY', HERE_ + '/bake/city/'); SIGN = os.environ.get('SIGN', HERE_ + '/maps/sign.png')   # the sheet of painted signs: tools/sign.mjs
+G = .19; R_ = np.random.RandomState(5); sys.path.insert(0, HERE_)
 ORANGE, CREAM, STEEL = '#ee7a10', '#f1e2c4', '#c3c6c6'
 class Set(Poly):
     def __init__(s): super().__init__(); s.U = []
@@ -56,7 +57,7 @@ def architecture():
     # the sign: the brand's own banner, front and street side, in a dark frame
     z0, z1 = 2.92, 4.34; F_, S_ = -3.78, 6.46; p.box(F_ + .02, -3.5, -.16, S_ - .02, z0, z1, '#3a2114'); p.box(-3.5, 1.02, 6.3, S_ - .02, z0 + .28, z1 - .02, '#3a2114')
     p.sign([(F_, S_, z0 + .04), (F_, -.14, z0 + .04), (F_, -.14, z1 - .04), (F_, S_, z1 - .04)], (0, 0, 2048, 464)); p.sign([(1.0, S_, z0 + .32), (F_, S_, z0 + .32), (F_, S_, z1 - .06), (1.0, S_, z1 - .06)], (0, 464, 1536, 744))
-    for b in np.linspace(.6, 5.7, 5): p.bar((F_, b, z1), (F_ - .55, b, z1 + .22), .014, '#2b211c'); p.round((F_ - .58, b), .10, .03, z1 + .10, z1 + .24, '#2b211c', 'metal', 9); p.round((F_ - .58, b), .035, .035, z1 + .07, z1 + .11, '#ffe2b0', 'glow', 6)
+    for b in np.linspace(.6, 5.7, 5): p.bar((F_, b, z1), (F_ - .55, b, z1 + .22), .014, '#2b211c'); [p.round((F_ - .58, b), r0, r1, z1 + h0, z1 + h1, '#241a16', 'paint', 20, h1 > .23) for r0, h0, r1, h1 in ((.105, .095, .096, .135), (.096, .135, .066, .180), (.066, .180, .030, .212), (.030, .212, .026, .245))]; p.round((F_ - .58, b), .035, .035, z1 + .07, z1 + .11, '#ffe2b0', 'glow', 8)      # enamel shades: the drone lifts off right past them
     # counter: orange, lettered, steel on top; it wraps the corner
     p.box(-3.42, -2.82, .30, 6.22, L, 1.24, ORANGE, 'paint', skip='a'); p.sign([(-3.421, 6.22, .48), (-3.421, .30, .48), (-3.421, .30, 1.22), (-3.421, 6.22, 1.22)], (0, 744, 2048, 1000)); p.box(-3.43, -3.42, .30, 6.22, .19, .48, '#7c1d08'); p.box(-3.50, -2.78, .22, 6.30, 1.24, 1.285, STEEL, 'metal')
     p.box(-2.82, .95, 5.62, 6.22, L, 1.24, ORANGE, 'paint', skip='l'); p.sign([(.95, 6.221, .48), (-3.42, 6.221, .48), (-3.42, 6.221, 1.22), (.95, 6.221, 1.22)], (0, 744, 1512, 1000)); p.box(-3.42, .95, 6.22, 6.23, .19, .48, '#7c1d08'); p.box(-2.78, .98, 5.58, 6.30, 1.24, 1.285, STEEL, 'metal')
@@ -124,7 +125,7 @@ def everything(people=True):
 AX = np.array([.6428, .7660]); BX = np.array([-.7660, .6428]); loc = lambda x, y: (x * AX[0] + y * AX[1], x * BX[0] + y * BX[1])
 D_ = math.pi / 180; SD = np.array([math.sin(243 * D_) * math.cos(17 * D_), math.cos(243 * D_) * math.cos(17 * D_), math.sin(17 * D_)]); SUN = np.array([*loc(SD[0], SD[1]), SD[2]])
 def materials(o, d, flat=False):
-    names = {v: k for k, v in MAT.items()}; names[12] = 'person'; im = bpy.data.images.load(os.environ.get('SIGN', '/tmp/claude-0/s/552354625088/scratchpad/city/sign.png')); used = np.unique(d['M']); idx = np.zeros(len(d['F']), np.int32)
+    names = {v: k for k, v in MAT.items()}; names[12] = 'person'; im = bpy.data.images.load(SIGN); used = np.unique(d['M']); idx = np.zeros(len(d['F']), np.int32)
     for i, k in enumerate(used):
         n = names[k]; m = M(n); idx[d['M'][d['F'][:, 0]] == k] = i
         if n == 'sign': t = m.node('ShaderNodeTexImage', image=im, inp={'Vector': m.attr('uv', 'Vector')}); m.set(Base_Color=t.outputs[0], Roughness=.5)
@@ -188,7 +189,7 @@ def normals(V, F): n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]
 if __name__ == '__main__' and sys.argv[1] == 'bake':
     from bakelib import bake_vert, select
     from webio import *
-    import time; T0 = time.time(); spp = int(sys.argv[2]) if len(sys.argv) > 2 else 64; which = sys.argv[3] if len(sys.argv) > 3 else 'all'; tmp = '/tmp/claude-0/s/552354625088/scratchpad/city/'
+    import time; T0 = time.time(); spp = int(sys.argv[2]) if len(sys.argv) > 2 else 64; which = sys.argv[3] if len(sys.argv) > 3 else 'all'; tmp = TMP_; os.makedirs(tmp, exist_ok=True)
     s = reset(64, 64, spp); s.cycles.max_bounces = 5; s.cycles.diffuse_bounces = 4
     fn = tmp + 'shop.npz'
     if which == 'model': d = split(everything(), lambda P: np.where((np.abs(P[:, 2] - G) < .02) & (P[:, 0] < -3.4), 1.1, np.where(P[:, 0] < -3.6, .8, .75))); np.savez(fn, **d); print(len(d['V']), 'points', len(d['F']), 'triangles'); sys.exit()

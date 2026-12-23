@@ -1,5 +1,5 @@
 """What hangs at the front edge of the stall, between you and the counter: marigolds on a string with mango leaves, and one lemon with seven chillies against the evil eye.
-hang.py phool|mirch|look  pixels-per-unit samples  ->  out/hang_phool.exr, out/hang_mirch.exr. Then export_near.py hang"""
+hang.py phool|mirch|look  pixels-per-unit samples  ->  out/hang_phool.exr, out/hang_mirch.exr. Then export_hang.py"""
 import sys, time, os; t0 = time.time(); w, PX, spp = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); sys.argv = ['x']
 from counter import *
 R3 = lambda e: np.array(mathutils.Euler(e).to_matrix())

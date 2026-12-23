@@ -6,7 +6,7 @@ python evening.py cast                     the people, once, finely meshed (cach
 python evening.py look NAME W H SPP [a,b,z>a,b,z@fov;...]   test pictures"""
 import sys, os, time, math
 import numpy as np
-T0 = time.time(); TMP = os.environ.get('EV', '/tmp/claude-0/s/552354625088/scratchpad/ev/')
+T0 = time.time(); TMP = os.environ.get('EV', os.path.dirname(os.path.abspath(__file__)) + '/bake/evening/'); os.makedirs(TMP, exist_ok=True)
 say = lambda *a: print(f'{time.time() - T0:6.1f}s', *a, flush=True)
 what = sys.argv[1] if __name__ == '__main__' else ''
 if what == 'site':
@@ -268,7 +268,7 @@ def dusk_sky():
     w = bpy.context.scene.world; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear(); N = lambda t, **k: nt.nodes.new(t); L = nt.links.new; out = N('ShaderNodeOutputWorld'); bg = N('ShaderNodeBackground'); tc = N('ShaderNodeTexCoord'); sx = N('ShaderNodeSeparateXYZ'); L(tc.outputs['Generated'], sx.inputs[0]); r = N('ShaderNodeValToRGB'); e = r.color_ramp.elements; e[0].position = .0; e[0].color = (.112, .112, .215, 1); e[1].position = .62; e[1].color = (.040, .092, .265, 1); L(sx.outputs[2], r.inputs[0])
     d = N('ShaderNodeVectorMath'); d.operation = 'DOT_PRODUCT'; L(tc.outputs['Generated'], d.inputs[0]); s = np.array([SUN[0], SUN[1], .02]); d.inputs[1].default_value = s / np.linalg.norm(s); m = N('ShaderNodeMapRange'); L(d.outputs['Value'], m.inputs[0]); m.inputs[1].default_value = .35; m.inputs[2].default_value = 1.; m.interpolation_type = 'SMOOTHSTEP'; x = N('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = 'ADD'; L(m.outputs[0], x.inputs[0]); L(r.outputs[0], x.inputs[6]); x.inputs[7].default_value = (.40, .165, .085, 1); L(x.outputs[2], bg.inputs[0]); L(bg.outputs[0], out.inputs[0])
 def sign_mat():
-    m = M('sign'); im = bpy.data.images.load('/tmp/claude-0/s/552354625088/scratchpad/city/sign.png'); t = m.node('ShaderNodeTexImage', image=im, inp={'Vector': m.attr('uv', 'Vector')}); m.set(Base_Color=t.outputs[0], Roughness=.5, Specular_IOR_Level=.25); m.bump(3, .06, .02, 3); return m.m
+    m = M('sign'); im = bpy.data.images.load(SIGN); t = m.node('ShaderNodeTexImage', image=im, inp={'Vector': m.attr('uv', 'Vector')}); m.set(Base_Color=t.outputs[0], Roughness=.5, Specular_IOR_Level=.25); m.bump(3, .06, .02, 3); return m.m
 def street(X):
     """the ground of the browser's model, class by class, so that lane marks and kerbs lie in the same place in both"""
     import json; r = json.load(open(TMP + 'ground.json')); V = np.array(r['V'], float).reshape(-1, 3); K = np.array(r['K']); from plan import AX, BX

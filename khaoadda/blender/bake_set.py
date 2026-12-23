@@ -1,4 +1,4 @@
-"""usage: bake_set.py b|p|r part [quality] -> bake/<set>_<part>.npz + .json.   parts: food, bread, metal, name, floor, rice, open (several joined by commas)
+"""usage: bake_set.py b|p|r part [quality] -> bake/<set>_<part>.npz + .json.   parts: food, bread, metal, rice, open (several joined by commas)
 open: the counter with nothing on it but the dish. Its sheets say what the dish alone takes from the light; walls and letters add their shadows live"""
 import sys,os
 W=sys.argv[1]; PART=sys.argv[2].split(','); Q=float(sys.argv[3]) if len(sys.argv)>3 else 1.; sys.argv=['x']; os.environ.setdefault('BKDIR','bake'); SIZES=os.environ.get('SIZES','LS')
@@ -81,7 +81,7 @@ def light(h):
     """light on open counter, as measured (no denoising: a flat patch needs none)"""
     rig(h); me=flat.data; at=me.color_attributes.get('bake') or me.color_attributes.new('bake','FLOAT_COLOR','POINT'); return bake_vert([flat],4000,'L')[0].mean(0)
 for si,h in enumerate(HRS):
-    if not has('food','bread','metal','name','rice','leaves'): break
+    if not has('food','bread','metal','rice','leaves'): break
     base=light(h); meta[f'base{si}']=base.tolist(); t=f'_s{si}'; log('hour',h,'open counter',base.round(3)); show('L')
     if has('bread'):
         for i,o in enumerate(BR): z=1024 if W=='b' else 512; N[f'bread{i}{t}']=half(bake_tex(o,z,z,r(18 if W=='b' else 24),'L')); log('  bread',i)
@@ -95,25 +95,10 @@ for si,h in enumerate(HRS):
         for nm,o in zip(('plate','bowl'),plates): N[nm+t]=half(bake_tex(o,1024,256,r(64),'C')); log('  ',nm)
         if W=='p' and si==0:
             show('L',True,False); N['plate_np']=half(bake_tex(pl,1024,256,r(64),'C')); show('L'); log('   plate before the puri land')
-    if has('name'):
-        for q,(o,_) in zip('LS',names):
-            if q not in SIZES: continue
-            show(q); N[f'name{q}{t}']=half(bake_tex(o,1024,512,r(48),'L',4)); log('  name',q)
 if has('metal') and pr:                                                # tableware is only seen in passing: one hour is enough
     h=12.5; meta['baseP']=light(h).tolist(); meta['hourP']=h; show('L'); cv=VIEWS['pr']; at=np.array(cv['at'])-[PLACE[W],0,0]; sitecam(**{**cv,'at':at},aspect=1.6); meta['eyeP']=list(S().camera.location)
     for o in pr: N[o.name+'_p']=half(bake_tex(o,512,256,r(64),'C')); log('  ',o.name)
     S().camera=cam0
-if has('floor'):
-    deep(5); tw=896 if W=='r' else 1024; th=int(round(tw*(LEDGE['y']-Y0)/(REG[1]-REG[0])/8)*8); meta['floor']=[tw,th]; lx=768; ly=64
-    for k,h in enumerate(STEPS):
-        base=light(h); meta[f'step{k}']=base.tolist(); show(None,False); lone=np.maximum(bake_tex(rg,tw,th,r(28),'L'),1e-3); first=h in HRS
-        if first: lb=np.maximum(bake_tex(ledR,lx,ly,r(96),'L',2),1e-3); N[f'ledge0_{HRS.index(h)}']=half(lb/base)
-        N[f'floor0_{k}']=half(lone/base)
-        for q in SIZES:
-            show(q); N[f'floor{q}_{k}']=half(bake_tex(rg,tw,th,r(28),'L')/lone)
-            if first: N[f'ledge{q}_{HRS.index(h)}']=half(bake_tex(ledR,lx,ly,r(96),'L',2)/lb)
-            if W=='p' and k==1: show(q,True,False); N[f'floor{q}_np']=half(bake_tex(rg,tw,th,r(28),'L')/lone)
-        log('  floor step',k,h)
 if OPEN:
     deep(5); tw=896 if W=='r' else 1024; th=int(round(tw*(LEDGE['y']-Y0)/(REG[1]-REG[0])/8)*8); meta['floor']=[tw,th]
     for k,h in enumerate(STEPS):

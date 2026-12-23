@@ -1,6 +1,6 @@
 // The light of one day at the counter, 6 AM to sunset. The same table drives the Blender bakes
-// (blender/set2.py), so real-time reflections always agree with the baked light.
-import { Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector2, Vector3, Vector4 } from 'three';
+// (`day` in blender/counter.py), so real-time reflections always agree with the baked light.
+import { Color, Vector2, Vector3, Vector4 } from 'three';
 import measured from './light.json';
 
 const hex = (h) => { const c = new Color(h); return [c.r, c.g, c.b]; }; // linear
@@ -72,28 +72,6 @@ const open = measured.hours.map((h, i) => ({ h, rgb: measured.base[i] }));
 export function counterLight(h, out) {
   const [a, b, t] = between(open, h);
   return out.set(...mix3(a.rgb, b.rgb, t));
-}
-
-/** Sky light along the profile of the low wall (across) for the hours of the day (down). */
-export function wallTable() {
-  const { wall, s, wallHours } = measured;
-  const w = 64;
-  const data = new Uint16Array(w * wall.length * 4);
-  wall.forEach((row, j) => {
-    for (let i = 0; i < w; i++) {
-      const q = i / (w - 1);
-      let k = s.findIndex((v) => v >= q);
-      k = Math.max(1, k < 0 ? s.length - 1 : k);
-      const t = Math.min(1, Math.max(0, (q - s[k - 1]) / (s[k] - s[k - 1])));
-      for (let c = 0; c < 3; c++) data[(j * w + i) * 4 + c] = DataUtils.toHalfFloat(mix(row[(k - 1) * 3 + c], row[k * 3 + c], t));
-      data[(j * w + i) * 4 + 3] = DataUtils.toHalfFloat(1);
-    }
-  });
-  const t = new DataTexture(data, w, wall.length, RGBAFormat, HalfFloatType);
-  t.minFilter = t.magFilter = LinearFilter;
-  t.needsUpdate = true;
-  const rows = wallHours.map((h, i) => ({ h, i }));
-  return { texture: t, row: (h) => { const [a, b, k] = between(rows, h); return (mix(a.i, b.i, k) + 0.5) / rows.length; } };
 }
 
 export function daylight(h, world) {

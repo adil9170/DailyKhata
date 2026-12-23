@@ -1,4 +1,4 @@
-// Shapes simple enough to be worked out here instead of being sent: everything turned on a lathe, and the low wall.
+// Shapes simple enough to be worked out here instead of being sent: everything turned on a lathe.
 import { BufferAttribute, BufferGeometry } from 'three';
 
 const build = (position, normal, uv, index) => {
@@ -29,25 +29,4 @@ export function turned(rows, around, tile = 0, tiles = 1) {
     }
   }
   return build(position, normal, uv, cells(around + 1, rows.length));
-}
-
-/** The low wall behind the dishes: a long straight run with a half-round end. profile: [y, z] from its foot to the middle of its top. */
-export function wall(profile, s, from, to, turn = 28) {
-  const n = profile.length;
-  const mid = profile[n - 1][0];
-  const lean = profile.map((_, i) => {
-    const a = profile[Math.max(0, i - 1)]; const b = profile[Math.min(n - 1, i + 1)];
-    const y = -(b[1] - a[1]); const z = b[0] - a[0]; const l = Math.hypot(y, z);
-    return [y / l, z / l];
-  });
-  const frames = [[from, 0, -1], [to, 0, -1]];
-  for (let i = 1; i <= turn; i++) { const a = (i / turn) * Math.PI; frames.push([to, Math.sin(a), -Math.cos(a)]); }
-  const position = []; const normal = []; const uv = [];
-  for (const [x, nx, ny] of frames) for (let j = 0; j < n; j++) {
-    const off = mid - profile[j][0];
-    position.push(x + nx * off, mid + ny * off, profile[j][1]);
-    normal.push(nx * -lean[j][0], ny * -lean[j][0], lean[j][1]);
-    uv.push(0, s[j]);
-  }
-  return build(position, normal, uv, cells(frames.length, n));
 }

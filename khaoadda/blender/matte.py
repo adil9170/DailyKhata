@@ -3,7 +3,7 @@ python matte.py NAME [preview]"""
 import sys, os
 import numpy as np, cv2
 from PIL import Image
-TMP = os.environ.get('EV', '/tmp/claude-0/s/552354625088/scratchpad/ev/'); EXPOSURE = float(os.environ.get('EXPO', 2.1))
+TMP = os.environ.get('EV', os.path.dirname(os.path.abspath(__file__)) + '/bake/evening/'); EXPOSURE = float(os.environ.get('EXPO', 2.1))
 def film(c, k=EXPOSURE):
     """AgX as in src/wadala/air.js, so that the picture and the model beside it look like one photograph"""
     A = np.array([[.842479, .0423282, .0423757], [.0784336, .8784686, .0784336], [.0792237, .0791661, .879143]]); B = np.array([[1.196879, -.0528969, -.0529716], [-.0980209, 1.151903, -.0980435], [-.0990297, -.0989612, 1.151074]])

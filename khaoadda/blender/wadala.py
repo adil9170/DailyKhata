@@ -82,7 +82,6 @@ def maps():
     img('w_far', lin2srgb(a), 80); say('w_far', sizes['w_far.webp'], sizes['w_far.m.webp'])
     n = 1024; near = Sn; water = cv2.GaussianBlur(cv2.resize(w, (n, n), interpolation=cv2.INTER_AREA), (0, 0), .6)
     pic = np.stack([near, water, np.zeros_like(near)], -1); pic[..., 2] = near; pic = np.stack([near, water, near], -1); img('w_sky', pic, 82); say('w_sky', sizes['w_sky.webp'])
-    img('w_check', np.concatenate([np.repeat(Sn[::-1, :, None], 3, 2), lin2srgb(cv2.resize(a, (n, n), interpolation=cv2.INTER_AREA))[::-1]], 1), 85, mobile=False)
 
 # ------------------------------------------------------------------ outlines, tracks, trees, ground
 def pack():

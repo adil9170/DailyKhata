@@ -166,20 +166,6 @@ def gravy(n,R,p,r,level,seed=3,fine=.0016):
     P=np.stack([X,Y,h],-1); return dict(P=P,col=col,oil=oil,rough=np.clip(.30-.20*oil+.08*s,.06,.5))
 
 # ------------------------------------------------------------------ garnish
-def onion_ring(R,seed,nt=220,nc=26,w=.034,h=.036):
-    rs=np.random.RandomState(seed); th=np.linspace(0,2*np.pi,nt); ph=np.linspace(0,2*np.pi,nc); T,F=np.meshgrid(th,ph,indexing='ij')
-    q=np.stack([np.cos(T),np.sin(T),np.full_like(T,seed*3.3)],-1)
-    Rt=R*(1+.05*np.cos(2*T+rs.uniform(6))+.045*perlin(q*1.1)+.014*perlin(q*3.3))
-    ww=w*(1+.25*perlin(q*1.6+4)); hh=h*(1+.12*perlin(q*1.9+8))
-    sq=lambda a,e:np.sign(a)*np.abs(a)**e
-    a=sq(np.cos(F),.55)*ww*.5; b=sq(np.sin(F),.5)*hh*.5; b=b*(1+.15*np.cos(F))
-    z=.030*perlin(q*.9+2)+.004*perlin(q*5)
-    P=np.stack([(Rt+a)*np.cos(T),(Rt+a)*np.sin(T),b+z],-1)
-    out=np.cos(F); s=np.stack([T*R*26,F*0+out*3,F*0+seed],-1)
-    fib=.5+.5*perlin(np.stack([np.cos(T)*R*60,np.sin(T)*R*60,out*1.5],-1))
-    k=np.clip(sstep(.52,.98,out)*1.0+sstep(-.80,-1.,out)*.28+.06*fib,0,1)
-    col=ramp(k,[(0,'#f7e9ee'),(.18,'#efd3e2'),(.45,'#d59ac0'),(.75,'#a34e8e'),(1,'#7a2b68')])
-    return dict(P=P,col=col,trans=1-k)
 def tube_faces(nt,nc):
     a=np.arange(nt*nc).reshape(nt,nc); return np.stack([a[:-1,:-1],a[1:,:-1],a[1:,1:],a[:-1,1:]],-1).reshape(-1,4)
 
@@ -203,30 +189,6 @@ def coriander(seed,nr=26,nt=150,size=.16):
     return dict(P=np.stack([X,Y,Z],-1),col=col)
 def polar_faces(nt,nr): return tube_faces(nt,nr)
 
-def lemon_wedge(n=260,ang=78,seed=2,a=.335,b=.255):
-    """wedge cut along the long axis: two flesh faces + rind. returns list of patches"""
-    half=np.radians(ang/2); out=[]
-    prof=lambda u:b*np.maximum(1-np.abs(u)**2.35,0)**.5*(1-.06*u)+.030*np.exp(-((np.abs(u)-.97)/.10)**2)*(np.abs(u)<1)      # radius along axis (with nipple)
-    u=np.linspace(-.995,.995,n); q=np.linspace(0,1,n//2); U,Q=np.meshgrid(u,q,indexing='ij'); Rm=prof(U)
-    for sd in(-1,1):
-        r=Q*Rm; x=U*a; w=np.stack([x*13+sd*7,r*4.2+np.abs(x)*0,x*0+seed],-1)
-        # juice sacs: long cells fanning from the axis
-        rs=np.random.RandomState(seed+sd+5); k=520; pu=rs.uniform(-1,1,k); pq=rs.uniform(.03,.98,k)
-        f=lambda uu,qq:np.stack([uu*a*(1+.35*qq)*15,qq*prof(uu)*5.2],-1)
-        d,i=cKDTree(f(pu,pq)).query(f(U,Q).reshape(-1,2),k=2,workers=-1); e=(d[:,1]-d[:,0]).reshape(U.shape); cell=sstep(0,.16,e)
-        rnd=rs.uniform(size=k)[i[:,0]].reshape(U.shape)
-        pith=sstep(Rm-.034,Rm-.022,r)+sstep(.012,.003,r)*.8+sstep(.90,.96,np.abs(U)); pith=np.clip(pith,0,1); rind=sstep(Rm-.010,Rm-.005,r)
-        zoff=(.010*cell*(.5+.5*rnd)-.004)*(1-pith)+.002*pith
-        c,s=np.cos(half),np.sin(half)*sd; nx=np.array([0,-np.sin(half)*sd*0,0])
-        dirr=np.array([0,s,c]); nor=np.array([0,c*sd,-np.sin(half)])         # radial dir / outward normal of the cut
-        P=np.stack([x,r*dirr[1]+zoff*nor[1],r*dirr[2]+zoff*nor[2]],-1)
-        fl=ramp(np.clip(.25+.5*rnd+.35*(1-cell),0,1),[(0,'#fbeb9a'),(.5,'#f4d955'),(1,'#e2b92a')]); fl=mix(fl,hexl('#fff6cf')[None,None],((1-cell)*.55)[...,None])
-        col=mix(fl,hexl('#fdf6dc')[None,None],pith[...,None]); col=mix(col,hexl('#f0bf18')[None,None],rind[...,None])
-        out.append(dict(P=P,col=col,wet=1-pith))
-    T=np.linspace(-half,half,n//2); U2,T2=np.meshgrid(u,T,indexing='ij'); R2=prof(U2)
-    q2=np.stack([U2*a,R2*np.sin(T2),R2*np.cos(T2)],-1); pore=blob=perlin(q2*62); R3=R2-.0035*sstep(.25,.6,pore)+.003*perlin(q2*9)
-    P=np.stack([U2*a,R3*np.sin(T2),R3*np.cos(T2)],-1); col=ramp(np.clip(.5+.6*fbm(q2*6,2)-.4*sstep(.25,.6,pore),0,1),[(0,'#dba20c'),(.5,'#f2c41c'),(1,'#f8d640')]); out.append(dict(P=P,col=col,wet=P[...,0]*0))
-    return out
 
 def rice_grain(nt=14,nc=9,L=.082,r=.0102,bend=.10,seed=0):
     t=np.linspace(0,1,nt); ph=np.linspace(0,2*np.pi,nc); T,F=np.meshgrid(t,ph,indexing='ij')
@@ -251,25 +213,3 @@ def rice_h(x,y):
     q=np.stack([x*2.2,y*2.2,np.zeros_like(x)+4.4],-1)
     dome=.40*np.sqrt(np.clip(1-((x+.52)/.98)**2-(y/1.34)**2*.92,0,1))
     side=sstep(-.10,.42,e)*sstep(1.31,1.05,r); return .035+dome*side*(1+.22*fbm(q,3))+.05*sstep(-.12,.10,e)*sstep(1.30,1.22,r)
-def rice_scatter(N,seed=5):
-    rs=np.random.RandomState(seed); x=[];y=[]
-    while len(x)<N:
-        a=rs.uniform(-1.32,.12,4*N); b=rs.uniform(-1.32,1.32,4*N); ok=(np.hypot(a,b)<1.27+rs.normal(size=4*N)*.012)&(a<rice_edge(b)+.05+rs.normal(size=4*N)*.03); x=np.r_[x,a[ok]]; y=np.r_[y,b[ok]]
-    x,y=x[:N],y[:N]; e=.012; hx=(rice_h(x+e,y)-rice_h(x-e,y))/(2*e); hy=(rice_h(x,y+e)-rice_h(x,y-e))/(2*e)
-    n=np.stack([-hx,-hy,np.ones(N)],1); n/=np.linalg.norm(n,axis=1,keepdims=True); yaw=rs.uniform(0,2*np.pi,N); t=np.stack([np.cos(yaw),np.sin(yaw),np.zeros(N)],1); t-=n*(t*n).sum(1,keepdims=True); t/=np.linalg.norm(t,axis=1,keepdims=True)
-    tilt=rs.normal(size=N)*.24+(rs.uniform(size=N)<.10)*rs.uniform(-.6,.6,N); ax=t*np.cos(tilt)[:,None]+n*np.sin(tilt)[:,None]; b=np.cross(n,ax); b/=np.linalg.norm(b,axis=1,keepdims=True); up=np.cross(ax,b)
-    roll=rs.uniform(0,2*np.pi,N); b2=b*np.cos(roll)[:,None]+up*np.sin(roll)[:,None]; u2=np.cross(ax,b2)
-    lift=rs.uniform(-.012,.016,N); pos=np.stack([x,y,rice_h(x,y)+lift],1); sc=rs.uniform(.88,1.12,N)
-    soak=sstep(.02,-.16,(rice_edge(y)-x)*-1-.0) if False else sstep(.16,-.02,rice_edge(y)-x+rs.normal(size=N)*.035)
-    return pos,np.stack([ax,b2,u2],2),sc,soak,rs.uniform(size=N)
-def pack_plate(N,seed=8,rad=(.055,.067),iters=360):
-    rs=np.random.RandomState(seed); r=rs.uniform(*rad,N); p=np.stack([rs.uniform(.15,1.05,N),rs.uniform(-1,1,N),rs.uniform(.1,.9,N)],1)
-    for it in range(iters):
-        p[:,2]-=.006; p[:,0]+=.0004*(.55-p[:,0])
-        for _ in range(3):
-            pr=cKDTree(p).query_pairs(rad[1]*2.02,output_type='ndarray')
-            if len(pr):
-                i,j=pr.T; d=p[i]-p[j]; l=np.linalg.norm(d,axis=1)+1e-9; o=(r[i]+r[j])*.965-l; m=o>0; i,j,d,l,o=i[m],j[m],d[m],l[m],o[m]; c=d/l[:,None]*(o*.5)[:,None]; np.add.at(p,i,c); np.add.at(p,j,-c)
-            p[:,2]=np.maximum(p[:,2],.03+r); q=np.hypot(p[:,0],p[:,1]); k=q>1.27-r; p[k,:2]*=((1.27-r)/np.maximum(q,1e-9))[k,None]
-            e=rice_edge(p[:,1])+.05+r*.6+np.maximum(0,.0*(p[:,2])); k=p[:,0]<e; p[k,0]=e[k]
-    return p,r

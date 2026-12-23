@@ -4,9 +4,6 @@ from counter import *            # last: bakelib brings an older day() and rig()
 from bakelib import B
 import food as F2
 assert rig.__module__=="counter" and day.__module__=="counter" and SUN_ANGLE==4.5
-def add_uv(o,uv):
-    """uv per vertex"""
-    l=o.data.uv_layers.new(name='uv'); idx=np.empty(len(o.data.loops),np.int32); o.data.loops.foreach_get('vertex_index',idx); l.data.foreach_set('uv',np.asarray(uv,np.float32).reshape(-1,2)[idx].ravel()); return o
 def quats(R): q=[mathutils.Matrix(m.tolist()).to_quaternion() for m in R]; return np.array([[a.x,a.y,a.z,a.w] for a in q])
 def outward(o,want):
     """flip the faces if they look the wrong way. want(centres)->reference direction"""

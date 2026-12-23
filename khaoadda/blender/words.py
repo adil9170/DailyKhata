@@ -5,7 +5,7 @@ from fontTools.ttLib import TTFont
 from fontTools.merge import Merger
 from shapely.geometry import Polygon, MultiPolygon
 from shapely.ops import unary_union
-FONTS = os.environ.get('FONTS', '/tmp/claude-0/s/552354625088/scratchpad/type/node_modules/@fontsource'); _f = {}
+FONTS = os.environ.get('FONTS', os.path.dirname(os.path.abspath(__file__)) + '/../node_modules/@fontsource'); _f = {}
 def font(family, weight, deva):
     k = (family, weight, deva)
     if k not in _f:

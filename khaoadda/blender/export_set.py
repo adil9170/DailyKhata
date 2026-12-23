@@ -40,19 +40,6 @@ def clear_of_steel(P,M):
         V=kit.F2.press(P@R.T+M[:3,3],kit.BOWL2[W],K,np.array(kit.PLT),gap=gap); w=depth(V) if B is not None else 0.
         if w<.0008: break
     print('   clear of the bowl with',gap,'left',round(w,4)); return (V-M[:3,3])@np.linalg.inv(R).T
-def soft_floor(L,k=.40):
-    """lettering: strokes run into each other, and what is inside another stroke is black. Fill it from its neighbours, and keep corners from going darker than plaster ever does"""
-    L=np.nan_to_num(L.astype(np.float32)); m=L.mean(-1); mid=np.median(m[m>m.max()*.08]); hole=m<mid*.16; lab=cv2.distanceTransformWithLabels(hole.astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)[1]; ids=np.zeros(lab.max()+1,int); ids[lab[~hole]]=np.flatnonzero(~hole.ravel()); F=L.reshape(-1,3)[ids[lab]]; b=cv2.GaussianBlur(F,(0,0),2.2); F=np.where(hole[...,None],b,F)
-    m=F.mean(-1,keepdims=True); f=mid*k; return F*(np.sqrt(m*m+f*f*np.clip(1.6-m/mid,0,1)**2)/np.maximum(m,1e-4))
-def clean_floor(L):
-    """the two last rows lie under the low wall, where dark is divided by dark: carry the row in front of it on"""
-    L=np.nan_to_num(L.astype(np.float32)).copy(); L[-2:]=L[-3]; return np.minimum(L,1.16)
-def clean_ledge(L):
-    """what stands on the wall covers it completely, and there the measurement says nothing: grow the light around it in; single odd texels follow their neighbours"""
-    L=np.nan_to_num(L.astype(np.float32)).copy(); Y=np.array([.2126,.7152,.0722],np.float32); m=L@Y; hole=m<.16; lab=cv2.distanceTransformWithLabels(hole.astype(np.uint8),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)[1]; ids=np.zeros(lab.max()+1,int); ids[lab[~hole]]=np.flatnonzero(~hole.ravel()); F=L.reshape(-1,3)[ids[lab]]; F=np.where(hole[...,None],cv2.GaussianBlur(F,(0,0),1.6),F)
-    for k in range(2):
-        med=np.stack([cv2.medianBlur(F[...,c],5) for c in range(3)],-1); mm,fm=med@Y,F@Y; bad=(np.abs(np.log(np.maximum(F,1e-3)/np.maximum(fm,1e-3)[...,None])-np.log(np.maximum(med,1e-3)/np.maximum(mm,1e-3)[...,None])).max(-1)>.10)|(fm<.72*mm)|(fm>1.35*mm); F=np.where(bad[...,None],med,F)
-    return F
 def sheet(name,tiles,s=1.16,q=80,mobile=True):
     """several hours one above the other in a single picture"""
     a=np.concatenate(tiles); img(name,enc_light(a,s),q,mobile); out['light'][name]=[s,len(tiles)]
@@ -143,13 +130,6 @@ if W in 'bpr':
         s=scale_of(*under); l0,l1=enc_light(under[0],s),enc_light(under[1],s); V,F=Z['ricebase_pos'],Z['ricebase_idx']; T=np.concatenate([F[:,[0,1,2]],F[:,[0,2,3]]]); nr=np.zeros_like(V); fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]); [np.add.at(nr,T[:,i],fn) for i in range(3)]; nr/=np.maximum(np.linalg.norm(nr,axis=1,keepdims=True),1e-9); up=nr[:,2].mean()>0; K.mesh('ricebase','vert',V,F if up else F[:,::-1],None,normal=(nr if up else -nr,'nrm'),color=(np.full((len(V),3),lin2srgb(np.array([1.,.96,.88])*.93)),'u8'),l0=(l0,'u8'),l1=(l1,'u8')).update(ls=s)
     if W=='p' and os.path.exists('data/fall.json'):
         fr=np.array(json.load(open('data/fall.json'))['frames'],np.float32); a,b=fr.shape[:2]; K.add(name='fall',kind='anim',frames=a,objects=b,v=K.g2(fr.reshape(a,b*7,1),14,(-6.,),(6.,)))
-    # ------------------------------------------------ the name, the counter's shadows, the ledge (one set of files for wide screens, one for upright ones)
-    for t in 'LS':
-        if f'floor{t}_0' in Z:
-            tl=[clean_floor(f32(f'floor{t}_{k}')) for k in range(len(J['steps']))]+([clean_floor(f32(f'floor{t}_np'))] if has(f'floor{t}_np') else []); sheet(f'{W}_floor{t}',tl,1.16,80,mobile=t=='S')
-            sheet(f'{W}_ledge{t}',[clean_ledge(f32(f'ledge{t}_{i}')) for i in (0,1)],1.3,84,False)
-        if f'name{t}_s0' in Z:
-            P=Pack2(); o=J['objects']['name'+t]; V,F=Z[f'name{t}_pos'],Z[f'name{t}_idx']; P.mesh('name'+t,'name',V,F,o['matrix'],uv=(Z[f'name{t}_uv'],'uv')).update(width=round(o['width'],4),z=o['z']); P.write(f'{W}{t}.bin'); light(f'{W}_name{t}',soft_floor(f32(f'name{t}_s0')),soft_floor(f32(f'name{t}_s1')),q=84,mobile=False)
 elif W=='k':
     out.update({k:J[k] for k in('times','zc','kc','oilr','loaf','region','ring','eye')})
     # only the wall between the oil and the outer curve is ever seen: keep that band, at full precision, and drop the rest of the pan

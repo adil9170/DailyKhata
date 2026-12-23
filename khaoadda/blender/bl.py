@@ -81,7 +81,5 @@ def bread_mat(name='bread',sss=.22):
     m=M(name); col=m.attr('col'); r=m.attr('rough','Fac')
     m.set(Base_Color=col,Roughness=r,Subsurface_Weight=sss,Subsurface_Scale=.06,Specular_IOR_Level=.42,Coat_Weight=.13,Coat_Roughness=.30,Coat_IOR=1.46)
     m.b.inputs['Subsurface Radius'].default_value=(1.,.42,.14); return m
-def add_bread(name,n,kind,seed,mat,soft=1.):
-    b=bread(n,kind,seed,soft); o=mesh(name,b['P'],grid_faces(n),{'col':b['col'],'rough':b['rough']},octa_uv(n)); o.data.materials.append(mat.m); return o,b
 def plaster(name='plaster',col='#e9d9c3',rough=.82):
     m=M(name); m.set(Base_Color=tuple(hexl(col)),Roughness=rough,Specular_IOR_Level=.25); m.bump(9,.16,.02,8); return m

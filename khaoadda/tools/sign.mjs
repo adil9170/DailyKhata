@@ -1,9 +1,15 @@
-// Paints the signs of the shop for the city model: the brand's own banner over the counter, the counter front, the board inside.
-// node tools/sign.mjs <banner.jpg> <badge.png> <folder with eczar woff2> <out.png>
+// Paints the signs of the shop for the 3D model: the brand's own banner over the counter, the counter front, the board inside.
+//   npm i --no-save @fontsource/eczar   and then   node tools/sign.mjs   -> blender/maps/sign.png
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [banner, badge, fonts, out] = process.argv.slice(2);
+const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
+const banner = at('blender/data/banner.jpg');
+const fonts = process.env.FONTS ? `${process.env.FONTS}/eczar/files` : at('node_modules/@fontsource/eczar/files');
+const out = process.argv[2] ?? at('blender/maps/sign.png');
+mkdirSync(at('blender/maps'), { recursive: true });
 const url = (f, t) => `url(data:${t};base64,${readFileSync(f).toString('base64')})`;
 const face = (w, s) => `@font-face{font-family:Eczar;font-weight:${w};src:${url(`${fonts}/eczar-${s}-${w}-normal.woff2`, 'font/woff2')} format("woff2");unicode-range:${s === 'latin' ? 'U+0-24F,U+2000-206F' : 'U+900-97F,U+200C-200D'}}`;
 const html = `<!doctype html><meta charset="utf-8"><style>${['latin', 'devanagari'].map((s) => face(800, s) + face(600, s)).join('')}

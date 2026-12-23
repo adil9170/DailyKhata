@@ -181,8 +181,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 /* the menu grows out of the dock and shrinks back into it, so the dock steps aside for exactly that long */
 .dock { transition: opacity 0s .42s; } /* out of sight only: the browser hands the focus back to it the moment the menu closes */
 :root:has(.sheet[open]) .dock { opacity: 0; transition: none; }
-.top, .live :is(main, .chole, .credit, .hint) { transition: opacity .35s; }
-:root:has(.sheet[open]) .top { opacity: 0; }
+.top, .live :is(main, .chole, .credit, .hint), html:not(.live) .shot > :not(.still) { transition: opacity .35s; }
+:root:has(.sheet[open]) .top { opacity: 0; } html:not(.live):has(.sheet[open]) .shot > :not(.still) { opacity: 0 !important; } /* one voice at a time */
 .live:has(.sheet[open]) :is(main, .chole, .credit, .hint) { opacity: 0 !important; }
 html:not(.live) .dock { grid-template-columns: 1fr 1fr; }
 html:not(.live) .clock { display: none; }
@@ -255,13 +255,18 @@ html:not(.live) .clock { display: none; }
 /* ------------------------------------------------------------ photographs: three layers, each at its own speed. No script needed */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    /* the picture lags behind its frame, the words run ahead of it; when the frame fills the screen everything is in its place */
+    /* the picture lags behind its frame, the words run ahead of it; when the frame fills the screen everything is in its place.
+       Words that travel at another speed would cross the food on their way: they come when the picture settles, and leave before it does */
     html:not(.live) :is(.still, .shot > :not(.still)) { animation: drift linear both; animation-timeline: --screen; }
+    html:not(.live) .shot > :not(.still) { animation-name: drift, say; }
     html:not(.live) .shot { view-timeline: --screen; }
     html:not(.live) .still { --by: -26svh; inset: -1% 0; }
     html:not(.live) .shot > :not(.still) { --by: 16svh; } html:not(.live) .shot > :is(.first, h2, .how, .rise) { --by: 24svh; }
     html:not(.live) .shot > :is(.facts, .credit), html:not(.live) .hero > .copy { --by: 0svh; }
+    html:not(.live) :is(.dish .shot, .end) > :not(.still, .facts) { --by: -13svh; } /* close to food or to a lit sign: hardly any slower than the picture */
+    @media (max-aspect-ratio: 1/1) { html:not(.live) .dish .shot > :not(.still) { --by: -16svh; } html:not(.live) .dish .still { --by: -21svh; } }
     @keyframes drift { from { translate: 0 var(--by); } 50% { translate: 0 0; } to { translate: 0 calc(var(--by) * -1); } }
+    @keyframes say { from, 29% { opacity: 0; } 43%, 57% { opacity: 1; } 71%, to { opacity: 0; } }
   }
 }
 
@@ -346,7 +351,7 @@ html:not(.live) .clock { display: none; }
   .sheet-in { --w: calc(40dvh - 104px); padding-block: clamp(16px, 3dvh, max(24px, 3vw)) clamp(14px, 2.4dvh, max(20px, 2.6vw)); } .sheet h2 { font-size: clamp(33px, min(9.4vw, 5.6dvh), 70px); } .sheet h2 .ln { display: block; }
   .plates { grid-template-columns: 1fr; gap: clamp(6px, 1.1dvh, 12px); margin-top: clamp(12px, 2.2dvh, 24px); } .plates li:nth-child(n) { --x: 0; --y: 0; }
   .plates a { grid-template-columns: minmax(0, .72fr) minmax(0, 1fr); align-items: center; column-gap: clamp(12px, 3.6vw, 36px); padding: 0 12px 0 0; }
-  .plates img { width: min(118%, var(--w)); margin: max(-7%, var(--w) * -.05) 0 max(-7%, var(--w) * -.05) max(-8%, var(--w) * -.05); }
+  .plates img { width: min(112%, var(--w)); margin: max(-7%, var(--w) * -.05) 0; justify-self: start; }
   .names .hi { font-size: clamp(17px, 3.1vw, 28px); } .names :is(.count, .line) { font-size: clamp(15.5px, 2.5vw, 22px); } .names .count { margin-top: .3em; }
   .names .en { font-size: clamp(22px, 6.5vw, 46px); }
   @media (max-width: 640px), (max-height: 800px) { .names .line { display: none; } } /* one chapter tap away; here the three plates should fit one screen */
@@ -354,7 +359,9 @@ html:not(.live) .clock { display: none; }
   .know { grid-template-columns: auto 1fr; align-items: start; gap: 14px clamp(14px, 4.6vw, 40px); margin-top: clamp(12px, 2dvh, 20px); font-size: clamp(13.5px, 3.85vw, 19px); }
   .know .veg-line { align-self: center; white-space: nowrap; }
   .know .go { justify-self: start; padding-inline: 1.2em; font-size: clamp(16px, 4.5vw, 22px); }
-  @media (max-width: 640px) { .know p > .alt { display: block; } .know i { display: none; } }
+  @media (max-width: 640px) { .know p > .alt { display: block; } .know i { display: none; } .know p:first-child { white-space: nowrap; } }
+  @media (max-width: 372px) { .know { font-size: 13px; column-gap: 12px; } .know .go { padding-inline: 1.05em; } }
+  @media (max-width: 340px) { .sheet-in { padding-inline: 14px; } .know { font-size: 12px; } .know .go { font-size: 14.5px; } .names .en { font-size: 19px; } }
 }
 /* the shortest phones, or tall ones with the browser's bars out: same words, a little closer together */
 @media (max-aspect-ratio: 1/1) and (max-height: 620px) {
@@ -402,9 +409,9 @@ html:not(.live) .clock { display: none; }
   .sheet h2 { font-size: 26px; }
   .shut { top: 4px; }
   .plates { margin-top: 10px; } .plates li:nth-child(n) { --x: 0; --y: 0; }
-  .plates a { grid-template-columns: calc(15vw - 22px) auto; align-items: center; justify-content: start; gap: 10px; padding: 6px 10px 6px 0; }
-  .plates img { width: 118%; margin: -8% 0 -8% -6%; }
-  .names .hi { font-size: min(16px, 2.3vw); } .names .en { font-size: min(21px, 2.9vw); } .names .count { display: block; font-size: min(14px, 2vw); margin-top: .2em; } .names .line { display: none; }
+  .plates a { grid-template-columns: calc(15vw - 24px) auto; align-items: center; justify-content: start; gap: 12px; padding: 6px 10px 6px 0; }
+  .plates img { width: 113%; margin: -8% 0; justify-self: start; }
+  .names .hi { font-size: min(16px, 2.3vw); } .names .en { font-size: min(21px, 2.42vw); } .names .count { display: block; font-size: min(14px, 2vw); margin-top: .2em; } .names .line { display: none; }
   .know { font-size: 14px; margin-top: 12px; } .know .go { font-size: 15.5px; }
   @media (max-width: 760px) { .know { font-size: 13px; column-gap: 20px; } .know .go { font-size: 14.5px; } }
   @media (max-width: 720px) { .know .veg-line { width: 1.05em; overflow: hidden; white-space: nowrap; } } /* the green mark says it: the address keeps to its two lines */

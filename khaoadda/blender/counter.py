@@ -42,9 +42,6 @@ def ledge_profile(n=10):
     """front foot, face, rounded edge, top, rounded edge, back. (y,z)"""
     y0,h,d,r=[LEDGE[k] for k in 'yhdr']; a=np.linspace(0,np.pi/2,n); f=.022                                    # f: a small cove where it meets the counter
     p=[(y0-f*(1-np.sin(t)),f*(1-np.cos(t))) for t in np.linspace(0,np.pi/2,6)]; p+=[(y0,z) for z in np.linspace(.06,h-r,8)]; p+=[(y0+r-r*np.cos(t),h-r+r*np.sin(t)) for t in a[1:]]; p+=[(y,h) for y in np.linspace(y0+r,y0+d-r,16)[1:]]; p+=[(y0+d-r+r*np.sin(t),h-r+r*np.cos(t)) for t in a[1:]]; p+=[(y0+d,z) for z in np.linspace(h-r,0,8)[1:]]; return np.array(p)
-def ledge_grid(x0,x1,nx,cap=None):
-    p=ledge_profile(); X=np.linspace(x0,x1,nx); return np.stack([np.broadcast_to(X[:,None],(nx,len(p))),np.broadcast_to(p[:,0],(nx,len(p))),np.broadcast_to(p[:,1],(nx,len(p)))],-1)
-def ledge_uv(nx): p=ledge_profile(); s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; s/=s[-1]; U,V=np.meshgrid(np.linspace(0,1,nx),s,indexing='ij'); return np.stack([U,V],-1)
 def ledge_path(x0,x1,nx,na=24):
     """straight run, then a half-round end, like the end of a low wall. returns the frames: middle point, outward normal of the front"""
     ym=LEDGE['y']+LEDGE['d']/2; X=np.linspace(x0,x1,nx); c=[(x,ym) for x in X]; n=[(0.,-1.)]*nx; a=np.linspace(0,np.pi,na)[1:]; c+=[(x1,ym)]*(na-1); n+=[(math.sin(t),-math.cos(t)) for t in a]; return np.array(c),np.array(n)
