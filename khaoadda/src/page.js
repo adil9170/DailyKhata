@@ -130,7 +130,7 @@ const body = `
     </div>
     <div class="facts">
       <p class="fact"><b>${from}</b> <span>${esc(site.order)}</span></p>
-      ${place(road)}
+      ${place(esc(copy.end.lead))}
     </div>
   </footer>
 </main>

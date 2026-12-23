@@ -22,6 +22,13 @@ const UP = new Vector3(0, 0, 1);
 const MELT = 0.05; // half-width of the dissolve at the match cut, in screens
 const WALL = { from: -30, to: 17.8 }; // the low wall behind the dishes: where it starts, where its round end begins
 
+/** What draws the picture, as far as the browser will say. */
+function chip(gl) {
+  const name = gl.getParameter(gl.RENDERER);
+  const more = /webkit/i.test(name) && gl.getExtension('WEBGL_debug_renderer_info');
+  return more ? gl.getParameter(more.UNMASKED_RENDERER_WEBGL) : name;
+}
+
 export class Stage {
   constructor(canvas, { onReady = () => {}, onFrame = () => {}, small = false, still = false, insist = false }) {
     this.canvas = canvas;
@@ -47,7 +54,9 @@ export class Stage {
     this.drop = 0;
     this.sets = {};
 
-    const renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, alpha: false, powerPreference: 'high-performance', stencil: false, failIfMajorPerformanceCaveat: !insist }); // without a graphics chip: no, thank you
+    const renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, alpha: false, powerPreference: 'high-performance', stencil: false, failIfMajorPerformanceCaveat: !insist });
+    // drawn by the processor alone this is a picture or two a second: better to be told right away
+    if (!insist && /swiftshader|llvmpipe|softpipe|basic render|software/i.test(chip(renderer.getContext()))) throw new Error('No graphics chip to draw with.');
     renderer.outputColorSpace = LinearSRGBColorSpace; // shaders write final colour themselves
     renderer.info.autoReset = false;
     this.renderer = renderer;

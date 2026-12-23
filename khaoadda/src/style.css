@@ -103,10 +103,10 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .find .scrim { inset: 0 0 -12svh; background: linear-gradient(rgb(250 208 156 / .78), rgb(250 208 156 / .58) min(60px, 9svh), rgb(250 208 156 / 0) min(150px, 19svh)), linear-gradient(rgb(226 184 144 / 0) 39%, rgb(226 184 144 / .62) 65%, rgb(222 178 138 / .9) 87%); }
 .end .scrim { inset: 60% 0 -12svh; background: linear-gradient(transparent, rgb(34 12 10 / .56) 44%, rgb(27 9 8 / .82)); }
 .beat.end { align-content: start; align-items: start; justify-items: center; padding-top: 0; text-align: center; color: var(--paper); }
-.end .crest { width: min(76vw, 1120px, 170svh); color: #16090a; margin-top: 16svh; }
+.end .crest { width: min(76vw, 1120px, 142svh); color: #16090a; margin-top: 16svh; }
 .end .copy { width: auto; color: #16090a; margin-top: clamp(14px, 3svh, 40px); }
 .bye { font-size: clamp(25px, min(3vw, 6svh), 54px); font-weight: 700; font-stretch: 94%; letter-spacing: -.02em; }
-.more { margin-top: .5em; font-size: calc(var(--lead) * .96); font-weight: 600; opacity: .86; }
+.end .more { display: none; margin-top: .5em; font-size: calc(var(--lead) * .96); font-weight: 600; opacity: .86; } /* where there is room it stands with the address */
 .fact .wide { text-wrap: balance; }
 .veg-line { display: flex; align-items: center; gap: .4em; }
 
@@ -261,7 +261,7 @@ html:not(.live) .clock { display: none; }
   .hero h1 { white-space: normal; }
   .hero .lead { margin-top: .75em; }
   .facts { bottom: calc(var(--dock-gap) + 98px); gap: 18px; }
-  @media (max-width: 640px) { .fact .alt { display: block; } .fact :is(i, span.wide), .credit span { display: none; } }
+  @media (max-width: 640px) { .fact .alt, .end .more { display: block; } .fact :is(i, span.wide), .credit span { display: none; } }
   .dish h2 { font-size: var(--h2); }
   .dish .en .ln { display: inline-block; vertical-align: top; padding-right: .04em; }
   .meta { margin-top: .75em; }
@@ -288,7 +288,7 @@ html:not(.live) .clock { display: none; }
   .know { grid-template-columns: auto 1fr; align-items: start; gap: 16px clamp(14px, 4.6vw, 40px); margin-top: 14px; padding-top: 14px; font-size: clamp(13.5px, 3.85vw, 19px); }
   .know .veg-line { align-self: center; white-space: nowrap; }
   .know .go { justify-self: start; padding-inline: 1.2em; font-size: clamp(16px, 4.5vw, 22px); }
-  @media (max-width: 640px) { .know p > .alt { display: block; } .know :is(i, p > .wide) { display: none; } }
+  @media (max-width: 640px) { .know p > .alt { display: block; } .know i { display: none; } }
 }
 /* the shortest phones, or tall ones with the browser's bars out: same words, a little closer together */
 @media (max-aspect-ratio: 1/1) and (max-height: 620px) {
@@ -312,25 +312,28 @@ html:not(.live) .clock { display: none; }
   .top { padding-top: 12px; }
   .logo { width: 126px; }
   .facts { font-size: 13px; }
-  .fact .alt { display: block; } .fact :is(i, span.wide) { display: none; } /* the facts stand beside the dock: only what fits there */
+  .fact .alt, .end .more { display: block; } .fact :is(i, span.wide) { display: none; } /* the facts stand beside the dock: only what fits there */
   @media (max-width: 720px) { :root { --dock-w: 340px; } html:not(.live) { --dock-w: 270px; } .live .dock { font-size: 16.5px; } .live .dock-side { left: 5px; } .live .dock-side ~ .dock-side { left: -5px; } }
   @media (max-width: 660px) { .facts { display: none; } }
   .find .copy { align-items: start; row-gap: 10px; } .find h2 { font-size: min(5.7vw, 14svh); } /* ends before the shop */
   .find .go { padding: .55em 1.2em .48em; }
   .pin span { height: 62px; }
   .end .crest { width: min(42vw, 108svh); margin-top: 8svh; }
-  .end .copy { margin-top: 8px; } .more { margin-top: .2em; }
+  .end .copy { margin-top: 8px; } .end .more { margin-top: .2em; }
   .end .scrim { top: 60%; background: linear-gradient(transparent, rgb(34 12 10 / .66) 34%, rgb(27 9 8 / .84)); }
   .find .scrim { background: linear-gradient(rgb(250 208 156 / .78), rgb(250 208 156 / 0) 26%), linear-gradient(100deg, rgb(228 188 148 / .86), rgb(228 188 148 / .74) 36%, rgb(228 188 148 / 0) 62%); }
   .bye { font-size: 21px; }
   .sheet-in { padding: 16px 24px 14px; }
   .sheet h2 { font-size: 27px; }
   .shut { top: 6px; }
-  .plates { margin-top: 4px; } .plates li:nth-child(3) { --y: 0; }
-  .plates a { display: grid; grid-template-columns: .9fr 1fr; align-items: center; gap: 10px; }
+  .plates { grid-template-columns: auto auto auto; justify-content: space-between; margin-top: 4px; } .plates li:nth-child(3) { --y: 0; }
+  .plates a { display: grid; grid-template-columns: calc(17vw - 30px) auto; align-items: center; gap: 10px; } /* three plates of one size, names as long as they are */
   .plates img { width: 124%; margin: -8% -12.3% -8% -11.7%; }
-  .names .hi { font-size: 16px; } .names .en { font-size: 21px; } .names .count { font-size: 14px; } .names .line { display: none; }
+  .names .hi { font-size: min(16px, 2.4vw); } .names .en { font-size: min(21px, 3.1vw); white-space: nowrap; } .names .count { font-size: min(14px, 2.1vw); white-space: nowrap; } .names .line { display: none; }
   .know { font-size: 14px; margin-top: 8px; padding-top: 12px; } .know .go { font-size: 15.5px; }
+  @media (max-width: 760px) { .know { font-size: 13px; column-gap: 20px; } .know .go { font-size: 14.5px; } }
+  @media (max-width: 720px) { .know .veg-line { width: 1.05em; overflow: hidden; white-space: nowrap; } } /* the green mark says it: the address keeps to its two lines */
+  @media (max-width: 620px) { .know p > .alt { display: block; } .know i { display: none; } }
   .credit { font-size: 11.5px; align-self: end; text-align: right; }
 }
 

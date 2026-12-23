@@ -11,14 +11,14 @@ const sheet = menuSheet({
 });
 if (location.hash === '#menu') sheet.show();
 
+/** The same story in photographs, from the chapter the address names. */
+const pictures = () => {
+  root.classList.remove('live');
+  (document.getElementById(location.hash.slice(1)) ?? root).scrollIntoView({ behavior: 'instant' });
+};
 if (root.classList.contains('live')) {
   import('./live.js')
     .then((m) => m.live())
     .then((l) => { live = l; })
-    .catch((e) => {
-      // no usable WebGL, or the scene could not be fetched: same story, as pictures
-      console.warn('Showing still pictures instead.', e);
-      root.classList.remove('live');
-      scrollTo(0, 0);
-    });
-}
+    .catch((e) => { console.warn('Showing photographs instead.', e); pictures(); }); // no usable WebGL, or the scene could not be fetched
+} else if (history.scrollRestoration === 'manual') pictures(); // the 3D page has just handed over to this one
