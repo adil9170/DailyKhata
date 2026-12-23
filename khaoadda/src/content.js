@@ -89,7 +89,7 @@ export const copy = {
     people: 'Everyone down there is going somewhere. We’re the ten minutes in between.',
     adda: { hi: 'अड्डा', say: 'adda, noun', text: 'The corner where everybody ends up. Ours is orange.' },
   },
-  find: { title: ['Find the', 'orange counter.'], board: ['वडाळा रोड', 'Wadala Road'] }, // the board is the one on the platform
+  find: { title: ['Find the', 'orange', 'counter.'], board: ['वडाळा रोड', 'Wadala Road'] }, // the board is the one on the platform
   end: { title: ['See you', 'at sunrise.'], lead: 'Adda #1. Many more on the way.' }, // no word about the evening: it would read as a closing time
   sheet: ['One chole,', 'three ways.'],
 };

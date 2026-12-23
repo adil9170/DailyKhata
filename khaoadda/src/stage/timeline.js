@@ -4,7 +4,7 @@
 import { clamp, mix } from './track.js';
 
 /** Where each chapter rests. Links and the clock jump to these. */
-export const BEATS = { hero: 0, reveal: 1.86, bhature: 3.92, puri: 5.92, rice: 7.72, air: 10.56, find: 14.9, end: 16.2 };
+export const BEATS = { hero: 0, reveal: 1.86, bhature: 3.92, puri: 5.92, rice: 7.72, air: 10.56, find: 14.94, end: 16.2 };
 /** The chapter nearest to a place in the story. */
 export const chapter = (s) => Object.keys(BEATS).reduce((a, b) => (Math.abs(BEATS[b] - s) < Math.abs(BEATS[a] - s) ? b : a));
 
@@ -46,6 +46,12 @@ export const HAZE = [[0, 3.6, 0.62], [0.55, 3.9, 0.5], [1.15, 14, 0.05], [2.9, 1
 /** Where things stand on the counter. The kadhai is around the corner: nothing of the day is in its picture yet. */
 export const PLACE = { k: -60, b: 0, p: 18.4, r: 32 };
 
+/** How dark the graduated filter in front of the lens is: from the left, from above, from below. Upright screens have their words elsewhere. */
+export const FILTER = {
+  wide: [[8.8, 0, 0, 0], [9.2, 0.46, 0.2, 0], [9.5, 0.46, 0.2, 0], [9.8, 0, 0, 0], [12.98, 0, 0, 0], [13.4, 0.78, 0, 0.12], [13.86, 0.78, 0, 0.12], [14.72, 0.90, 0, 0.2], [15.2, 0.90, 0, 0.2], [15.7, 0, 0.1, 0.5], [16.2, 0, 0.1, 0.62]],
+  tall: [[8.8, 0, 0, 0], [9.2, 0, 0.62, 0], [9.5, 0, 0.62, 0], [9.8, 0, 0, 0], [12.98, 0, 0, 0], [13.4, 0, 0.7, 0], [13.86, 0, 0.7, 0], [14.6, 0, 0, 0.94], [15.2, 0, 0, 0.94], [15.7, 0, 0.1, 0.6], [16.2, 0, 0.1, 0.66]],
+};
+
 /** How far the drone has flown (see wadala/flight.js) at each point of the scroll. */
 export const FLIGHT = [[8.6, 0], [9.16, 0.62], [9.76, 1.42], [10.26, 2.16], [11.01, 2.78], [11.56, 3.36], [11.98, 3.8], [12.56, 4.44], [13.2, 5.12], [13.86, 5.62], [14.5, 6.12], [15.3, 6.66], [16.2, 7.6]];
 
@@ -71,8 +77,8 @@ export function shots({ macro }) {
   const oil = 1.3;
   return [
     // ---- before the cut: the kadhai
-    { s: 0, at: [k, 0, oil + 0.60], az: 0, el: -4.2, dist: 3.96, focus: 0.8, f: 0.0045, size: [2.95, 2.2], wide: { w: 0.42, h: 0.68, x: 0, y: -0.27 }, low: { size: 0.86, y: -0.055 }, tall: { w: 0.80, h: 0.36, x: 0, y: -0.20 } },
-    { s: 0.62, at: [k, 0, oil + 0.60], az: 1.5, el: 1.5, dist: 3.9, focus: 0.8, f: 0.006, size: [2.95, 2.2], wide: { w: 0.46, h: 0.76, x: 0.04, y: -0.16 }, tall: { w: 0.90, h: 0.4, x: 0, y: -0.04 } },
+    { s: 0, at: [k, 0, oil + 0.60], az: -6, el: -4.2, dist: 3.96, focus: 0.8, f: 0.0045, size: [2.95, 2.2], wide: { w: 0.42, h: 0.68, x: 0, y: -0.27 }, low: { size: 0.86, y: -0.055 }, tall: { w: 0.80, h: 0.36, x: 0, y: -0.20 } },
+    { s: 0.62, at: [k, 0, oil + 0.60], az: 4, el: 4.5, dist: 3.9, focus: 0.8, f: 0.006, size: [2.95, 2.2], wide: { w: 0.46, h: 0.76, x: 0.12, y: -0.16 }, tall: { w: 0.90, h: 0.4, x: 0, y: -0.04 } },
     { s: 1.42, at: [k + 0.05, -0.75, oil - 0.05], az: 7, el: 43, dist: 10.6, focus: 0.2, f: 0.012, size: [7.9, 6.6], wide: { w: 0.57, h: 1.04, bleed: 0.14, y: -0.03 }, low: { size: 0.96, y: -0.12 }, tall: { w: 1.02, h: 0.49, x: 0, y: 0.363 }, whole: { w: 0.72, h: 0.44, x: 0.04, y: 0.43 } },
     { s: 2.12, at: [k + 0.05, -0.65, oil - 0.02], az: 3, el: 45, dist: 9.9, focus: 0.2, f: 0.012, size: [7.4, 6.2], wide: { w: 0.57, h: 1.04, bleed: 0.13, y: -0.03 }, low: { size: 0.94, y: -0.13 }, tall: { w: 1.04, h: 0.5, x: 0, y: 0.363 }, whole: { w: 0.69, h: 0.42, x: 0.04, y: 0.44 } },
     { s: CUT, macro: 'a', hold: true },

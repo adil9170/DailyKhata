@@ -8,6 +8,7 @@ import { counterLight, daylight, newWorld, untone } from './day.js';
 import { Textures, patient } from './load.js';
 import { Lens, WIDEST } from './lens.js';
 import { dish } from './dish.js';
+import { dawn } from './dawn.js';
 import { kadhai, steam } from './hero.js';
 import { BACK, LETTERS, PAINT, TABLE, ground, stand } from './set.js';
 import { sky } from './sky.js';
@@ -15,7 +16,7 @@ import { Pace } from './pace.js';
 import { near } from './near.js';
 import nearMeta from './near.json';
 import { Track, clamp, damp, mix, smooth } from './track.js';
-import { BEATS, CUT, FLIGHT, HAZE, HOURS, LENGTH, PLACE, ROOF, frame, shots, slim } from './timeline.js';
+import { BEATS, CUT, FILTER, FLIGHT, HAZE, HOURS, LENGTH, PLACE, ROOF, frame, shots, slim } from './timeline.js';
 import { WORD, early, late, steer, word } from '../wadala/flight.js';
 
 const UP = new Vector3(0, 0, 1);
@@ -78,6 +79,8 @@ export class Stage {
     this.haze = new Track(HAZE.map(([s, a, b]) => ({ s, v: [a, b] })));
     this.flight = new Track(FLIGHT.map(([s, u], i) => ({ s, v: [u], free: i === 0 })));
 
+    this.filter = Object.fromEntries(Object.entries(FILTER).map(([k, list]) => [k, new Track(list.map(([s, ...v]) => ({ s, v })))]));
+
     this.sky = sky({ mats: this.mats });
     this.steam = steam({ mats: this.mats, count: small ? 4 : 6 });
     this.scene.add(this.sky.mesh, this.steam.mesh);
@@ -104,6 +107,8 @@ export class Stage {
     this.tick = this.tick.bind(this);
     requestAnimationFrame(this.tick);
 
+    // the morning behind the bread may arrive a moment later than the bread
+    const morning = dawn({ ...common, level: 1.3 }).catch((e) => { console.warn('No morning.', e); });
     // first: only what the opening needs
     const [k, plaster] = await Promise.all([
       kadhai({ x: PLACE.k, ...common }), tex.plaster,
@@ -116,7 +121,7 @@ export class Stage {
     this.counter.material.uniforms.uBoard.value.set(...TABLE);
     this.scene.add(this.counter);
     this.kitchen = new Mesh(ground(true), this.counter.material); // the same stone, round the corner
-    Object.assign(this.kitchen, { matrixAutoUpdate: false, frustumCulled: false, renderOrder: -1 });
+    Object.assign(this.kitchen, { matrixAutoUpdate: false, frustumCulled: false, renderOrder: -9.9 }); // like the pan: at first light there is only sky and sea
     this.scene.add(this.kitchen);
     this.path();
     await this.warm(k);
@@ -125,6 +130,7 @@ export class Stage {
     this.ready = true;
     patient();
     this.onReady();
+    morning.then(async (d) => { if (!d) return; await this.warm(d); this.dawn = d; this.scene.add(d.group); this.lines(); });
 
     // then the counter, one dish at a time, while the first scene plays
     const b = dish({ id: 'b', x: PLACE.b, ...common });
@@ -215,7 +221,14 @@ export class Stage {
     this.after = new Track(keys.slice(cut));
     this.sets.k.turn(slim(aspect) ? -0.16 : 0);
     if (this.set) this.lay();
+    this.lines();
     this.town?.stand(...(this.width >= this.seen ? WORD.wide : WORD.tall));
+  }
+
+  /** The page's headline, line by line: the stage builds the same letters in the same place, so that the bread can rise in front of them. */
+  lines(list = this.head) {
+    this.head = list; if (!list || !this.dawn || !this.before) return;
+    this.pose(0, false, 0); this.dawn.set(list, this.camera, { width: this.width, height: this.height, depth: this.near + 2.1 }); this.pose(this.cam ?? 0, (this.cam ?? 0) >= CUT);
   }
 
   /** Where the page keeps the word that stays while the dishes change. */
@@ -304,6 +317,7 @@ export class Stage {
 
   /** Pixels per point: the only thing that ever gives way on a slow phone. */
   sharpen(ratio) {
+    this.ratio = ratio;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.width, this.height, false);
     const b = this.renderer.getDrawingBufferSize(this.bs ??= new Vector2());
@@ -366,6 +380,7 @@ export class Stage {
     this.up = s >= ROOF && !!this.town;
     this.eye = this.up ? this.drone : this.camera;
     if (this.up) { this.melt = 1; this.fly(s, dt); return; }
+    this.lens.finish.u.uGrad.value.set(0, 0, 0);
 
     // flash of sun through the match cut
     const flare = Math.exp(-(((s - CUT) / 0.16) ** 2));
@@ -411,7 +426,7 @@ export class Stage {
     const { world, set } = this; const E = world.uExp.value;
     const paint = (out, hex) => { const c = ((this.tins ??= {})[hex] ??= untone(((q) => [q.r, q.g, q.b])(new Color(hex)))); out.set(c[0] / E.x, c[1] / E.y, c[2] / E.z); };
     if (s < CUT) {
-      const k = smooth(0.7, 1.32, s); const deep = (this.deep ??= new Vector3()); paint(deep, '#1b0c06');
+      const k = smooth(0.58, 0.96, s); const deep = (this.deep ??= new Vector3()); paint(deep, '#1b0c06');
       if (k > 0) for (const n of ['uHazeA', 'uHazeB', 'uMid', 'uTop']) world[n].value.lerp(deep, k);
     }
     if (!set) return;
@@ -516,8 +531,14 @@ export class Stage {
     const { camera, look, spin } = this;
     look.x = damp(look.x, look.tx, 3.2, dt); look.y = damp(look.y, look.ty, 3.2, dt);
     this.sway = this.still ? 0 : 1;
+    // until the letters in the scene have taken over from the page's, the camera holds perfectly still
+    const t = this.told ? this.time - this.told : 0; const free = s > 0.7 ? 1 : smooth(0, 1.8, t); this.hand = damp(this.hand ?? 0, free, 5, dt);
     if (!spin.held) { spin.az += spin.vaz * dt; spin.vaz *= Math.exp(-4 * dt); spin.az = damp(spin.az, 0, 1.1, dt); spin.el = damp(spin.el, 0, 1.6, dt); }
-    this.pose(s, s >= CUT);
+    this.pose(s, s >= CUT, s < CUT ? this.hand : 1);
+    if (this.dawn && s < 1.2) {
+      const h = (this.hv2 ??= {}); this.project((this.hw ??= new Vector3()).set(PLACE.k, 0, 1.3 + 0.5), h); const r = this.ratio; h.x *= r; h.y = (this.height - h.y) * r;
+      this.dawn.update(s, h, this.width * r, this.height * r, this.told ? smooth(0.2, 2.6, t) : 0);
+    } else if (this.dawn) this.dawn.group.visible = false;
   }
 
   /** Put the camera where the script says, on either side of the cut. */
@@ -557,6 +578,7 @@ export class Stage {
     steer(drone, u, this.width >= this.seen);
     drone.rotateY((-look.x * 0.030 + Math.sin(t * 0.21) * 0.0028) * live); drone.rotateX((-look.y * 0.016 + Math.sin(t * 0.17 + 2) * 0.0022) * live); drone.rotateZ(Math.sin(t * 0.13 + 1) * 0.0022 * live);
     drone.updateMatrix(); drone.updateMatrixWorld(true);
+    this.lens.finish.u.uGrad.value.set(...this.filter[this.width >= this.seen ? 'wide' : 'tall'].at(s));
     town.rise(word(u)); town.mood(late(u), early(u)); town.air.uTime.value = t; town.air.uView.value.set(this.width, this.height); town.traffic.drive(t, drone);
     this.cover(s);
   }
@@ -668,6 +690,6 @@ export class Stage {
     return this.fade;
   }
 
-  stats() { return { ...this.renderer.info.render, textures: this.renderer.info.memory.textures, geometries: this.renderer.info.memory.geometries, textureMB: +(this.tex.bytes / 1e6).toFixed(1), ratio: this.ratio, s: this.s, hour: this.hour }; }
+  stats() { return { ...this.renderer.info.render, textures: this.renderer.info.memory.textures, geometries: this.renderer.info.memory.geometries, textureMB: +(this.tex.bytes / 1e6).toFixed(1), ratio: this.pace.ratio, s: this.s, hour: this.hour }; }
 }
 

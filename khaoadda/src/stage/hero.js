@@ -131,6 +131,7 @@ export async function kadhai({ x, tex, mats, shared, small }) {
   iron.position.copy(pan.position);
   /** The handles, turned about the middle of the pan. Where it runs off both sides they point straight out of the picture. */
   set.turn = (angle) => { iron.rotation.z = angle; iron.updateMatrix(); };
+  pan.renderOrder = iron.renderOrder = -9.8; // at first light the iron is not there yet: what lies beyond it (see dawn.js) is painted over it
   set.group.add(pan, iron);
   const { rows } = parts.kadhai; const wide = Math.max(...rows.map((q) => q[0]));
   set.lip = rows.filter((q) => q[0] > wide - 0.09).map((q) => [q[0], q[1] + pan.position.z + z0]); // its rolled edge, ring by ring: radius, height

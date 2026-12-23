@@ -2,7 +2,7 @@
 // turns that into focus: a soft disc for everything in front of or behind what the shot is about.
 import {
   BufferAttribute, BufferGeometry, Camera, GLSL3, LinearFilter, Mesh, NoBlending, RawShaderMaterial, Scene,
-  Vector2, Vector4, WebGLRenderTarget,
+  Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from 'three';
 
 /** The largest blur, as a share of the picture's height. Camera keys give their aperture in the same unit. */
@@ -54,7 +54,7 @@ const GATHER = /* glsl */ `${HEAD}
   }`;
 
 const FINISH = /* glsl */ `${HEAD}
-  uniform sampler2D tSharp, tSoft; uniform vec2 uSoftPixel, uPoint; uniform float uFull;
+  uniform sampler2D tSharp, tSoft; uniform vec2 uSoftPixel, uPoint; uniform float uFull; uniform vec3 uGrad;
   float size(vec2 d) { return abs(texture(tSharp, q + uPoint * d).a - .5) * 2. * uFull; }
   float soft(float s) { return smoothstep(.30, 1.35, s); }
   void main() {
@@ -71,6 +71,9 @@ const FINISH = /* glsl */ `${HEAD}
       float k = max(mix(soft(mine), mix(soft(lo), soft(hi), far * far), smoothstep(.4, 1.2, hi - lo)), s.a);
       o = mix(o, sqrt(s.rgb) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255., k);
     }
+    // a graduated filter, as one slides in front of a lens so that words can stand in the picture: from the left, from above, from below
+    float g = 1. - (1. - uGrad.x * smoothstep(.66, .10, q.x)) * (1. - uGrad.y * smoothstep(.52, .96, q.y)) * (1. - uGrad.z * smoothstep(.56, .10, q.y));
+    if (g > 0.) o = mix(o, o * o * vec3(.52, .44, .50) + o * vec3(.10, .08, .10), g);
     O = vec4(o, 1.);
   }`;
 
@@ -93,7 +96,7 @@ export class Lens {
     const v = (value) => ({ value });
     this.shrink = pass(SHRINK, { tSharp: v(this.sharp.texture), uStep: v(new Vector2()) });
     this.gather = pass(GATHER, { tSmall: v(this.small.texture), uPixel: v(new Vector2()), uFull: v(0), uTap: v(Array.from({ length: TAPS }, () => new Vector4())), uTaps: v(0) });
-    this.finish = pass(FINISH, { tSharp: v(this.sharp.texture), tSoft: v(this.soft.texture), uSoftPixel: v(new Vector2()), uPoint: v(new Vector2()), uFull: v(0) });
+    this.finish = pass(FINISH, { tSharp: v(this.sharp.texture), tSoft: v(this.soft.texture), uSoftPixel: v(new Vector2()), uPoint: v(new Vector2()), uFull: v(0), uGrad: v(new Vector3()) });
     this.eye = new Camera();
   }
 

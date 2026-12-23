@@ -67,7 +67,7 @@ export function tone(stage, w) {
     if (M[6] < 0.05) r = { cream: box(w, all(w)), ink: 'polygon(0 0)' }; // straight down
     else r = below(w, [...w.xs].map((px) => { const x = ((px / stage.width) * 2 - 1 + P[8]) / P[0]; const y = (M[10] - 0.07 - M[2] * x) / M[6]; return ((1 + P[9] - y * P[5]) / 2) * height; }));
   } else if (s < CUT || melt < 1) {
-    fade = smooth(1.0, 1.1, s) * clamp((0.5 - melt) / 0.2); if (!fade) return null; // the kitchen is dark; under the dissolve the dark word already waits behind the cream one
+    fade = smooth(0.76, 0.86, s) * clamp((0.5 - melt) / 0.2); if (!fade) return null; // the kitchen is dark; under the dissolve the dark word already waits behind the cream one
     const loaf = s > 2.3 ? stage.loaf() : null; if (!loaf) return { cream: box(w, all(w)), ink: 'polygon(0 0)', fade };
     r = below(w, [...w.xs].map((x) => { if (loaf(x, w.top)) return w.top; let a = w.top; let b = w.end; if (!loaf(x, b)) return b; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (loaf(x, m)) b = m; else a = m; } return b; }), true);
   } else r = strips(w, (x, y) => deep(stage, x, y, w.big));

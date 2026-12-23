@@ -8,6 +8,8 @@ import { rim } from './ui/rim.js';
 
 const $ = (q) => document.querySelector(q);
 
+const BASE = 0.6845; // from the top of a headline's line to the foot of its letters, in em: half of (line height .86 + ascent 1.143 - descent .634)
+
 export async function live() {
   const root = document.documentElement;
   const story = $('#story');
@@ -17,6 +19,7 @@ export async function live() {
   const track = $('.track');
   const sky = $('.sky');
   const note = $('.now');
+  const title = $('#title');
   const hint = $('[data-hint]');
   const bar = $('.dock');
   const coarse = matchMedia('(pointer: coarse)').matches;
@@ -53,6 +56,9 @@ export async function live() {
   function align() {
     say.measure();
     const c = chole.getBoundingClientRect(); stage.keep(c); // the lettering makes room for the word that stays
+    // the headline is built a second time in the scene, letter for letter. The box of a line does not move with its letters
+    const em = parseFloat(getComputedStyle(title).fontSize);
+    stage.lines([...title.querySelectorAll('.ln')].map((l) => { const r = l.getBoundingClientRect(); return { x: r.left + 0.14 * em, base: r.top + (0.12 + BASE) * em, em }; }));
     gap = plate.getBoundingClientRect().top;
     // the invitation keeps one place per window, or it would jump while the camera moves. Wide windows: on the line of the dock,
     // below the opening hours, if both fit. Upright ones: at the end of the line under the name, or between plate and name
@@ -207,6 +213,9 @@ export async function live() {
     // and to show what it means, the plate turns a little by itself, once
     if (q > 0.98 && Math.abs(stage.goal - s) < 0.01) { const before = shown; shown += dt; if (before < 0.9 && shown >= 0.9) stage.spin.vaz = -0.62; }
 
+    // once the picture has faded in, the letters in the scene take over
+    if (stage.dawn && !stage.told && stage.time - stage.born > 1.7) stage.told = stage.time;
+    set('told', !!stage.told, (v) => { title.style.opacity = v ? 0 : ''; });
     set('note', smooth(0.62, 0.86, s).toFixed(2), (v) => { note.style.opacity = v; }); // the first screen says it in larger letters
   }
 
@@ -221,7 +230,7 @@ export async function live() {
     window.stage = stage;
     window.go = (at, t = 7) => {
       const { pace } = stage; if (pace.ratio !== pace.max) stage.sharpen(pace.set(pace.max)); // a slow test machine has traded it away by now
-      stage.frozen = true; stage.born = 0; stage.time = t; seek(at); stage.goal = at; stage.jump(at);
+      stage.frozen = true; stage.born = 0; stage.time = t; if (stage.dawn) stage.told = -9; seek(at); stage.goal = at; stage.jump(at);
       for (let i = 0; i < 90; i++) { stage.goal = at; stage.step(0.05); }
       stage.time = t; stage.step(0.0001); stage.draw(); frame();
       return stage.stats();
