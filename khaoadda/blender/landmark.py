@@ -161,7 +161,7 @@ for r in ground_roads:
         for o in parts(LineString(r['p']).parallel_offset(r['w'] / 2 + .9, 'left'), 'LineString'):
             for s in np.arange(8, o.length, 27.):
                 c, a = along(o, s)
-                if Z.contains(Point(c)) and not car.contains(Point(c)) and not station.buffer(2).contains(Point(c)) and not foot_u.contains(Point(c)): lamps.append((*c, .16, a - math.pi / 2, 9.))
+                if Z.contains(Point(c)) and not car.contains(Point(c)) and not COURT.buffer(1.5).contains(Point(c)) and not station.buffer(2).contains(Point(c)) and not foot_u.contains(Point(c)): lamps.append((*c, .16, a - math.pi / 2, 9.))
 V, N_, C, U, F = M.arrays(); print('landmarks', len(V), 'points', len(F), 'triangles', 'lamps', len(lamps), 'wires', len(WR), sum(map(len, WR)))
 if __name__ == '__main__':
     import bpy
@@ -184,4 +184,4 @@ if __name__ == '__main__':
     open_ = Q[inv.ravel()]; p = Pack(); idx = np.r_[0:len(V)]
     p.mesh('landmark', 'mesh', V, F, normal=(np.c_[N_, open_ * 2 - 1], 'nrm'), color=(lin2srgb(np.clip(C, 0, 1)), 'u8'), uv=(U.astype(np.float32), 'f32'))
     p.inst('lamp', 'list', len(lamps), at=(np.array([(x, y, z) for x, y, z, a, h in lamps]), 'pos'), turn=(np.array([[(a % (2 * math.pi)) / (2 * math.pi), h / 20] for x, y, z, a, h in lamps]), 'u8'))
-    wr = np.concatenate(WR); p.inst('wire', 'list', len(wr), at=(wr, 'pos')); p.write('l', wires=[len(w) for w in WR], station=dict(c=[round(float(v), 2) for v in sc], u=[round(float(v), 4) for v in u], l=round(float(sl), 2), w=round(float(sw), 2)), mono=[[[round(float(v), 1) for v in q] for q in np.asarray(L.simplify(.15).coords)] for L in (A, B)], fly=[[[round(float(v), 1) for v in q] for q in np.asarray(LineString(p_).simplify(.1).coords)] for p_ in FLY]); print('open', open_.mean().round(3))
+    wr = np.concatenate(WR); p.inst('wire', 'list', len(wr), at=(wr, 'pos')); p.write('l.bin', wires=[len(w) for w in WR], station=dict(c=[round(float(v), 2) for v in sc], u=[round(float(v), 4) for v in u], l=round(float(sl), 2), w=round(float(sw), 2)), mono=[[[round(float(v), 1) for v in q] for q in np.asarray(L.simplify(.15).coords)] for L in (A, B)], fly=[[[round(float(v), 1) for v in q] for q in np.asarray(LineString(p_).simplify(.1).coords)] for p_ in FLY]); print('open', open_.mean().round(3))

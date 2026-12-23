@@ -266,6 +266,6 @@ export function raise(head, small) {
   keep.rail = { name: 'rail', kind: 'mesh', attrs: { position: { array: new Float32Array(tp), size: 3 }, uv: { array: new Float32Array(tu), size: 2 } }, index: new Uint32Array(ti) };
   keep.tree = { name: 'tree', kind: 'list', count: n, attrs: { at: { array: tree, size: 4 }, look: { array: look, size: 4, norm: true }, dist: { array: dist, size: 1 } } };
   keep.tank = { name: 'tank', kind: 'list', count: tanks.length / 4, attrs: { at: { array: new Float32Array(tanks), size: 4 } } };
-  keep.lane = list.lane;
+  keep.route = list.route;
   head.m = Object.values(keep);
 }

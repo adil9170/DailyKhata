@@ -196,6 +196,24 @@ for q in parts(edge.intersection(Z)):
     for s in np.arange(0, q.exterior.length, 7.5):
         c = q.exterior.interpolate(s)
         if r.uniform() < .42: plant(c.x, c.y, r.uniform(.0, .35), 1 if r.uniform() < .8 else 2, 4.6)
+# ------------------------------------------------------------------ the ways things take: long runs of road and track, joined end to end
+def route(start, ways, reach):
+    """follows a way in both directions, always straight on, for as long as it goes"""
+    ends = {}; key = lambda q: (round(q[0]), round(q[1]))
+    for i, p in ways.items(): ends.setdefault(key(p[0]), []).append((i, 1)); ends.setdefault(key(p[-1]), []).append((i, -1))
+    line = [tuple(q) for q in ways[start]]; used = {start}
+    for flip in (0, 1):
+        while True:
+            a, b = np.array(line[-2]), np.array(line[-1]); d = (b - a) / (np.hypot(*(b - a)) + 1e-9); best = None
+            for i, sg in ends.get(key(b), []):
+                if i in used: continue
+                q = ways[i][::sg]; e = np.array(q[1]) - np.array(q[0]); c = d @ e / (np.hypot(*e) + 1e-9)
+                if c > .72 and (best is None or c > best[0]): best = (c, i, sg)
+            if not best or LineString(line).length > reach: break
+            used.add(best[1]); line += [tuple(q) for q in ways[best[1]][::best[2]][1:]]
+        line = line[::-1]
+    return soft(line, 9., .4)
+def pick(name, ways, tags): c = [(LineString(p).distance(Point(0, -40)), i) for i, p in ways.items() if name in str(tags[i].get('name', ''))]; return min(c)[1] if c else None
 trees.insert(0, (*KATTA, .62, 1)); trees = np.array(trees)
 print(len(houses), 'houses', len(boxes), 'boxes', len(roads), 'roads', len(rails), 'rails', len(land), 'land', len(trees), 'trees', 'near houses', sum(h['d'] < NEAR for h in houses), 'near trees', sum(1 for t in trees if corridor([t[:2]]) < NEAR))
 if __name__ == '__main__' and len(sys.argv) > 1:

@@ -1,0 +1,64 @@
+// The Adda itself. Its shape and the light inside it come from Blender (blender/shop.py): sky and sunlit ground by day, its own lamps after sunset.
+// The low sun, its shadows and the haze are the city's, so the shop sits in the same air as everything round it.
+import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, PlaneGeometry, DoubleSide } from 'three';
+import { geometry } from '../stage/load.js';
+
+/** From the shop's own directions (along the market row, across it) to the map. */
+export const ROW = [0.6428, 0.7660];
+export const place = (a, b, z = 0) => [a * ROW[0] - b * ROW[1], a * ROW[1] + b * ROW[0], z];
+const TURN = `const mat2 ROW = mat2(${ROW[0]}, ${ROW[1]}, -${ROW[1]}, ${ROW[0]});`;
+
+const VERTEX = /* glsl */ `
+  in vec4 color, day; in vec4 id; in vec2 uv; out vec3 vP, vL, vN, vC, vDay; out float vLamp; out vec2 vUv; flat out int vM; ${TURN}
+  void main() { vL = position; vP = vec3(ROW * position.xy, position.z); vN = vec3(ROW * normal.xy, normal.z); vC = color.rgb; vLamp = color.a; vDay = day.rgb; vUv = uv; vM = int(id.x + .5); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`;
+
+const FRAGMENT = /* glsl */ `
+  in vec3 vP, vL, vN, vC, vDay; in float vLamp; in vec2 vUv; flat in int vM; uniform sampler2D tSign; uniform float uLamps; uniform vec3 uShade; ${TURN}
+  void main() {
+    vec3 n = normalize(vN), V = normalize(cameraPosition - vP), c = lin(vC), day = vDay * vDay * 1.2 * uShade; float lamp = vLamp * vLamp * 3.;
+    float gloss = 0., f0 = .04, through = 0.; vec2 w = fwidth(vL.xy);
+    if (vM == 9) { c = texture(tSign, vUv).rgb; f0 = .05; gloss = .5; }
+    else if (vM == 7) {                                                       // paving blocks, laid like bricks, walked on for years
+      vec2 q = vL.xy / vec2(.24, .12); q.x += .5 * mod(floor(q.y), 2.); vec2 f = fract(q), e = min(f, 1. - f) * vec2(.24, .12); float px = max(w.x, w.y); float far = smoothstep(.03, .10, px);
+      float joint = (1. - smoothstep(.004, .010 + px, min(e.x, e.y))) * (1. - far); float t = hash(floor(q)); vec3 a = t < .5 ? vec3(.36, .31, .265) : t < .8 ? vec3(.31, .265, .225) : vec3(.40, .29, .22);
+      c = mix(a, vec3(.345, .295, .245), far) * (.78 + .22 * vnoise(vL.xy * 1.3) + .14 * vnoise(vL.xy * 7.)); c *= 1. - joint * .55; c = mix(c, c * .62, smoothstep(.62, .85, vnoise(vL.xy * .47 + 3.)) * .6);
+    } else if (vM == 8) { vec2 q = (abs(n.z) > .5 ? vL.xy : abs(dot(n.xy, ROW * vec2(1., 0.))) > .5 ? vL.yz : vL.xz) / .2; vec2 e = min(fract(q), 1. - fract(q)); c *= 1. - .22 * (1. - smoothstep(.02, .05 + fwidth(q.x), min(e.x, e.y))); gloss = .8; f0 = .05; }
+    else if (vM == 5) { f0 = .52; gloss = 1.; c *= .32; } else if (vM == 2) { gloss = .7; f0 = .05; } else if (vM == 1) { gloss = 1.; f0 = .06; c *= .4; }
+    else if (vM == 6) { through = .36; c *= .90 + .10 * vnoise(vL.xy * vec2(9., 9.)) - .06 * smoothstep(.96, 1., abs(sin(vL.y * 2.86))); }
+    float nl = dot(n, uSunDir), s = sunlit(vP, n); vec3 sunl = uSunCol * .3183;
+    vec3 o = c * (day + sunl * max(nl, 0.) * s + vec3(1., .63, .33) * lamp * uLamps);
+    if (through > 0. && nl < 0.) o += c * c * 1.5 * sunl * -nl * sunlit(vP - n * .05, -n) * through;                                 // canvas glows when the sun is behind it
+    if (gloss > 0.) { vec3 r = reflect(-V, n); float f = f0 + (1. - f0) * pow(1. - max(dot(n, V), 0.), 5.) * gloss; vec3 m = r.z > 0. ? mix(hazeAt(r), uHigh, 1. - exp(-r.z * 3.1)) : uBounce * .4; float seen = clamp(lum(day) * 5.5, 0., 1.); o += m * f * seen * gloss + uSunCol * f * s * pow(max(dot(r, uSunDir), 0.), mix(60., 260., gloss)) * 5. + vec3(1., .62, .3) * f * lamp * uLamps * .5; }
+    if (vM == 10) o += vec3(1., .60, .24) * (.25 + 7. * uLamps); if (vM == 3) o += vec3(.5, .45, .35) * lum(day) * 2.;
+    O = done(o, vP);
+  }`;
+
+export function shop({ part, make, shell, add, sign }) {
+  const uLamps = { value: 0.45 }; const uShade = { value: null };
+  add(geometry(part), make(VERTEX, FRAGMENT, { tSign: { value: sign }, uLamps, uShade }), shell);
+
+  // the flag on the roof: orange, always in the sea breeze
+  const g = new PlaneGeometry(1, 1, 14, 6); const at = place(-3.3, 6.1, 6.85);
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4));
+  const wave = /* glsl */ `vec2 q = position.xy + vec2(.5, 0.); float k = q.x; vec3 p = vec3(${at.join(', ')}) + vec3(.80, .60, 0.) * q.x * 1.55 + vec3(0., 0., q.y * 1.0 - k * k * .16);
+    float a = k * 7.5 - uTime * 5.2, b = k * 4.1 - uTime * 3.7 + q.y * 1.6, h = (sin(a) * .10 + sin(b) * .07) * k, d = (cos(a) * .75 + cos(b) * .29 + (sin(a) * .1 + sin(b) * .07)) / 1.55; p += vec3(-.6, .8, 0.) * h;`;
+  add(g, make(`uniform float uTime; out vec3 vP, vN; out vec2 vQ; void main() { ${wave} vP = p; vN = normalize(vec3(-.6, .8, 0.) - vec3(.8, .6, 0.) * d); vQ = q; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, /* glsl */ `
+    in vec3 vP, vN; in vec2 vQ;
+    void main() { vec3 V = normalize(cameraPosition - vP), n = normalize(vN); if (dot(n, V) < 0.) n = -n; vec2 e = (vQ - vec2(.46, 0.)) * vec2(1.55, 1.); float sun = 1. - smoothstep(.235, .25, length(e)); vec3 c = mix(vec3(.86, .205, .008), vec3(.92, .80, .58), sun); float s = sunlit(vP, uSunDir), nl = dot(n, uSunDir);
+      O = done(c * (ambient(n, 1.) + uSunCol * s * (max(nl, 0.) + max(-nl, 0.) * .45)) * .3183, vP); }`, {}, { side: DoubleSide }), null);
+
+  // steam over the kadhai and the plates: it lights up when the sun stands behind it
+  const puffs = []; for (const [a, b, z, k, n] of [[-3.06, 5.62, 1.6, 1, 7], [-3.08, 2.02, 1.7, 0.6, 4], [-7.5, 1.8, 1.35, 0.4, 3], [-8.2, 4.5, 1.35, 0.4, 3]]) for (let i = 0; i < n; i++) puffs.push(...place(a, b, z), k + i / n);
+  const s = new InstancedBufferGeometry(); s.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); s.setAttribute('normal', new BufferAttribute(new Float32Array(16), 4)); s.setIndex([0, 1, 2, 0, 2, 3]);
+  s.setAttribute('at', new InstancedBufferAttribute(new Float32Array(puffs), 4)); s.instanceCount = puffs.length / 4;
+  add(s, make(/* glsl */ `
+    in vec4 at; uniform float uTime; out vec3 vP; out vec2 vQ; out float vA, vK;
+    void main() {
+      float k = floor(at.w * 1.0001 * 5.) / 5., id = fract(at.w * 7.31), t = fract(uTime * .17 + at.w); float size = at.w > 1. ? 1. : .5; vec3 X = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+      vec3 p = at.xyz + vec3(.8, .6, 0.) * t * t * 1.2 * size + vec3(sin(t * 5. + id * 9.), cos(t * 4. + id * 7.), 0.) * .10 * t; p.z += t * 2.3 * size; float r = (.16 + .62 * t) * size; p += (X * position.x + vec3(0., 0., 1.) * position.y * 1.3) * r;
+      vP = p; vQ = position.xy; vA = smoothstep(0., .18, t) * (1. - t) * (1. - t); vK = id + floor(uTime * .17 + at.w) * .37; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, /* glsl */ `
+    in vec3 vP; in vec2 vQ; in float vA, vK;
+    void main() { float d = length(vQ), n = vnoise(vQ * 1.7 + vK * 31. + vec2(0., -uTime * .5)) * .6 + vnoise(vQ * 4.1 + vK * 57. - uTime * .3) * .4, a = smoothstep(1., .15, d + (n - .5) * .9) * vA * .34; if (a < .004) discard; vec3 V = normalize(vP - cameraPosition); float g = max(dot(V, uDisc), 0.);
+      vec3 L = ambient(vec3(0., 0., 1.), 1.) * .5 + uSunCol * sunlit(vP, uSunDir) * (.10 + .55 * pow(g, 6.)); O = vec4(film(distant(L, vP)), a); }`, {}, { transparent: true, depthWrite: false }), null).renderOrder = 8;
+  return { uLamps, uShade };
+}
