@@ -1,6 +1,6 @@
 // The dock's clock: the arc from the logo, with the sun on it. It tells the time of day in
 // the story, and dragging the sun travels through the page.
-import { BEATS, LENGTH } from '../stage/timeline.js';
+import { BEATS, LENGTH, chapter } from '../stage/timeline.js';
 import { clamp } from '../stage/track.js';
 import { LOGO } from '../logo.js';
 import { clock } from '../clock.js';
@@ -22,8 +22,7 @@ export function dock({ hours, seek, go }) {
   let aim = 0; // where the hand has moved the sun
   let last = -1;
 
-  const list = Object.entries(BEATS);
-  const at = (s) => list.reduce((best, b) => (Math.abs(b[1] - s) < Math.abs(best[1] - s) ? b : best))[0];
+  const list = Object.keys(BEATS);
   const toScroll = (p) => { // hours run at their own pace, so invert the curve
     let lo = 0; let hi = LENGTH;
     for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (hours.at(mid)[0] < 6 + p * 12) lo = mid; else hi = mid; }
@@ -35,14 +34,14 @@ export function dock({ hours, seek, go }) {
   for (const e of ['pointerup', 'pointercancel', 'blur']) range.addEventListener(e, () => hold(false));
   range.addEventListener('input', () => { aim = toScroll(range.value / 1000); seek(aim); });
   // let go of the sun and the day settles on the nearest chapter, never on an empty moment in between
-  range.addEventListener('change', () => { hold(false); go(at(toScroll(range.value / 1000))); });
+  range.addEventListener('change', () => { hold(false); go(chapter(toScroll(range.value / 1000))); });
   range.addEventListener('keydown', (e) => {
     const step = { ArrowRight: 1, ArrowUp: 1, PageDown: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: -1 }[e.key];
-    const i = list.findIndex(([id]) => id === at(state.s));
+    const i = list.indexOf(chapter(state.s));
     const next = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : step ? clamp(i + step, 0, list.length - 1) : null;
     if (next === null) return;
     e.preventDefault();
-    go(list[next][0]);
+    go(list[next]);
   });
 
   const state = { s: 0 };
@@ -62,8 +61,8 @@ export function dock({ hours, seek, go }) {
     // the story's own time of day; the last chapter is simply sunset, so that nobody reads an hour there as closing time
     const late = p > 0.97;
     const text = late ? NAMES.end : clock(Math.round(hour * 12) / 12, { full: true });
-    if (time.textContent !== text) { time.textContent = text; range.setAttribute('aria-valuetext', late ? text : `${text}, ${NAMES[at(s)]}`); }
-    const here = NAMES[at(held ? aim : s)]; // the chapter it will settle on when let go
+    if (time.textContent !== text) { time.textContent = text; range.setAttribute('aria-valuetext', late ? text : `${text}, ${NAMES[chapter(s)]}`); }
+    const here = NAMES[chapter(held ? aim : s)]; // the chapter it will settle on when let go
     if (name.textContent !== here) name.textContent = here;
     if (!held) range.value = p * 1000;
   };

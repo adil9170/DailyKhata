@@ -5,6 +5,8 @@ import { clamp, mix } from './track.js';
 
 /** Where each chapter rests. Links and the clock jump to these. */
 export const BEATS = { hero: 0, reveal: 1.8, bhature: 3.95, puri: 5.95, rice: 7.95, find: 10.4, end: 12.3 };
+/** The chapter nearest to a place in the story. */
+export const chapter = (s) => Object.keys(BEATS).reduce((a, b) => (Math.abs(BEATS[b] - s) < Math.abs(BEATS[a] - s) ? b : a));
 
 /** The match cut: sun-coloured crust in the kadhai becomes the same crust on plate one. */
 export const CUT = 2.95;
@@ -46,6 +48,7 @@ const D = Math.PI / 180;
  * `pass` marks a key the camera flies through on its way: it is at its fastest there, not slowing down for it.
  * `el` inside a frame looks from that height on that kind of screen instead.
  * `short` is where `tall` moves to when the phone, or what its browser leaves of it, is a short one.
+ * `low` does the same for `wide`: on a phone held sideways the food is drawn at this size and moved by y.
  * `focus` moves the sharpest plane nearer (+) or further (-) than `at`, in units. `f` is how open the
  * lens is: the blur of something infinitely far away, as a share of the picture's height.
  */
@@ -56,10 +59,10 @@ export function shots({ macro }) {
   const top = 0.17; // the model is a slab this thick
   return [
     // ---- before the cut: the kadhai
-    { s: 0, at: [k, 0, oil + 0.60], az: 0, el: -4.2, dist: 3.96, focus: 0.8, f: 0.0045, size: [2.95, 2.2], wide: { w: 0.42, h: 0.68, x: 0, y: -0.27 }, tall: { w: 0.80, h: 0.36, x: 0, y: -0.20 } },
+    { s: 0, at: [k, 0, oil + 0.60], az: 0, el: -4.2, dist: 3.96, focus: 0.8, f: 0.0045, size: [2.95, 2.2], wide: { w: 0.42, h: 0.68, x: 0, y: -0.27 }, low: { size: 0.86, y: -0.055 }, tall: { w: 0.80, h: 0.36, x: 0, y: -0.20 } },
     { s: 0.62, at: [k, 0, oil + 0.60], az: 1.5, el: 1.5, dist: 3.9, focus: 0.8, f: 0.006, size: [2.95, 2.2], wide: { w: 0.46, h: 0.76, x: 0.04, y: -0.16 }, tall: { w: 0.90, h: 0.4, x: 0, y: -0.04 } },
-    { s: 1.42, at: [k + 0.05, -0.75, oil - 0.05], az: 7, el: 43, dist: 10.6, focus: 0.2, f: 0.012, size: [7.9, 6.6], wide: { w: 0.55, h: 1.0, x: 0.475, y: -0.03 }, tall: { w: 1.02, h: 0.49, x: 0, y: 0.36 }, short: { w: 0.79, y: 0.44 } },
-    { s: 2.12, at: [k + 0.05, -0.65, oil - 0.02], az: 3, el: 45, dist: 9.9, focus: 0.2, f: 0.012, size: [7.4, 6.2], wide: { w: 0.55, h: 1.0, x: 0.465, y: -0.03 }, tall: { w: 1.04, h: 0.5, x: 0, y: 0.36 }, short: { w: 0.79, y: 0.44 } },
+    { s: 1.42, at: [k + 0.05, -0.75, oil - 0.05], az: 7, el: 43, dist: 10.6, focus: 0.2, f: 0.012, size: [7.9, 6.6], wide: { w: 0.55, h: 1.0, x: 0.475, y: -0.03 }, tall: { w: 1.02, h: 0.49, x: 0, y: 0.36 }, short: { w: 0.72, y: 0.47 } },
+    { s: 2.12, at: [k + 0.05, -0.65, oil - 0.02], az: 3, el: 45, dist: 9.9, focus: 0.2, f: 0.012, size: [7.4, 6.2], wide: { w: 0.55, h: 1.0, x: 0.465, y: -0.03 }, tall: { w: 1.04, h: 0.5, x: 0, y: 0.36 }, short: { w: 0.72, y: 0.47 } },
     { s: CUT, macro: 'a', hold: true },
     // ---- after the cut: the counter
     { s: CUT, macro: 'b', hold: true, cut: true },
@@ -82,8 +85,8 @@ export function shots({ macro }) {
     // up and over: the last plate on the counter is the neighbourhood itself, whole, with its rim
     { s: 9.7, at: [cx - 0.3, cy - 0.3, top], az: -52, el: 41, dist: 23, focus: 0, f: 0.006, size: [14.8, 9.8], wide: { w: 0.90, h: 0.79, x: 0.03, y: 0.10 }, tall: { w: 1.0, h: 0.6, x: 0, y: 0.03, el: 54 } },
     // then down to the station
-    { s: 10.25, at: [cx + 0.18, cy + 0.02, top + 0.10], az: -80, el: 29, dist: 5.6, focus: 0.05, f: 0.016, size: [3.5, 1.9], wide: { w: 0.78, h: 0.7, x: 0.12, y: 0.25 }, tall: { w: 1.30, h: 0.42, x: 0, y: 0.33 }, short: { w: 1.1, y: 0.56 } },
-    { s: 11.05, at: [cx + 0.02, cy, top + 0.09], az: -72, el: 23, dist: 4.2, focus: 0.03, f: 0.016, size: [2.5, 1.35], wide: { w: 0.78, h: 0.7, x: 0.12, y: 0.23 }, tall: { w: 1.26, h: 0.42, x: 0, y: 0.33 }, short: { w: 1.1, y: 0.56 } },
+    { s: 10.25, at: [cx + 0.18, cy + 0.02, top + 0.10], az: -80, el: 29, dist: 5.6, focus: 0.05, f: 0.016, size: [3.5, 1.9], wide: { w: 0.78, h: 0.7, x: 0.12, y: 0.25 }, low: { size: 0.97, y: 0.085 }, tall: { w: 1.30, h: 0.42, x: 0, y: 0.33 }, short: { w: 1.1, y: 0.56 } },
+    { s: 11.05, at: [cx + 0.02, cy, top + 0.09], az: -72, el: 23, dist: 4.2, focus: 0.03, f: 0.016, size: [2.5, 1.35], wide: { w: 0.78, h: 0.7, x: 0.12, y: 0.23 }, low: { size: 0.97, y: 0.085 }, tall: { w: 1.26, h: 0.42, x: 0, y: 0.33 }, short: { w: 1.1, y: 0.56 } },
     { s: 12.3, at: [cx + 1.2, cy + 0.5, top + 0.62], az: -70, el: 6.5, dist: 6.2, focus: 0, f: 0.010, size: [4.6, 2.6], wide: { w: 0.8, h: 0.62, x: 0, y: -0.44 }, tall: { w: 1.25, h: 0.42, x: 0, y: -0.10 }, hold: true },
   ].map((key) => {
     if (!key.macro) return { ...key, az: key.az * D, el: key.el * D, roll: 0 };
@@ -102,6 +105,12 @@ export function frame(key, aspect, height, seen = 1) {
   if (key.wide && aspect >= 1) {
     const lift = Math.max(-0.05, Math.min(0.16, 96 / height - 0.1185));
     f = { ...f, h: f.h * (1 - lift), y: f.y + lift };
+    // on a very wide, low screen the last dish would still show behind the next one's name
+    if (f.x > 0.29 && height < 480) f.x -= 0.3 * Math.max(0, aspect - 2.15);
+    if (key.low) {
+      const t = clamp((480 - height) / 80);
+      f = { ...f, h: f.h * mix(1, key.low.size, t), y: f.y + mix(0, key.low.y, t) };
+    }
   }
   // on a short phone the words need the same room as on a long one, so the picture makes way upwards
   if (key.tall && aspect < 1) {

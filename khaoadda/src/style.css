@@ -74,8 +74,6 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .reveal h2 { font-size: var(--h2); }
 .reveal .copy { width: min(33vw, 640px); }
 .dish h2 { font-size: calc(var(--h2) * 1.06); }
-.dish .hi { display: block; font-size: .355em; font-weight: 650; font-stretch: 100%; letter-spacing: 0; line-height: 1.25; margin: 0 0 .30em; }
-.dish .hi .ln { padding-top: .2em; margin-top: -.2em; margin-left: -.03em; }
 .meta { display: flex; align-items: center; flex-wrap: wrap; gap: .5em .8em; margin-top: 1.35em; font-size: calc(var(--lead) * .96); font-weight: 600; }
 .count { white-space: nowrap; }
 .dish .count { padding: .20em .82em .12em; border: 2px solid var(--orange); border-radius: 2em; }
@@ -103,7 +101,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 
 .scrim { position: absolute; }
 .find .scrim { inset: 0 0 -12svh; background: linear-gradient(rgb(250 208 156 / .78), rgb(250 208 156 / .58) min(60px, 9svh), rgb(250 208 156 / 0) min(150px, 19svh)), linear-gradient(rgb(226 184 144 / 0) 39%, rgb(226 184 144 / .62) 65%, rgb(222 178 138 / .9) 87%); }
-.end .scrim { inset: 46% 0 -12svh; background: linear-gradient(transparent, rgb(34 12 10 / .56) 44%, rgb(27 9 8 / .82)); }
+.end .scrim { inset: 60% 0 -12svh; background: linear-gradient(transparent, rgb(34 12 10 / .56) 44%, rgb(27 9 8 / .82)); }
 .beat.end { align-content: start; align-items: start; justify-items: center; padding-top: 0; text-align: center; color: var(--paper); }
 .end .crest { width: min(76vw, 1120px, 170svh); color: #16090a; margin-top: 16svh; }
 .end .copy { width: auto; color: #16090a; margin-top: clamp(14px, 3svh, 40px); }
@@ -141,8 +139,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .clock input:active { cursor: grabbing; }
 .clock:has(input:focus-visible) svg { outline: 3px solid var(--orange); outline-offset: -2px; border-radius: 40px 40px 8px 8px; }
 /* the menu grows out of the dock and shrinks back into it, so the dock steps aside for exactly that long */
-.dock { transition: visibility 0s .42s; }
-:root:has(.sheet[open]) .dock { visibility: hidden; transition: none; }
+.dock { transition: opacity 0s .42s; } /* out of sight only: the browser hands the focus back to it the moment the menu closes */
+:root:has(.sheet[open]) .dock { opacity: 0; transition: none; }
 .live :is(main, .pin, .hint) { transition: opacity .35s; }
 .live:has(.sheet[open]) :is(main, .pin, .hint) { opacity: 0 !important; }
 html:not(.live) .dock { grid-template-columns: 1fr 1fr; }
@@ -232,8 +230,8 @@ html:not(.live) .clock { display: none; }
 .live .beat:not(.on) { opacity: 0; }
 .live .track { display: block; }
 .live .scrim, .live .ln > span, .live .copy > *, .live .facts > * { will-change: transform, opacity; }
-/* on the stage the Hindi name stands behind the plate, as tall as the food; printing it twice would only be noise */
-.live .dish .hi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* the Hindi name stands behind the plate, as tall as the food; printing it twice would only be noise */
+.dish .hi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .live .end .crest { position: absolute; left: 0; top: 0; margin: 0; will-change: transform, opacity; transform-origin: 0 0; }
 .live .end .copy { position: absolute; left: 0; right: 0; top: 0; margin: 0; }
 .live .crest .mark-sun { display: none; }
@@ -241,7 +239,7 @@ html:not(.live) .clock { display: none; }
 /* a flag planted at the counter: readable over any roof */
 .pin span { position: absolute; left: -1px; bottom: 0; height: clamp(68px, 13svh, 118px); border-left: 2px solid var(--ink); }
 .pin b { display: block; padding: .46em .66em .34em .56em; background: var(--orange); color: var(--ink); border-radius: 0 5px 5px 0; white-space: nowrap; font-size: calc(var(--lead) * .92); line-height: 1; }
-.hint { display: flex; align-items: center; gap: .6em; font-size: var(--note); font-weight: 600; white-space: nowrap; }
+.hint { align-items: center; gap: .6em; font-size: var(--note); font-weight: 600; white-space: nowrap; }
 .live .hint { display: flex; }
 .hint svg { width: 30px; height: 12px; margin-top: -.1em; }
 /* the header's cream double, for the moment the black pan is behind it (ui/rim.js) */
@@ -264,7 +262,6 @@ html:not(.live) .clock { display: none; }
   .hero .lead { margin-top: .75em; }
   .facts { bottom: calc(var(--dock-gap) + 98px); gap: 18px; }
   @media (max-width: 640px) { .fact .alt { display: block; } .fact :is(i, span.wide), .credit span { display: none; } }
-  .dish .hi { font-size: .42em; margin-bottom: .16em; }
   .dish h2 { font-size: var(--h2); }
   .dish .en .ln { display: inline-block; vertical-align: top; padding-right: .04em; }
   .meta { margin-top: .75em; }
@@ -308,16 +305,18 @@ html:not(.live) .clock { display: none; }
 
 /* landscape phones: little height, so tighten everything */
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {
-  :root { --pad: max(22px, env(safe-area-inset-left)); --h1: min(8vw, 19svh); --h2: min(6.8vw, 17svh); --lead: 15.5px; --note: 13.5px; }
-  .beat { padding-block: 56px 76px; }
-  .hero { padding-top: 62px; }
+  :root { --pad: max(22px, env(safe-area-inset-left)); --h1: min(7vw, 16.6svh); --h2: min(6.4vw, 15.6svh); --lead: 15.5px; --note: 13.5px; }
+  .beat { padding-block: 52px calc(var(--dock-gap) + 70px); }
+  .dish .meta { margin-top: .95em; } .dish .lead { margin-top: .75em; }
+  .hero { padding-top: 56px; } .hero .lead { margin-top: .5em; }
   .top { padding-top: 12px; }
   .logo { width: 126px; }
   .facts { font-size: 13px; }
-  .end .fact .alt { display: block; } .end .fact :is(i, span.wide) { display: none; }
-  .find .copy { align-items: start; row-gap: 10px; }
+  .fact .alt { display: block; } .fact :is(i, span.wide) { display: none; } /* the facts stand beside the dock: only what fits there */
+  @media (max-width: 720px) { :root { --dock-w: 340px; } html:not(.live) { --dock-w: 270px; } .live .dock { font-size: 16.5px; } .live .dock-side { left: 5px; } .live .dock-side ~ .dock-side { left: -5px; } }
+  @media (max-width: 660px) { .facts { display: none; } }
+  .find .copy { align-items: start; row-gap: 10px; } .find h2 { font-size: min(5.7vw, 14svh); } /* ends before the shop */
   .find .go { padding: .55em 1.2em .48em; }
-  html:not(.live) .find .still { inset: -24% 0 auto; height: 124%; } /* lifts the counter above the words */
   .pin span { height: 62px; }
   .end .crest { width: min(42vw, 108svh); margin-top: 8svh; }
   .end .copy { margin-top: 8px; } .more { margin-top: .2em; }
@@ -332,7 +331,7 @@ html:not(.live) .clock { display: none; }
   .plates img { width: 124%; margin: -8% -12.3% -8% -11.7%; }
   .names .hi { font-size: 16px; } .names .en { font-size: 21px; } .names .count { font-size: 14px; } .names .line { display: none; }
   .know { font-size: 14px; margin-top: 8px; padding-top: 12px; } .know .go { font-size: 15.5px; }
-  .credit { font-size: 11.5px; align-self: end; }
+  .credit { font-size: 11.5px; align-self: end; text-align: right; }
 }
 
 @media (forced-colors: active) { .dock::before { border: 1px solid; } .live #stage { opacity: .25; } }

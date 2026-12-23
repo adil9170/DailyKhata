@@ -1,6 +1,6 @@
 // Joins the page to the stage: scroll in, camera and words out.
 import { Stage } from './stage/stage.js';
-import { BEATS, CUT, LENGTH } from './stage/timeline.js';
+import { BEATS, CUT, LENGTH, chapter } from './stage/timeline.js';
 import { clamp, smooth } from './stage/track.js';
 import { LOGO } from './logo.js';
 import { words } from './ui/copy.js';
@@ -23,7 +23,7 @@ export async function live() {
   const pin = $('[data-pin]');
   const hint = $('[data-hint]');
   const coarse = matchMedia('(pointer: coarse)').matches;
-  const { small } = window.opening; // decided in index.html
+  const { small, insist } = window.opening; // decided in index.html
 
   const say = words();
   const point = { x: 0, y: 0, front: true };
@@ -36,7 +36,7 @@ export async function live() {
   let shown = 0; // how long the invitation to try has been on screen, in seconds
   let glide = null;
 
-  const stage = new Stage(canvas, { small, onFrame: frame });
+  const stage = new Stage(canvas, { small, insist: insist || import.meta.env.DEV, onFrame: frame });
   const head = rim(stage);
   // someone who only came to look at the hours should not pay for the whole day: the later scenes
   // start loading at the first touch, scroll or key, or when the visitor stays for a few seconds
@@ -114,6 +114,24 @@ export async function live() {
   if (first in BEATS && first !== 'hero') { seek(BEATS[first]); stage.jump(BEATS[first]); } else scrollTo(0, 0);
 
   const tell = dock({ hours: stage.hours, seek, go });
+
+  // ------------------------------------------------------------ when the machine will not play along
+  /** Start the page again at this very chapter: in 3D, or in photographs for as long as this tab is open. */
+  const again = (pictures) => {
+    if (pictures) try { sessionStorage.setItem('pictures', '1'); } catch { return; } // cannot be remembered: slow is better than round and round
+    const { id } = $(`[data-beat="${chapter(stage.s)}"]`);
+    history.replaceState(null, '', id === 'top' ? location.pathname + location.search : `#${id}`);
+    location.reload();
+  };
+  stage.onSlow = () => again(true);
+  // phones do this to pages in the background, for instance while someone is looking at the map
+  let patience;
+  stage.onLost = (lost) => {
+    clearTimeout(patience);
+    if (!lost) return again(false);
+    const wait = () => { if (document.hidden) document.addEventListener('visibilitychange', wait, { once: true }); else patience = setTimeout(again, 2500, true); };
+    return wait();
+  };
 
   // ------------------------------------------------------------ hands
   let hold = null;
@@ -213,7 +231,7 @@ export async function live() {
     // test hook: settle everything at scroll position s and draw one frame
     window.stage = stage;
     window.go = (at, t = 7) => {
-      if (stage.ratio !== stage.maxRatio) stage.sharpen(stage.maxRatio); // a slow test machine has traded it away by now
+      const { pace } = stage; if (pace.ratio !== pace.max) stage.sharpen(pace.set(pace.max)); // a slow test machine has traded it away by now
       stage.frozen = true; stage.born = 0; stage.time = t; seek(at); stage.goal = at; stage.jump(at);
       for (let i = 0; i < 90; i++) { stage.goal = at; stage.step(0.05); }
       stage.time = t; stage.step(0.0001); stage.draw(); frame();

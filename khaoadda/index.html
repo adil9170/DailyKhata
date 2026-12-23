@@ -11,17 +11,18 @@
     <script>
       // decide before first paint: the live 3D day, or the same story as still pictures
       (function (d) {
-        var ok = false;
+        var ok = false, insist = /[?&]live\b/.test(location.search), slow = null;
+        try { slow = sessionStorage.getItem('pictures'); } catch (e) {} // this machine has tried 3D before
         try {
           var net = navigator.connection || {}; // Data Saver or a 2G line: send pictures, not a 3D set
-          ok = !!window.WebGL2RenderingContext && !!window.DecompressionStream && !net.saveData && !/2g/.test(net.effectiveType || '')
-            && !matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]still\b/.test(location.search);
+          ok = !!window.WebGL2RenderingContext && !!window.DecompressionStream && (insist || (!slow && !net.saveData && !/2g/.test(net.effectiveType || '')
+            && !matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]still\b/.test(location.search)));
         } catch (e) {}
         d.className = ok ? 'js live' : 'js';
         if (!ok) return;
         // phones get half-size textures and lighter geometry
         var small = Math.min(screen.width, screen.height) < 700 || (matchMedia('(pointer: coarse)').matches && (navigator.deviceMemory || 8) <= 4);
-        window.opening = { small: small, files: {} };
+        window.opening = { small: small, insist: insist, files: {} };
         function early(files, version, code) {
           files.forEach(function (f) {
             f = f.replace('*', small ? '.m' : '');

@@ -12,6 +12,7 @@ import { dish } from './dish.js';
 import { kadhai, steam } from './hero.js';
 import { city, skyline } from './city.js';
 import { sky } from './sky.js';
+import { Pace } from './pace.js';
 import { near } from './near.js';
 import nearMeta from './near.json';
 import { Track, clamp, damp, mix, smooth } from './track.js';
@@ -22,10 +23,13 @@ const MELT = 0.05; // half-width of the dissolve at the match cut, in screens
 const WALL = { from: -30, to: 17.8 }; // the low wall behind the dishes: where it starts, where its round end begins
 
 export class Stage {
-  constructor(canvas, { onReady = () => {}, onFrame = () => {}, small = false, still = false }) {
+  constructor(canvas, { onReady = () => {}, onFrame = () => {}, small = false, still = false, insist = false }) {
     this.canvas = canvas;
     this.small = small;
     this.still = still; // no idle movement, no easing: used for test shots and posters
+    this.insist = insist; // 3D on any machine, however slow
+    this.onSlow = () => {}; // this machine will not manage
+    this.onLost = () => {}; // the browser has taken the picture away
     this.read = () => this.goal; // the page replaces this with its scroll position
     this.interest = null; // the page may set a promise here: later scenes load once it resolves
     this.limit = 0; // how far the story is loaded
@@ -43,13 +47,12 @@ export class Stage {
     this.drop = 0;
     this.sets = {};
 
-    const renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, alpha: false, powerPreference: 'high-performance', stencil: false });
+    const renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, alpha: false, powerPreference: 'high-performance', stencil: false, failIfMajorPerformanceCaveat: !insist }); // without a graphics chip: no, thank you
     renderer.outputColorSpace = LinearSRGBColorSpace; // shaders write final colour themselves
     renderer.info.autoReset = false;
     this.renderer = renderer;
     this.lens = new Lens(renderer, small);
-    this.maxRatio = Math.min(window.devicePixelRatio || 1, 2);
-    this.ratio = this.maxRatio;
+    this.pace = new Pace(Math.min(window.devicePixelRatio || 1, 2));
     this.camera = new PerspectiveCamera(30, 1, 0.04, 220);
     this.camera.up.copy(UP);
     this.camera.matrixAutoUpdate = false;
@@ -66,8 +69,8 @@ export class Stage {
     this.sky = sky({ mats: this.mats });
     this.steam = steam({ mats: this.mats, count: small ? 4 : 6 });
     this.scene.add(this.sky.mesh, this.steam.mesh);
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-    canvas.addEventListener('webglcontextrestored', () => location.reload());
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.onLost(true); });
+    canvas.addEventListener('webglcontextrestored', () => this.onLost(false));
   }
 
   // ------------------------------------------------------------------ loading
@@ -237,12 +240,12 @@ export class Stage {
   resize(width, height, seen = height) {
     this.width = width; this.height = height; this.seen = seen; this.aspect = width / height;
     this.path();
-    this.sharpen(this.ratio);
+    this.pace.fit(width, height);
+    this.sharpen(this.pace.ratio);
   }
 
   /** Pixels per point: the only thing that ever gives way on a slow phone. */
   sharpen(ratio) {
-    this.ratio = ratio;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.width, this.height, false);
     const b = this.renderer.getDrawingBufferSize(this.bs ??= new Vector2());
@@ -268,25 +271,18 @@ export class Stage {
     const fresh = this.warming;
     if (fresh) { this.warming = null; fresh(); }
     else if (this.frozen || (this.covered && (this.skip = !this.skip))) return; // half rate behind the menu
-    this.pace(ms);
+    this.keepPace(ms);
     this.step(dt);
     if (this.ready && this.before && (!this.blocked || fresh)) this.draw();
     this.onFrame(dt);
   }
 
-  /** Hold the display's own refresh rate by trading resolution, never motion. */
-  pace(ms) {
-    if (ms > 200 || !this.done) return;
-    const p = (this.pacing ??= { n: 0, sum: 0, best: 100, rest: 0, up: 0 });
-    p.best = Math.min(p.best, Math.max(ms, 4));
-    p.n++; p.sum += ms;
-    if (p.n < 45) return;
-    const average = p.sum / p.n;
-    p.n = 0; p.sum = 0;
-    const target = Math.max(p.best, 6.9);
-    const floor = Math.min(1, this.maxRatio);
-    if (average > Math.max(target * 1.28, 9.5) && this.ratio > floor) { p.rest = 0; p.up++; this.sharpen(Math.max(floor, this.ratio * 0.86)); }
-    else if (average < target * 1.06 && ++p.rest > 12 && p.up < 3 && this.ratio < this.maxRatio) { p.rest = 0; this.sharpen(Math.min(this.maxRatio, this.ratio * 1.1)); }
+  /** Hold the display's own refresh rate by trading resolution, never motion (see pace.js). */
+  keepPace(ms) {
+    if (ms > 1500 || !this.done || this.tex.queue.length) return; // back from another tab, or still unpacking
+    const was = this.pace.ratio;
+    const ratio = this.pace.tick(ms, Math.abs(this.goal - this.s) < 0.002);
+    if (ratio === 0) { if (!this.insist) this.onSlow(); } else if (ratio && ratio !== was) this.sharpen(ratio);
   }
 
   /** The camera has weight: it gathers speed and lets it go, however abruptly the page is scrolled. (Exact, so the same at any frame rate.) */
