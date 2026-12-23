@@ -58,6 +58,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .ln { display: block; overflow: clip; padding: .07em .1em .14em .06em; margin: -.07em 0 -.14em calc(var(--o, 0em) - .06em); }
 .ln > span { display: block; }
 .copy .lead { margin-top: 1.05em; max-width: 24em; text-wrap: balance; }
+.own { display: inline-block; } #kadhai .own { display: block; } /* three short sentences, three lines */
 
 .hero { align-items: start; justify-items: center; text-align: center; padding-top: clamp(92px, 15.5svh, 190px); }
 .hero .copy { width: auto; }
@@ -283,7 +284,7 @@ html:not(.live) .clock { display: none; }
   .bye { font-size: clamp(24px, 6.4vw, 48px); }
   .plates { grid-template-columns: 1fr; gap: 8px; margin-top: 18px; } .plates li:nth-child(3) { --y: 0; }
   .plates a { display: grid; grid-template-columns: minmax(0, .78fr) minmax(0, 1fr); align-items: center; column-gap: clamp(14px, 4vw, 40px); }
-  .plates img { width: 124%; margin: -8% -8% -8% -15%; }
+  .plates img { width: 124%; margin: -8% -11.3% -8% -11.7%; }
   .names .hi { font-size: clamp(18px, 3.1vw, 28px); } .names :is(.count, .line) { font-size: clamp(16.5px, 2.6vw, 23px); }
   .names .en { font-size: clamp(22px, 6.6vw, 44px); white-space: nowrap; }
   @media (max-width: 640px) { .names .line { display: none; } } /* one chapter tap away; here the three plates should fit one screen */
@@ -328,7 +329,7 @@ html:not(.live) .clock { display: none; }
   .shut { top: 6px; }
   .plates { margin-top: 4px; } .plates li:nth-child(3) { --y: 0; }
   .plates a { display: grid; grid-template-columns: .9fr 1fr; align-items: center; gap: 10px; }
-  .plates img { width: 124%; margin: -8% -10% -8% -14%; }
+  .plates img { width: 124%; margin: -8% -12.3% -8% -11.7%; }
   .names .hi { font-size: 16px; } .names .en { font-size: 21px; } .names .count { font-size: 14px; } .names .line { display: none; }
   .know { font-size: 14px; margin-top: 8px; padding-top: 12px; } .know .go { font-size: 15.5px; }
   .credit { font-size: 11.5px; align-self: end; }

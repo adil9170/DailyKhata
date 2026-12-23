@@ -1,42 +1,28 @@
-"""Blender side of the model: materials, ground drawing, look-dev render"""
-from world import *
-import city as C, cv2
-from shapely.geometry import LineString, Polygon
-REG=14.                                                                    # ground map covers 14 x 14 units, centred on the shop
-def ground_albedo(n=2048,ss=2):
-    """roads, tracks, platforms and park drawn into the plaster, linear colour, row 0 = -y"""
-    N=n*ss; k=N/REG; im=np.zeros((N,N,3),np.float32); im[:]=hexl('#f1e4d0'); px=lambda p:np.round((np.asarray(p)[:,:2]+REG/2)*k*16).astype(np.int32)
-    def fill(g,c):
-        for q in getattr(g,'geoms',[g]):
-            if not q.is_empty: cv2.fillPoly(im,[px(np.array(q.exterior.coords))]+[px(np.array(r.coords)) for r in q.interiors],tuple(float(x) for x in c),cv2.LINE_AA,4)
-    from shapely.ops import unary_union
-    for g in C.park: fill(g,hexl('#dfe0bd'))
-    fill(C.rail.buffer(1.2*C.m),hexl('#e3d2b9'))
-    pave=unary_union([g.buffer((C.WD[k_]+3.2)*C.m/2) for k_,g in C.roads if k_ not in('footway','steps','path')]); fill(pave,hexl('#f6ecdc'))
-    fill(unary_union([g.buffer(C.WD[k_]*C.m/2) for k_,g in C.roads]),hexl('#dccbb2'))
-    for k_,g in C.roads:                                                   # lane dashes on the big roads
-        if k_ in('primary','secondary'):
-            for s in np.arange(0,g.length,6*C.m): a,b=g.interpolate(s),g.interpolate(s+2.6*C.m); cv2.line(im,tuple(px([(a.x,a.y)])[0]),tuple(px([(b.x,b.y)])[0]),tuple(float(x) for x in hexl('#fbf5ea')),max(1,int(.22*C.m*k)),cv2.LINE_AA,4)
-    for i,t,p in C.WL:                                                     # sleepers, then two rails
-        if t.get('railway')=='rail' and C.near(p,C.RAD*1.4):
-            g=LineString(p)
-            for s in np.arange(0,g.length,.9*C.m):
-                a=g.interpolate(s); b=g.interpolate(min(s+.01,g.length)); d=np.array([b.x-a.x,b.y-a.y]); l=np.hypot(*d)
-                if l<1e-6: continue
-                o=np.array([-d[1],d[0]])/l*1.35*C.m; cv2.line(im,tuple(px([(a.x-o[0],a.y-o[1])])[0]),tuple(px([(a.x+o[0],a.y+o[1])])[0]),tuple(float(x) for x in hexl('#cdb797')),max(1,int(.26*C.m*k)),cv2.LINE_AA,4)
-            for sd in('left','right'): q=g.parallel_offset(.84*C.m,sd); [cv2.polylines(im,[px(np.array(r.coords))],False,tuple(float(x) for x in hexl('#8a715a')),max(1,int(.20*C.m*k)),cv2.LINE_AA,4) for r in getattr(q,'geoms',[q]) if not r.is_empty]
-    return cv2.resize(im,(n,n),interpolation=cv2.INTER_AREA)
-def geo_obj(name,g,mat):
-    P,N,Co,U,K,F=g.arrays(); o=mesh(name,P,F,{'col':Co},smooth=False); o.data.materials.append(mat); return o,(P,N,Co,U,K,F)
-def build(at=(0,0)):
-    mt={}; m=M('cityplaster'); m.set(Base_Color=m.attr('col'),Roughness=.8,Specular_IOR_Level=.2); mt['p']=m.m; lf=leaf_mat(); obs={}
-    for n,g in(('blocks',C.B_),('struct',C.S_),('market',C.M_)): obs[n]=geo_obj(n,g,m.m)
-    V,F,Co=[np.concatenate(C.T_[k]) for k in('P','F','C')]; o=mesh('trees',V,F,{'col':Co}); o.data.materials.append(lf.m); obs['trees']=(o,(V,None,Co,None,None,F))
-    al=ground_albedo(2048); im=bpy.data.images.new('ga',2048,2048,float_buffer=True); im.pixels.foreach_set(np.concatenate([al,np.ones((2048,2048,1),np.float32)],-1).ravel()); gm=M('ground'); tx=gm.node('ShaderNodeTexImage'); tx.image=im; gm.set(Base_Color=tx.outputs[0],Roughness=.82,Specular_IOR_Level=.2)
-    h=REG/2; o=mesh('ground',[(-h,-h,.0015),(h,-h,.0015),(h,h,.0015),(-h,h,.0015)],[(0,1,2,3)],None,[(0,0),(1,0),(1,1),(0,1)],smooth=False); o.data.materials.append(gm.m); obs['ground']=(o,al); return obs
-def lamp(power=1.):
-    """warm light inside the one open shop"""
-    s=C.SHOP; p=s['c']; o=area((p[0],p[1],s['h']*.93),(p[0]+s['out'][0]*.05,p[1]+s['out'][1]*.05,0),s['w']*.7,power,hexl('#ffb869'),s['w']*.5); return o
+"""Blender side of the second street model: materials, instances, look-dev render.   usage: city_bl.py hour out view [w h spp]"""
+import sys,os; ARG=sys.argv[1:]; sys.argv=['x']
+from kit import *
+import city as C
+Z0=C.SLAB                                                                  # the model stands on the counter: its roads are this high
+def geo_obj(name,g,mat,z=0.):
+    P,N,Co,U,K,F=g.arrays(); o=mesh(name,P,F,{'col':Co},smooth=False); o.data.materials.append(mat); o.location=(0,0,z); return o,(P,N,Co,U,K,F)
+def leaf2(name='leaf2'):
+    m=M(name); m.set(Base_Color=m.attr('col'),Roughness=.42,Specular_IOR_Level=.35,Transmission_Weight=.0); b=m.b; b.inputs['Subsurface Weight'].default_value=.0
+    t=m.node('ShaderNodeBsdfTranslucent',inp={'Color':m.attr('col')}); mx=m.nt.nodes.new('ShaderNodeMixShader'); mx.inputs[0].default_value=.34; out=[n for n in m.nt.nodes if n.type=='OUTPUT_MATERIAL'][0]; m.nt.links.new(b.outputs[0],mx.inputs[1]); m.nt.links.new(t.outputs[0],mx.inputs[2]); m.nt.links.new(mx.outputs[0],out.inputs[0]); return m
+def build(z=Z0,trees=True,folk=True):
+    m=M('cityplaster'); m.set(Base_Color=m.attr('col'),Roughness=.72,Specular_IOR_Level=.26); obs={}
+    for n,g in(('blocks',C.B_),('struct',C.S_),('market',C.M_),('land',C.G_)): obs[n]=geo_obj(n,g,m.m,z)
+    V,N=C.rim(); o=mesh('rim',V,tube_faces(*V.shape[:2])); o.data.materials.append(lime('rimm').m); o.location=(0,0,z); outward(o,lambda c:c*[1,1,0]); obs['rim']=(o,(V.reshape(-1,3),N.reshape(-1,3),None,None,None,tube_faces(*V.shape[:2])))
+    if folk:
+        P,f=C.person(); k=P.shape[0]*P.shape[1]; q=np.array([[c,s] for c,s in((math.cos(a[3]),math.sin(a[3])) for a in C.folk)]); P=P.reshape(-1,3); V=np.stack([P[:,0]*q[:,:1]-P[:,1]*q[:,1:],P[:,0]*q[:,1:]+P[:,1]*q[:,:1],np.broadcast_to(P[:,2],(len(q),k))],-1)+np.array([a[:3] for a in C.folk])[:,None]; F=(f[None]+np.arange(len(q))[:,None,None]*k).reshape(-1,4); o=mesh('folk',V.reshape(-1,3),F); o.data.materials.append(lime('folkm','#fbf5ec').m); o.location=(0,0,z); outward(o,lambda c:c-np.repeat(V.mean(1),len(f),0)); obs['folk']=(o,(V.reshape(-1,3),get_mesh(o)[1],None,None,None,F))
+    if trees:
+        lf=leaf2(); kinds=[]
+        for k in range(4): V,Co,F=C.tree(k,37,5); o=mesh(f'tree{k}',V,F,{'col':Co}); o.data.materials.append(lf.m); o.location=(0,0,-50); kinds.append(o)
+        obs['trees']=[]
+        for i,(x,y,s) in enumerate(C.trees): o=bpy.data.objects.new(f't{i}',kinds[i%4].data); o.location=(x,y,z+C.KERB); o.scale=(s,)*3; o.rotation_euler=(0,0,(i*2.399)%6.283); bpy.context.collection.objects.link(o); obs['trees'].append(o)
+    return obs
+VIEW={'find':dict(at=(.35,.05,.12+Z0),az=-84,el=30,dist=6.4,size=(4.4,2.3),f=dict(w=.78,h=.7,x=.12,y=.27)),'near':dict(at=(-.1,.05,.10+Z0),az=-80,el=26,dist=2.6,size=(1.7,1.0),f=dict(w=.9,h=.9,x=0,y=0)),
+      'plate':dict(at=(0,0,0),az=-50,el=40,dist=24,size=(14.4,9.5),f=dict(w=.86,h=.86,x=.04,y=.02)),'trees':dict(at=(1.2,2.2,.12+Z0),az=-70,el=26,dist=2.6,size=(1.7,1.0),f=dict(w=.9,h=.9,x=0,y=0)),'end':dict(at=(1.2,.5,.62+Z0),az=-70,el=6.5,dist=6.2,size=(4.6,2.6),f=dict(w=.8,h=.62,x=0,y=-.44))}
 if __name__=='__main__':
-    import sys,time; t=time.time(); h=float(sys.argv[1]); out=sys.argv[2]; az,el,dist,lens=[float(x) for x in sys.argv[3:7]]; tz=float(sys.argv[7]) if len(sys.argv)>7 else .1
-    reset(960,540,20); counter(60); rig(h); obs=build(); lamp(.35 if h>16.9 else .12); a,e=math.radians(az),math.radians(el); d=np.array([math.sin(a)*math.cos(e),math.cos(a)*math.cos(e),-math.sin(e)]); at=np.array([*C.SHOP['f'],tz]); cam(tuple(at-d*dist),tuple(at),lens); render(out); print('done',round(time.time()-t,1))
+    import time; t=time.time(); h=float(ARG[0]); w,hh,spp=[int(x) for x in ARG[3:6]] if len(ARG)>3 else (960,600,40); reset(w,hh,spp); bounces(4); mt=mats3(); ground3(mt); rig(h); build(); v=VIEW[ARG[2]]; sitecam(v['at'],v['az'],v['el'],v['dist'],v['size'],v['f'],w/hh); bpy.context.scene.cycles.use_denoising=True
+    fl=mesh('flat',[(400,400,0),(402,400,0),(402,402,0),(400,402,0)],[(0,1,2,3)],None,[(0,0),(1,0),(1,1),(0,1)],smooth=False); fl.data.materials.append(mt['stone'].m); gf=mesh('gflat',[(340,340,-.0005),(460,340,-.0005),(460,460,-.0005),(340,460,-.0005)],[(0,1,2,3)],smooth=False); gf.data.materials.append(mt['stone'].m); L=bake_tex(fl,16,16,200,'L').mean((0,1)); print('built',round(time.time()-t,1),'open light',L.round(3)); s=bpy.context.scene
+    s.render.image_settings.file_format='OPEN_EXR'; s.render.image_settings.color_depth='16'; s.render.filepath=OUT+ARG[1]+'.exr'; bpy.ops.render.render(write_still=True); grade(OUT+ARG[1]+'.exr',1.0,L); print('done',round(time.time()-t,1))

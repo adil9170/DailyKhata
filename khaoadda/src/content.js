@@ -41,27 +41,29 @@ export const site = {
   orderOnline: [], // [{ name: 'Zomato', url: 'https://…' }]
 };
 
+// Longer lines are given in phrases. A phrase stays in one piece: where a screen has no room for all of them
+// side by side, the line breaks between two phrases and never inside one.
 export const menu = [
   {
     id: 'bhature',
     hi: 'छोले भटूरे',
     en: 'Chole Bhature',
     count: { hi: '२ भटूरे', en: '2 bhature' },
-    line: 'Two big bhature, garma garam chole, onion and lemon. Our number one.',
+    line: ['Two big bhature, garma garam chole,', 'onion and lemon. Our number one.'],
   },
   {
     id: 'puri',
     hi: 'छोले पूरी',
     en: 'Chole Puri',
     count: { hi: '५ पूरी', en: '5 puri' },
-    line: 'Five small puri, same chole. The lighter cousin.',
+    line: ['Five small puri, same chole.', 'The lighter cousin.'],
   },
   {
     id: 'rice',
     hi: 'छोले राइस',
     en: 'Chole Rice',
     count: null,
-    line: 'Rice on one side, chole on the other. The one you eat with a spoon.',
+    line: ['Rice on one side, chole on the other.', 'The one you eat with a spoon.'],
   },
 ];
 
@@ -69,7 +71,7 @@ export const copy = {
   hero: { title: 'Wadala’s other sunrise.', lead: `Chole bhature, hot from ${from}.` },
   reveal: {
     title: ['That glow?', 'A bhatura.'],
-    lead: 'Wadala is still asleep. One orange counter isn’t. The kadhai is already hot.',
+    lead: ['Wadala is still asleep.', 'One orange counter isn’t.', 'The kadhai is already hot.'],
   },
   find: { title: ['Find the', 'orange counter.'], lead: 'By Wadala station, on the west side.' },
   end: { title: 'Sun’s down. See you at sunrise.', lead: 'Adda #1. Many more on the way.' },

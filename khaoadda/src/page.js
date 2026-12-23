@@ -13,6 +13,9 @@ const from = `Open from ${clock(site.hours.open)}`;
 // out by exactly that much, so that every edge on the left of the page is one straight line.
 const BEARING = { A: 0.010, B: 0.048, C: 0.033, D: 0.048, F: 0.048, M: 0.044, O: 0.033, P: 0.048, R: 0.048, S: 0.023, T: 0.021, W: 0.016, o: 0.029 };
 const lines = (t) => [].concat(t).map((l) => `<span class="ln" style="--o:-${BEARING[l[0]] ?? 0.03}em"><span>${esc(l)}</span></span>`).join(' ');
+/** A line in phrases, each kept in one piece (see content.js); and the same line as plain text. */
+const say = (t) => [].concat(t).map((p) => `<span class="own">${esc(p)}</span>`).join(' ');
+const plain = (t) => [].concat(t).join(' ');
 const veg = '<svg class="veg" viewBox="0 0 16 16" role="img" aria-label="Vegetarian"><rect x="1" y="1" width="14" height="14" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8" cy="8" r="3.6" fill="currentColor"/></svg>';
 const out = 'target="_blank" rel="noopener"';
 
@@ -42,11 +45,11 @@ const dish = (m) => {
   const [first, ...rest] = m.en.split(' ');
   return `
   <section class="beat dish" id="${m.id}" data-beat="${m.id}" aria-labelledby="${m.id}-name">
-    ${still(m.id, `${m.en}: ${m.line}`)}
+    ${still(m.id, `${m.en}: ${plain(m.line)}`)}
     <div class="copy">
       <h2 id="${m.id}-name"><span class="hi" lang="hi"><span class="ln"><span>${m.hi}</span></span></span> <span class="en">${lines([first, rest.join(' ')])}</span></h2>
       <p class="meta">${veg}${count(m) || kind}</p>
-      <p class="lead">${esc(m.line)}</p>
+      <p class="lead">${say(m.line)}</p>
     </div>
   </section>`;
 };
@@ -97,7 +100,7 @@ const body = `
     ${still('reveal', 'A bhatura puffing up in a black iron kadhai')}
     <div class="copy">
       <h2 id="reveal-title">${lines(copy.reveal.title)}</h2>
-      <p class="lead">${esc(copy.reveal.lead)}</p>
+      <p class="lead">${say(copy.reveal.lead)}</p>
     </div>
   </section>
   ${menu.map(dish).join('\n')}
@@ -155,7 +158,7 @@ const body = `
   <div class="sheet-in">
     <h2 id="sheet-title" tabindex="-1" autofocus>${esc(copy.sheet)}</h2>
     <ul class="plates">
-      ${menu.map((m) => `<li><a href="#${m.id}" data-go="${m.id}"><img src="/s/plate-${m.id}.webp" srcset="/s/plate-${m.id}.m.webp 640w, /s/plate-${m.id}.webp 1080w" sizes="(max-aspect-ratio: 1/1) 56vw, 400px" alt="" width="1080" height="810" loading="lazy" decoding="async"/><span class="names"><span class="hi" lang="hi">${m.hi}</span><span class="en">${esc(m.en)}</span>${count(m)}<span class="line">${esc(m.line)}</span></span></a></li>`).join('\n      ')}
+      ${menu.map((m) => `<li><a href="#${m.id}" data-go="${m.id}"><img src="/s/plate-${m.id}.webp" srcset="/s/plate-${m.id}.m.webp 640w, /s/plate-${m.id}.webp 1080w" sizes="(max-aspect-ratio: 1/1) 56vw, 400px" alt="" width="1080" height="810" loading="lazy" decoding="async"/><span class="names"><span class="hi" lang="hi">${m.hi}</span><span class="en">${esc(m.en)}</span>${count(m)}<span class="line">${say(m.line)}</span></span></a></li>`).join('\n      ')}
     </ul>
     <div class="know">
       <p><b>${from}</b><span>${esc(site.order)}</span></p>
@@ -194,7 +197,7 @@ const data = {
   hasMenu: {
     '@type': 'Menu',
     hasMenuItem: menu.map((m) => ({
-      '@type': 'MenuItem', name: m.en, alternateName: m.hi, description: m.line, suitableForDiet: 'https://schema.org/VegetarianDiet',
+      '@type': 'MenuItem', name: m.en, alternateName: m.hi, description: plain(m.line), suitableForDiet: 'https://schema.org/VegetarianDiet',
     })),
   },
 };

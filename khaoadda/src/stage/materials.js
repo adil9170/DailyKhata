@@ -286,7 +286,7 @@ export function materials(world) {
         vec3 t = texture(tPlaster, p * .23).rgb, t2 = texture(tPlaster, p.yx * .057 + .37).rgb;
         vec3 alb = STONE * (1. + (t.r - .5) * .05 + (t2.r - .5) * .05);
         O = done(alb * L * (1. + ((t.b - .5) + (t2.b - .5) * .6) * .10));
-      }`, { tTable: u(o.table), tPlaster: u(o.plaster), tA: u(o.white), tB: u(o.white), tAc: u(o.white), tBc: u(o.white), uA: u(new Vector4()), uB: u(new Vector4()), uRow: u(0) }),
+      }`, { tTable: u(o.table), tPlaster: u(o.plaster), tA: u(o.white), tB: u(o.white), tAc: u(o.white), tBc: u(o.white), uA: u(new Vector4(0, 0, 0, 0)), uB: u(new Vector4(0, 0, 0, 0)), uRow: u(0) }),
 
     /** The counter. Two slots of baked shadow, one for each dish that can be in view; the low wall's own shadow is worked out here. */
     counter: (o) => make(/* glsl */ `
@@ -333,7 +333,7 @@ export function materials(world) {
         O = done(c);
       }`, {
       tPlaster: u(o.plaster), tA: u(o.white), tB: u(o.white), tAc: u(o.white), tBc: u(o.white),
-      uAr: u(new Vector4(0, 0, 1, 1)), uBr: u(new Vector4(0, 0, 1, 1)), uAs: u(new Vector4()), uBs: u(new Vector4()), uAn: u(new Vector4(0, 0, 1, 1)), uBn: u(new Vector2()), uWall: u(new Vector4()),
+      uAr: u(new Vector4(0, 0, 1, 1)), uBr: u(new Vector4(0, 0, 1, 1)), uAs: u(new Vector4(0, 0, 0, 0)), uBs: u(new Vector4(0, 0, 0, 0)), uAn: u(new Vector4(0, 0, 1, 1)), uBn: u(new Vector2()), uWall: u(new Vector4(0, 0, 0, 0)),
     }, FLOOR),
   };
 }
