@@ -39,7 +39,7 @@ const settle = (page, s, plain) => page.evaluate(async ([at, bare]) => {
 }, [s, plain]);
 
 const shapes = process.env.SHAPES?.split(',');
-for (const [shape, w, h, sharp] of [['wide', 1920, 1080, 4 / 3], ['mid', 1360, 1020, 1.5], ['tall', 900, 1800, 1.2], ['short', 390, 664, 2.5], ['low', 844, 390, 2.5]]) {
+for (const [shape, w, h, sharp] of [['wide', 1920, 1080, 4 / 3], ['mid', 1360, 1020, 1.5], ['tall', 900, 1800, 1.2], ['short', 390, 664, 2.5], ['tablet', 768, 954, 1.8], ['low', 844, 390, 2.5]]) {
   if (shapes && !shapes.includes(shape)) continue;
   const names = Object.keys(BEATS).filter((n) => !only.length || only.includes(n));
   if (!names.length) break;

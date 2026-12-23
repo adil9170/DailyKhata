@@ -49,6 +49,7 @@ const D = Math.PI / 180;
  * `pass` marks a key the camera flies through on its way: it is at its fastest there, not slowing down for it.
  * `el` inside a frame looks from that height on that kind of screen instead.
  * `short` is where `tall` moves to when the phone, or what its browser leaves of it, is a short one.
+ * `whole` takes the place of `tall` where the screen is too stubby for a picture that runs off both sides.
  * `low` does the same for `wide`: on a phone held sideways the food is drawn at this size and moved by y.
  * `focus` moves the sharpest plane nearer (+) or further (-) than `at`, in units. `f` is how open the
  * lens is: the blur of something infinitely far away, as a share of the picture's height.
@@ -62,25 +63,25 @@ export function shots({ macro }) {
     // ---- before the cut: the kadhai
     { s: 0, at: [k, 0, oil + 0.60], az: 0, el: -4.2, dist: 3.96, focus: 0.8, f: 0.0045, size: [2.95, 2.2], wide: { w: 0.42, h: 0.68, x: 0, y: -0.27 }, low: { size: 0.86, y: -0.055 }, tall: { w: 0.80, h: 0.36, x: 0, y: -0.20 } },
     { s: 0.62, at: [k, 0, oil + 0.60], az: 1.5, el: 1.5, dist: 3.9, focus: 0.8, f: 0.006, size: [2.95, 2.2], wide: { w: 0.46, h: 0.76, x: 0.04, y: -0.16 }, tall: { w: 0.90, h: 0.4, x: 0, y: -0.04 } },
-    { s: 1.42, at: [k + 0.05, -0.75, oil - 0.05], az: 7, el: 43, dist: 10.6, focus: 0.2, f: 0.012, size: [7.9, 6.6], wide: { w: 0.57, h: 1.04, bleed: 0.14, y: -0.03 }, tall: { w: 1.02, h: 0.49, x: 0, y: 0.36 }, short: { w: 0.72, y: 0.47 } },
-    { s: 2.12, at: [k + 0.05, -0.65, oil - 0.02], az: 3, el: 45, dist: 9.9, focus: 0.2, f: 0.012, size: [7.4, 6.2], wide: { w: 0.57, h: 1.04, bleed: 0.13, y: -0.03 }, tall: { w: 1.04, h: 0.5, x: 0, y: 0.36 }, short: { w: 0.72, y: 0.47 } },
+    { s: 1.42, at: [k + 0.05, -0.75, oil - 0.05], az: 7, el: 43, dist: 10.6, focus: 0.2, f: 0.012, size: [7.9, 6.6], wide: { w: 0.57, h: 1.04, bleed: 0.14, y: -0.03 }, tall: { w: 1.02, h: 0.49, x: 0, y: 0.363 }, whole: { w: 0.72, h: 0.44, x: 0.04, y: 0.43 } },
+    { s: 2.12, at: [k + 0.05, -0.65, oil - 0.02], az: 3, el: 45, dist: 9.9, focus: 0.2, f: 0.012, size: [7.4, 6.2], wide: { w: 0.57, h: 1.04, bleed: 0.13, y: -0.03 }, tall: { w: 1.04, h: 0.5, x: 0, y: 0.363 }, whole: { w: 0.72, h: 0.44, x: 0.04, y: 0.43 } },
     { s: CUT, macro: 'a', hold: true },
     // ---- after the cut: the counter
     { s: CUT, macro: 'b', hold: true, cut: true },
     // each dish: arrive, rest beside its name, then lean in close before moving on
-    { s: 3.72, at: [0.0, 0.1, 0.5], az: -7, el: 22.5, dist: 7.9, focus: 0.55, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.06 }, tall: { w: 1.25, h: 0.56, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
-    { s: 4.26, at: [0.04, 0.1, 0.5], az: 3, el: 25, dist: 7.75, focus: 0.55, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.07 }, tall: { w: 1.25, h: 0.56, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
+    { s: 3.72, at: [0.0, 0.1, 0.5], az: -7, el: 22.5, dist: 7.9, focus: 0.55, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.06 }, tall: { w: 1.25, h: 0.51, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
+    { s: 4.26, at: [0.04, 0.1, 0.5], az: 3, el: 25, dist: 7.75, focus: 0.55, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.07 }, tall: { w: 1.25, h: 0.51, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
     // the chole, glossy, over the rim of the bowl
     { s: 4.76, at: [0.56, -0.62, 0.36], az: 15, el: 33, dist: 4.9, focus: 0.12, f: 0.028, size: [1.75, 1.2], wide: { w: 0.6, h: 0.86, x: 0.08, y: 0.0 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
     { s: 5.24, pass: 1.5, at: [3.9, 0.45, 0.5], az: 13, el: 27, dist: 9.4, focus: 0.4, f: 0.013, size: [6.6, 3.0], wide: { w: 0.78, h: 0.8, x: 0.12, y: 0 }, tall: { w: 1.1, h: 0.5, x: 0, y: 0.14 } },
-    { s: 5.72, at: [7.5, 0.1, 0.43], az: 2, el: 26.5, dist: 8.2, focus: 0.5, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.07 }, tall: { w: 1.25, h: 0.56, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
-    { s: 6.26, at: [7.52, 0.1, 0.43], az: -4, el: 28, dist: 8.0, focus: 0.5, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.07 }, tall: { w: 1.25, h: 0.56, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
+    { s: 5.72, at: [7.5, 0.1, 0.43], az: 2, el: 26.5, dist: 8.2, focus: 0.5, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.07 }, tall: { w: 1.25, h: 0.51, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
+    { s: 6.26, at: [7.52, 0.1, 0.43], az: -4, el: 28, dist: 8.0, focus: 0.5, f: 0.0105, size: [4.15, 2.5], wide: { w: 0.61, h: 0.80, x: 0.34, y: -0.07 }, tall: { w: 1.25, h: 0.51, x: 0, y: 0.23 }, short: { w: 0.96, y: 0.42 } },
     // low, along the crust of the puri
     { s: 6.76, at: [7.42, 0.05, 0.42], az: -20, el: 17, dist: 5.2, focus: 0.25, f: 0.026, size: [2.2, 1.35], wide: { w: 0.6, h: 0.86, x: 0.04, y: -0.04 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
     { s: 7.24, pass: 1.5, at: [11.4, 0.45, 0.35], az: 4, el: 31, dist: 9.8, focus: 0.4, f: 0.013, size: [6.4, 3.0], wide: { w: 0.78, h: 0.84, x: 0.1, y: 0 }, tall: { w: 1.1, h: 0.5, x: 0, y: 0.16 } },
     // the 45 degree food angle, kept a little low: any higher and the noon sun would mirror in the gravy
-    { s: 7.74, at: [15.0, 0.31, 0.36], az: -1, el: 33, dist: 8.4, focus: 0.35, f: 0.0095, size: [3.8, 2.8], wide: { w: 0.56, h: 0.80, x: 0.30, y: -0.03 }, tall: { w: 1.12, h: 0.52, x: 0, y: 0.24 }, short: { w: 0.80, y: 0.44 } },
-    { s: 8.24, at: [15.0, 0.29, 0.36], az: 2, el: 36, dist: 8.2, focus: 0.35, f: 0.0095, size: [3.7, 2.75], wide: { w: 0.56, h: 0.80, x: 0.30, y: -0.03 }, tall: { w: 1.12, h: 0.52, x: 0, y: 0.24 }, short: { w: 0.80, y: 0.44 } },
+    { s: 7.74, at: [15.0, 0.31, 0.36], az: -1, el: 33, dist: 8.4, focus: 0.35, f: 0.0095, size: [3.8, 2.8], wide: { w: 0.56, h: 0.80, x: 0.30, y: -0.03 }, tall: { w: 1.12, h: 0.49, x: 0, y: 0.24 }, short: { w: 0.80, y: 0.44 } },
+    { s: 8.24, at: [15.0, 0.29, 0.36], az: 2, el: 36, dist: 8.2, focus: 0.35, f: 0.0095, size: [3.7, 2.75], wide: { w: 0.56, h: 0.80, x: 0.30, y: -0.03 }, tall: { w: 1.12, h: 0.49, x: 0, y: 0.24 }, short: { w: 0.80, y: 0.44 } },
     // where the chole meets the rice
     { s: 8.7, at: [14.96, -0.32, 0.24], az: -12, el: 31, dist: 5.4, focus: 0.1, f: 0.026, size: [2.0, 1.35], wide: { w: 0.6, h: 0.86, x: 0.02, y: 0.02 }, tall: { w: 1.02, h: 0.42, x: 0, y: 0.08 } },
     // up and over: the last plate on the counter is the neighbourhood itself, whole, with its rim
@@ -113,8 +114,11 @@ export function frame(key, aspect, height, seen = 1) {
       f = { ...f, h: f.h * mix(1, key.low.size, t), y: f.y + mix(0, key.low.y, t) };
     }
   }
-  // on a short phone the words need the same room as on a long one, so the picture makes way upwards
-  if (key.tall && aspect < 1) {
+  if (key.whole && aspect < 1) {
+    // on a slim phone both edges cut into the pan, on a stubbier one it is seen whole: it never just touches them
+    f = aspect < 0.535 ? { ...f, y: f.y + 0.72 * (aspect - 0.5) } : { ...f, ...key.whole, w: key.whole.w - 0.06 * clamp((620 - height) / 70) };
+  } else if (key.tall && aspect < 1) {
+    // on a short phone the words need the same room as on a long one, so the picture makes way upwards
     const t = clamp((780 - height) / 230);
     const to = { w: f.w, y: f.y + 0.12, ...key.short };
     f = { ...f, w: mix(f.w, to.w, t), y: mix(f.y, to.y, t) };

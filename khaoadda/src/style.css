@@ -254,7 +254,7 @@ html:not(.live) .clock { display: none; }
   /* pictures are twice as tall as wide: slide them so that the food, or the counter, stays clear of the words */
   .dish .still img { object-position: 50% min(0px, max(.30 * var(--h) - 74vw, var(--h) - 200vw)); }
   .find .still img { object-position: 50% min(0px, max(.25 * var(--h) - 66vw, var(--h) - 200vw)); }
-  @media (min-aspect-ratio: 11/20) and (max-aspect-ratio: 7/10) { .beat .still img { object-position: 50% 50%; } } /* shot for exactly this shape */
+  @media (min-aspect-ratio: 11/20) { .beat .still img { object-position: 50% 50%; } } /* shot for exactly these shapes */
   .copy { width: 100%; }
   .copy .lead { margin-top: .7em; max-width: 24em; }
   .hero { align-items: start; padding-top: clamp(84px, 14.5svh, 190px); }

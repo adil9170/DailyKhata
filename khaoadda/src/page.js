@@ -38,8 +38,8 @@ export function qr(text, { edge = 3, round = 2, ink = '#1b0e07', paper = '#fff8e
 
 const kind = '<span><span lang="hi">शाकाहारी</span> / Veg</span>';
 const count = (m) => (m.count ? `<span class="count"><span lang="hi">${m.count.hi}</span><span class="or"> / </span><span>${esc(m.count.en)}</span></span>` : '');
-/** One photograph of the 3D scene per shape of screen: phones on their side, tall phones, most phones, upright tablets (tall again), laptops, wide screens. */
-const still = (name, alt) => `<picture class="still"><source media="(min-aspect-ratio: 1/1) and (max-height: 480px)" srcset="/s/${name}-low.webp"/><source media="(max-aspect-ratio: 11/20)" srcset="/s/${name}-tall.webp"/><source media="(max-aspect-ratio: 7/10)" srcset="/s/${name}-short.webp"/><source media="(max-aspect-ratio: 1/1)" srcset="/s/${name}-tall.webp"/><source media="(max-aspect-ratio: 33/20)" srcset="/s/${name}-mid.webp"/><img src="/s/${name}-wide.webp" alt="${esc(alt)}" loading="lazy" decoding="async" width="1600" height="900"/></picture>`;
+/** One photograph of the 3D scene per shape of screen: phones on their side, slim phones, most phones, upright tablets, laptops, wide screens. */
+const still = (name, alt) => `<picture class="still"><source media="(min-aspect-ratio: 1/1) and (max-height: 480px)" srcset="/s/${name}-low.webp"/><source media="(max-aspect-ratio: 11/20)" srcset="/s/${name}-tall.webp"/><source media="(max-aspect-ratio: 7/10)" srcset="/s/${name}-short.webp"/><source media="(max-aspect-ratio: 1/1)" srcset="/s/${name}-tablet.webp"/><source media="(max-aspect-ratio: 33/20)" srcset="/s/${name}-mid.webp"/><img src="/s/${name}-wide.webp" alt="${esc(alt)}" loading="lazy" decoding="async" width="1600" height="900"/></picture>`;
 
 const dish = (m) => {
   const [first, ...rest] = m.en.split(' ');
