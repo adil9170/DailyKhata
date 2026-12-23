@@ -41,7 +41,7 @@ const count = (m) => (m.count ? `<span class="count"><span lang="hi">${m.count.h
 /** One photograph of the 3D scene per shape of screen: phones on their side, slim phones, most phones, upright tablets, 16:10, the low window of a laptop, 16:9. */
 const still = (name, alt) => `<picture class="still"><source media="(min-aspect-ratio: 1/1) and (max-height: 480px)" srcset="/s/${name}-low.webp"/><source media="(max-aspect-ratio: 11/20)" srcset="/s/${name}-tall.webp"/><source media="(max-aspect-ratio: 7/10)" srcset="/s/${name}-short.webp"/><source media="(max-aspect-ratio: 1/1)" srcset="/s/${name}-tablet.webp"/><source media="(max-aspect-ratio: 33/20)" srcset="/s/${name}-mid.webp"/><source media="(min-aspect-ratio: 19/10)" srcset="/s/${name}-laptop.webp"/><img src="/s/${name}-wide.webp" alt="${esc(alt)}" loading="lazy" decoding="async" width="1600" height="900"/></picture>`;
 
-const deck = (hi, en) => `<p class="deck"><span class="ln"><span><b lang="hi">${hi}</b> ${esc(en)}</span></span></p>`;
+const deck = (hi, en, lang = 'hi') => `<p class="deck"><span class="ln"><span><b lang="${lang}">${hi}</b> ${esc(en)}</span></span></p>`;
 /** Where the scene spells the name in letters as tall as the bread, the page keeps it for everybody who cannot see them. */
 const dish = (m) => {
   const [first, ...rest] = m.en.split(' ');
@@ -101,7 +101,7 @@ const body = `
     ${still('reveal', `A bhatura puffing up in a black iron kadhai. Behind it, in letters of dough: ${copy.reveal.shout.say}`)}
     <h2 class="joke" id="reveal-title">${copy.reveal.title.map((t, i) => `<span data-say="joke${i || ''}">${lines(t)}</span>`).join(' ')}</h2>
     <div class="copy" data-say="reveal">
-      ${deck(copy.reveal.shout.hi, copy.reveal.shout.en)}
+      ${deck(copy.reveal.shout.say, copy.reveal.shout.en, 'hi-Latn')}
       <p class="story">${esc(copy.reveal.lead)}</p>
     </div>
   </section>

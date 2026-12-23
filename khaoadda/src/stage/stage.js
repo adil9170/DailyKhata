@@ -9,6 +9,7 @@ import { Textures, patient } from './load.js';
 import { Lens, WIDEST } from './lens.js';
 import { dish } from './dish.js';
 import { dawn } from './dawn.js';
+import { dough } from './dough.js';
 import { kadhai, steam } from './hero.js';
 import { BACK, LETTERS, PAINT, TABLE, ground, stand } from './set.js';
 import { sky } from './sky.js';
@@ -104,6 +105,7 @@ export class Stage {
     const common = { tex, mats, shared, small };
 
     this.pump = true;
+    this.warming = []; // things to be drawn once, unseen, each right before a real picture: several may arrive at the same time
     this.tick = this.tick.bind(this);
     requestAnimationFrame(this.tick);
 
@@ -131,6 +133,7 @@ export class Stage {
     patient();
     this.onReady();
     morning.then(async (d) => { if (!d) return; await this.warm(d); this.dawn = d; this.scene.add(d.group); this.lines(); });
+    dough(common).then(async (d) => { await this.warm(d); this.dough = d; this.scene.add(d.group); this.shout(); }).catch((e) => { console.warn('No dough.', e); });
 
     // then the counter, one dish at a time, while the first scene plays
     const b = dish({ id: 'b', x: PLACE.b, ...common });
@@ -158,7 +161,7 @@ export class Stage {
     steer(drone, 2.4, true);
     for (const o of town.scene.children) { o.userData.cull = o.frustumCulled; o.frustumCulled = false; }
     await renderer.compileAsync(town.scene, drone).catch(() => {});
-    await new Promise((ok) => { this.warming = () => { town.shadows(); this.onePixel(() => town.draw(drone, this.lens.sharp)); ok(); }; });
+    await new Promise((ok) => { this.warming.push(() => { town.shadows(); this.onePixel(() => town.draw(drone, this.lens.sharp)); ok(); }); });
     for (const o of town.scene.children) o.frustumCulled = o.userData.cull;
     town.rise(0);
     this.town = town;
@@ -197,7 +200,7 @@ export class Stage {
     await renderer.compileAsync(scene, this.camera).catch(() => {});
     const touch = () => this.onePixel(() => { renderer.setRenderTarget(this.lens.sharp); renderer.render(scene, this.camera); });
     // one pixel is enough, but drawing it wipes the canvas: so it happens right before a real frame
-    if (this.ready) await new Promise((ok) => { this.warming = () => { touch(); ok(); }; });
+    if (this.ready) await new Promise((ok) => { this.warming.push(() => { touch(); ok(); }); });
     else touch();
     set.group.visible = was;
     scene.remove(set.group);
@@ -221,7 +224,7 @@ export class Stage {
     this.after = new Track(keys.slice(cut));
     this.sets.k.turn(slim(aspect) ? -0.16 : 0);
     if (this.set) this.lay();
-    this.lines();
+    this.lines(); this.shout();
     this.town?.stand(...(this.width >= this.seen ? WORD.wide : WORD.tall));
   }
 
@@ -231,10 +234,18 @@ export class Stage {
     this.pose(0, false, 0); this.dawn.set(list, this.camera, { width: this.width, height: this.height, depth: this.near + 2.1 }); this.pose(this.cam ?? 0, (this.cam ?? 0) >= CUT);
   }
 
+  /** The word behind the pan fills its line of this very screen when the camera comes to rest. */
+  shout() {
+    if (!this.dough || !this.before) return;
+    const { width, height, seen: H } = this; const wide = width >= H; const left = this.free?.left ?? width * 0.055; this.pose(BEATS.reveal, false, 0);
+    this.dough.set(this.camera, { width, height, left, right: wide ? width * 0.615 : width - left, top: H * (wide ? 0.135 : 0.118) });
+    this.pose(this.cam ?? 0, (this.cam ?? 0) >= CUT);
+  }
+
   /** Where the page keeps the word that stays while the dishes change. */
   keep({ left, top, right, bottom }) {
     if (this.free && Math.abs(this.free.right - right) < 1 && Math.abs(this.free.bottom - bottom) < 1) return;
-    this.free = { left, top, right, bottom }; if (this.set) this.lay();
+    this.free = { left, top, right, bottom }; if (this.set) this.lay(); this.shout();
   }
 
   /**
@@ -340,8 +351,8 @@ export class Stage {
     const calm = Math.abs(this.goal - this.s) < 0.02;
     // new pictures go to the GPU one at a time, and only while nothing is moving
     if (calm || !this.ready || this.blocked || this.tex.queue.length > 6) this.tex.step();
-    const fresh = this.warming;
-    if (fresh) { this.warming = null; fresh(); }
+    const fresh = this.warming.shift();
+    if (fresh) fresh();
     else if (this.frozen || (this.covered && (this.skip = !this.skip))) return; // half rate behind the menu
     this.keepPace(ms);
     this.step(dt);
@@ -411,6 +422,7 @@ export class Stage {
     sets.r?.detail?.(s > 7.28 && s < 8.3);
     this.shadows(s, h, s >= CUT);
     this.opening(s);
+    if (this.dough) { if (s < 2.72) this.dough.update(smooth(1.54, 1.98, s), smooth(1.46, 1.60, s), world.uSun.value); else this.dough.group.visible = false; }
     this.puri(s, dt);
     this.air(s);
     this.aim(s, dt);

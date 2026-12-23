@@ -43,11 +43,21 @@ def puffed(text, res=230, step=.022):
                 for r in ([u.exterior, *u.interiors] if not u.is_empty else []): n = max(6, int(r.length / (.012 if off < .02 else step))); rim.append(np.array([r.interpolate(t, normalized=True).coords[0] for t in np.arange(n) / n]))
         bx = p.bounds; X, Y = np.meshgrid(np.arange(bx[0], bx[2], step), np.arange(bx[1], bx[3], step * .866)); X[1::2] += step / 2; f = np.c_[X.ravel(), Y.ravel()] + rs.uniform(-.1, .1, (X.size, 2)) * step; f = f[shapely.contains_xy(p.buffer(-.045), f[:, 0], f[:, 1])]; pts = np.unique(np.round(np.concatenate([*rim, f]), 5), axis=0); t = Delaunay(pts).simplices; ce = pts[t].mean(1); t = t[shapely.contains_xy(p.buffer(1e-4), ce[:, 0], ce[:, 1])]
         s = turn2(pts[t]); t = t[np.abs(s) > 1e-9]; s = s[np.abs(s) > 1e-9]; t[s < 0] = t[s < 0][:, ::-1]; V.append(pts); F.append(t + c); c += len(pts)
-    V = np.concatenate(V); F = np.concatenate(F); e = 1.5 / res; z = at(H, V); gx = (at(H, V + [e, 0]) - at(H, V - [e, 0])) / (2 * e); gy = (at(H, V + [0, e]) - at(H, V - [0, e])) / (2 * e); N = np.c_[-gx, -gy, np.ones(len(V))]; N /= np.linalg.norm(N, axis=1, keepdims=True); return V, F, N, z, at(D, V), adv
+    V = np.concatenate(V); F = np.concatenate(F); P = shapely.points(V); far = shapely.distance(P, g.boundary); foot = shapely.get_coordinates(shapely.shortest_line(P, g.boundary))[1::2]
+    # close to the outline the picture of heights is too coarse: there the skin follows its own law, the square root of the distance, up to where the picture can be trusted
+    IN = .045; d = np.maximum(far, 1e-6); inner = np.where((far < IN)[:, None] & (far > 1e-5)[:, None], foot + (V - foot) / d[:, None] * IN, V); z = np.where(far < IN, at(H, inner) * np.sqrt(np.clip(far / IN, 0, 1)), at(H, V)); z[far <= 1e-5] = 0
+    W = np.c_[V, z]; fn = np.cross(W[F[:, 1]] - W[F[:, 0]], W[F[:, 2]] - W[F[:, 0]]); N = np.zeros_like(W); [np.add.at(N, F[:, i], fn) for i in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); return V, F, N, z, far, adv
+def shade(name, text, margin=.45, res=150):
+    """the shadow such a word casts, flat on the table: red close to it, green further away. The picture reaches `margin` (em) beyond the word on every side"""
+    from PIL import Image, ImageDraw; g, adv = outline(text, 'modak', 400, tol=.002); x0, y0, x1, y1 = g.bounds; x0 -= margin; y0 -= margin; w, h = int((x1 - x0 + margin) * res), int((y1 - y0 + margin) * res); k = 3; im = Image.new('L', (w * k, h * k)); d = ImageDraw.Draw(im)
+    for p in (g.geoms if isinstance(g, MultiPolygon) else [g]):
+        for i, r in enumerate([p.exterior, *p.interiors]): d.polygon([((x - x0) * res * k, (y - y0) * res * k) for x, y in r.coords], fill=0 if i else 255)
+    a = np.asarray(im, float)[::k, ::k] / 255; img(name, np.dstack([ndimage.gaussian_filter(a, .03 * res), ndimage.gaussian_filter(a, .13 * res), a * 0]), 58); return [round(float(v), 4) for v in (x0, y0, x0 + w / res, y0 + h / res)]
 if __name__ == '__main__':
     for fn in sys.argv[1:] or FILES:
         p = Pack(); H = {}; box = lambda adv, V: [round(float(x), 4) for x in (adv, *V.min(0), *V.max(0))]
         for name, text, em, depth, bevel in FILES[fn]['solid']: w = word(text, em, depth, bevel, rounds=2); p.mesh(name, 'mesh', w['V'], tidy(w['V'], w['F']), normal=(np.c_[w['N'], np.ones(len(w['V']))], 'nrm')); H[name] = [em, *box(w['adv'], w['V'])]; print(name, text, len(w['V']), len(w['F']), H[name], flush=True)
         for name, text in FILES[fn]['flat']: V, F, adv = flat(text); V = np.c_[V, np.zeros(len(V))]; p.mesh(name, 'mesh', V, tidy(V, F)); H[name] = [1, *box(adv, V)]; print(name, text, len(V), len(F), H[name], flush=True)
         for name, text in FILES[fn].get('puffed', []): V, F, N, z, d, adv = puffed(text, step=.03); V = np.c_[V, z]; p.mesh(name, 'mesh', V, tidy(V, F), normal=(np.c_[N, np.clip(d / .14, 0, 1)], 'nrm')); H[name] = [1, *box(adv, V)]; print(name, len(V), len(F), H[name], 'widest stroke', round(float(d.max()) * 2, 3))
-        p.write(fn + '.bin', words=H)
+        more = dict(shade=shade('h_shade', FILES[fn]['puffed'][0][1])) if fn == 'h' else {}
+        p.write(fn + '.bin', words=H, **more)

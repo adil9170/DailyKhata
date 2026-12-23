@@ -13,8 +13,13 @@ def font(family, weight, deva):
     return _f[k]
 def outline(text, family='eczar', weight=800, track=0., tol=.0016):
     """polygons with holes, one em = 1"""
-    deva = any('\u0900' <= c <= '\u097f' for c in text); f, em = font(family, weight, deva); b = hb.Buffer(); b.add_str(text); b.guess_segment_properties(); hb.shape(f, b, {'kern': True, 'liga': True}); x = 0; rings = []
-    for g, p in zip(b.glyph_infos, b.glyph_positions):
+    # the Devanagari file has no punctuation of its own: that comes from the Latin file of the same family
+    runs = []; x = 0; rings = []
+    for c in text: d = '\u0900' <= c <= '\u097f' or (c == ' ' and bool(runs) and runs[-1][0]); runs = runs[:-1] + [(d, runs[-1][1] + c)] if runs and runs[-1][0] == d else runs + [(d, c)]
+    shaped = []
+    for i, (deva, part) in enumerate(runs): f, em = font(family, weight, deva); b = hb.Buffer(); b.add_str(part); b.guess_segment_properties(); hb.shape(f, b, {'kern': True, 'liga': True}); shaped += [(f, em, g, p, .075 * (i > 0 and j == 0)) for j, (g, p) in enumerate(zip(b.glyph_infos, b.glyph_positions))]
+    for f, em, g, p, air in shaped:
+        x += air
         path = []; fn = hb.DrawFuncs(); cur = [None]
         def mv(X, Y, d): path.append([(X, Y)]); cur[0] = (X, Y)
         def ln(X, Y, d): path[-1].append((X, Y)); cur[0] = (X, Y)
@@ -23,16 +28,16 @@ def outline(text, family='eczar', weight=800, track=0., tol=.0016):
             for t in np.linspace(0, 1, k + 1)[1:]: q = P.copy(); [q.__setitem__(slice(0, len(q) - 1 - j), q[:len(q) - 1 - j] * (1 - t) + q[1:len(q) - j] * t) for j in range(n)]; path[-1].append(tuple(q[0]))
             cur[0] = tuple(P[-1])
         fn.set_move_to_func(mv); fn.set_line_to_func(ln); fn.set_quadratic_to_func(lambda a, b_, X, Y, d: curve([cur[0], (a, b_), (X, Y)], 2)); fn.set_cubic_to_func(lambda a, b_, c, e, X, Y, d: curve([cur[0], (a, b_), (c, e), (X, Y)], 3)); fn.set_close_path_func(lambda d: None)
-        f.draw_glyph(g.codepoint, fn, None); ox, oy = x + p.x_offset, p.y_offset
+        f.draw_glyph(g.codepoint, fn, None); ox, oy = x * em + p.x_offset, p.y_offset
         for r in path:
             r = np.array(r, float); r = r[np.r_[True, np.linalg.norm(np.diff(r, axis=0), axis=1) > 1e-6]]
             if len(r) > 3: rings.append((r + [ox, oy]) / em)
-        x += p.x_advance + track * em
+        x += p.x_advance / em + track
     area = lambda r: .5 * np.sum(r[:, 0] * np.roll(r[:, 1], -1) - np.roll(r[:, 0], -1) * r[:, 1]); sgn = np.sign(area(max(rings, key=lambda r: abs(area(r))))); poly = [Polygon(r).buffer(0) for r in rings]; solid = [q for q, r in zip(poly, rings) if np.sign(area(r)) == sgn]
     for h in [q for q, r in zip(poly, rings) if np.sign(area(r)) != sgn]:         # a counter cuts only the smallest stroke that holds it
         k = [i for i, o in enumerate(solid) if o.buffer(.002).contains(h)]
         if k: j = min(k, key=lambda i: solid[i].area); solid[j] = solid[j].difference(h)
-    g = unary_union(solid).buffer(.0012, join_style=1).buffer(-.0012, join_style=1).simplify(tol * .35); return g, x / em - track
+    g = unary_union(solid).buffer(.0012, join_style=1).buffer(-.0012, join_style=1).simplify(tol * .35); return g, x - track
 def word(text, height=1., depth=.2, bevel=.02, family='eczar', weight=800, track=0., rounds=3, back=False):
     """height = one em in scene units"""
     import bpy; g, adv = outline(text, family, weight, track); c = bpy.data.curves.new('w', 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'; c.extrude = max(depth / 2 - bevel, 0) ; c.bevel_depth = bevel; c.bevel_resolution = rounds - 1; c.offset = -bevel
