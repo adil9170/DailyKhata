@@ -1,6 +1,6 @@
 // The Adda itself. Its shape and the light inside it come from Blender (blender/shop.py): sky and sunlit ground by day, its own lamps after sunset.
 // The low sun, its shadows and the haze are the city's, so the shop sits in the same air as everything round it.
-import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, PlaneGeometry, DoubleSide } from 'three';
+import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, PlaneGeometry, DoubleSide } from 'three';
 import { geometry } from '../stage/load.js';
 
 /** From the shop's own directions (along the market row, across it) to the map. */
@@ -33,9 +33,14 @@ const FRAGMENT = /* glsl */ `
     O = done(o, vP);
   }`;
 
-export function shop({ part, make, shell, add, sign }) {
+export function shop({ part, make, shell, add, sign, badge }) {
   const uLamps = { value: 0.45 }; const uShade = { value: null };
   add(geometry(part), make(VERTEX, FRAGMENT, { tSign: { value: sign }, uLamps, uShade }), shell);
+
+  // painted on the roof, for anybody who comes by air: the round badge, the right way up when you arrive from the station
+  const lid = new BufferGeometry(); const q = []; const uv = []; for (const [i, j] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) { q.push(...place(2.05 - j * 5.0, 5.72 - i * 5.0, 3.772)); uv.push(i, 1 - j); }
+  lid.setAttribute('position', new BufferAttribute(new Float32Array(q), 3)); lid.setAttribute('normal', new BufferAttribute(new Float32Array(24), 4)); lid.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  add(lid, make('in vec2 uv; out vec3 vP; out vec2 vUv; void main() { vP = position; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', 'in vec3 vP; in vec2 vUv; uniform sampler2D tBadge; void main() { vec2 e = vUv - .5; if (dot(e, e) > .249) discard; vec3 c = texture(tBadge, vUv).rgb * (.80 + .24 * vnoise(vP.xy * 1.7) - .18 * smoothstep(.55, .8, vnoise(vP.xy * .8 + 4.))), n = vec3(0., 0., 1.); O = done(c * (ambient(n, .85) + uSunCol * uSunDir.z * sunlit(vP + n * .05, n)) * .3183, vP); }', { tBadge: { value: badge } }), null).renderOrder = 1;
 
   // the flag on the roof: orange, always in the sea breeze
   const g = new PlaneGeometry(1, 1, 14, 6); const at = place(-3.3, 6.1, 6.85);

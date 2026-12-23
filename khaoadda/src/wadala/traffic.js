@@ -23,7 +23,7 @@ const FRAGMENT = /* glsl */ `
   in vec3 vP, vN, vC; in float vA, vO; flat in int vM; flat in float vBase; uniform float uHead;
   void main() {
     if (vA < .5 && hash(gl_FragCoord.xy) > vA * 2.) discard;
-    vec3 n = normalize(vN), V = normalize(cameraPosition - vP), c = lin(vC); float s = sunlit(vP, n), nl = max(dot(n, uSunDir), 0.), open = clamp(vO, 0., 1.); vec3 L = ambient(n, open) + uSunCol * nl * s, o = c * L * .3183;
+    vec3 n = normalize(vN), V = normalize(cameraPosition - vP), c = lin(vC); float s = sunlit(vP, n), nl = max(dot(n, uSunDir), 0.), open = clamp(vO, 0., 1.); vec3 L = ambient(n, open) + uSunCol * nl * s, o = c * L * .3183 + c * lamplight(vP, n);
     float f0 = vM == 1 ? .10 : vM == 2 ? .05 : vM == 5 ? .35 : 0.; if (f0 > 0.) { vec3 r = reflect(-V, n); float f = f0 + (1. - f0) * pow(1. - max(dot(n, V), 0.), 5.); vec3 m = r.z > 0. ? mix(hazeAt(r), uHigh, 1. - exp(-r.z * 3.1)) : uBounce * .4; o += (m * open + uSunCol * s * pow(max(dot(r, uSunDir), 0.), 160.) * 4.) * f; }
     if (vM == 3) o += vec3(1., .86, .62) * uHead; if (vM == 4) o += vec3(.9, .05, .02) * uHead * .6; if (vM == 1) o += vec3(1., .74, .42) * uHead * .06;
     O = done(o, vP);
@@ -35,7 +35,7 @@ const FLAT = /* glsl */ `
 const SHADE = 'in vec3 vP; in float vA; uniform float uDeep; void main() { float s = sunlit(vP, vec3(0., 0., 1.)); vec3 v = vP - cameraPosition; O = vec4(film(distant(vec3(.012, .015, .028), vP)), .62 * s * uDeep * vA * exp(-thick(vP))); if (O.a < .01) discard; }';
 
 export function traffic({ part, way, routes, make, add, small }) {
-  const ways = {}; let o = 0; for (const [n, kind] of routes) { (ways[kind] ??= []).push(new Way(way.array.subarray(o * 3, (o + n) * 3))); o += n; }
+  const ways = {}; let o = 0; for (const [n, kind, , lanes] of routes) { const w = new Way(way.array.subarray(o * 3, (o + n) * 3)); w.lanes = lanes; (ways[kind] ??= []).push(w); o += n; }
   const uHead = { value: 0 }; const uDeep = { value: 1 }; const r = dice(8); const fleet = new Map();
   const put = (kind, item) => { if (!fleet.has(kind)) fleet.set(kind, []); fleet.get(kind).push(item); };
 
@@ -46,9 +46,9 @@ export function traffic({ part, way, routes, make, add, small }) {
   (ways.mono ?? []).forEach((w, i) => { const sense = i ? -1 : 1; for (let k = 0; k < (small ? 2 : 3); k++) for (let c = 0; c < 4; c++) put(c === 0 || c === 3 ? 'nose' : 'pod', { w, s: k * (w.length / 3) + i * 400 + 200 - sense * c * 10.9, v: sense * 9, flip: c === 3, long: 3.4, tint: [1, 1, 1], floor: 0.2 }); });
   // the road: drive on the left, keep your distance
   (ways.road ?? []).forEach((w, i) => {
-    const both = i < 2; let s = r() * 20; const lanes = both ? [-2.6, 2.6] : [-2.2, 1.6];
+    const both = i < 2; let s = r() * 20; const lanes = both ? [-2.6, 2.6] : w.lanes;
     lanes.forEach((side, l) => { for (s = r() * 30; s < w.length; s += (13 + r() * 46) * (small ? 1.7 : 1)) { const q = r(); const kind = q < 0.30 ? 'taxi' : q < 0.48 ? 'white' : q < 0.60 ? 'silver' : q < 0.67 ? 'red' : q < 0.74 ? 'van' : q < 0.82 ? 'bus' : 'bike'; const sense = both && l === 0 ? -1 : 1;
-      put(kind, { w, s, v: sense * (kind === 'bus' ? 7.4 : 8.2) * (0.96 + 0.08 * l), side: side + (kind === 'bike' ? 1.1 : 0), long: kind === 'bus' ? 3.4 : 1.4, tint: kind === 'white' || kind === 'silver' ? [0.8 + r() * 0.35, 0.8 + r() * 0.3, 0.78 + r() * 0.3] : [1, 1, 1] }); if (kind === 'bus') s += 9; } });
+      put(kind, { w, s, v: sense * (kind === 'bus' ? 7.4 : 8.2) * (0.96 + 0.08 * l), side: side + (kind === 'bike' ? 0.5 : 0), long: kind === 'bus' ? 3.4 : 1.4, tint: kind === 'white' || kind === 'silver' ? [0.8 + r() * 0.35, 0.8 + r() * 0.3, 0.78 + r() * 0.3] : [1, 1, 1] }); if (kind === 'bus') s += 9; } });
   });
 
   // Close by, a car has mirrors and a driver's window; from three streets away it is a bonnet, a roof and a glint.

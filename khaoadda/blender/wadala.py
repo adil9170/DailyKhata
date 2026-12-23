@@ -139,7 +139,16 @@ def pack():
     # the ways things take, end to end, with their height
     from landmark import A as MA, B as MB, FLY, ramp
     RT, HD = [], []; RW = {i: g for i, t, g in rails}; HW = {r['id']: r['p'] for r in roads}
-    def way(g, z, kind, w=0.): g = np.asarray(g, float); s = np.r_[0, np.cumsum(np.hypot(*np.diff(g, axis=0).T))]; RT.append(np.c_[g, z(s) if callable(z) else np.full(len(g), z)]); HD.append([len(g), kind, w])
+    from landmark import MID, along
+    POSTS = [Point(along(MID, s)[0]) for s in np.arange(9, MID.length, 26.) if not station.buffer(3).contains(Point(along(MID, s)[0]))]
+    def lanes_of(g, w):
+        """where cars can drive on this road without meeting a pillar of the monorail: metres to the right of its middle"""
+        L = LineString(g); near = [(L.project(q), q) for q in POSTS if L.distance(q) < w / 2 + 3]; off = []
+        for s, q in near: a, b = L.interpolate(max(0, s - 1)), L.interpolate(min(L.length, s + 1)); d = np.array([b.x - a.x, b.y - a.y]); d /= np.hypot(*d); c = L.interpolate(s); off.append((q.x - c.x) * d[1] - (q.y - c.y) * d[0])
+        ok = [o for o in np.arange(-w / 2 + 1.1, w / 2 - 1., .25) if all(abs(o - q) > 2.15 for q in off)]; best = max(((b - a, a, b) for a in ok for b in ok if 3. <= b - a <= 4.2), default=None)
+        if best: return [round(float(v), 2) for v in best[1:]]
+        room = [(min([abs(o - q) for q in off], default=9.), o) for o in np.arange(-w / 2 + 1.1, w / 2 - 1., .25)]; hit = [(sum(abs(o - q) < 2.0 for q in off), -r, o) for r, o in room]; say('tight', w, len(off), [(h[0], round(-h[1], 1), round(h[2], 1)) for h in sorted(hit)[:4]]); return [round(float(min(hit)[2]), 2)]
+    def way(g, z, kind, w=0.): g = np.asarray(g, float); s = np.r_[0, np.cumsum(np.hypot(*np.diff(g, axis=0).T))]; RT.append(np.c_[g, z(s) if callable(z) else np.full(len(g), z)]); HD.append([len(g), kind, w, lanes_of(g, w) if kind == 'road' else []])
     clip = lambda g, r: near_way(g, r)
     def near_way(g, r): q = LineString(g).intersection(Point(60, 40).buffer(r, quad_segs=24)); q = max(parts(q, 'LineString'), key=lambda l: l.length); return np.asarray(q.coords)
     for i in (1317052386, 1317052385): way(near_way(route(i, RW, 2600), 1500), .16, 'rail')
@@ -150,9 +159,12 @@ def pack():
     for g in (MA, MB): way(np.asarray(g.segmentize(9).coords), 11.5, 'mono')
     for g in FLY: way(np.asarray(LineString(g).segmentize(9).coords), (lambda L: lambda s: ramp(L, 112, 8.6)(s) + .04)(LineString(g).length), 'road', 9.2)
     BR = {i: r for i, r in ((r['id'], r) for r in roads) if not r['bridge']}; GW = {i: r['p'] for i, r in BR.items() if r['k'] in BIG}
-    for i in (1139162906, 788781169, 686146996, 788767154, 1139181304): way(near_way(route(i, GW, 1800), 900), .03, 'road', BR[i]['w'])
+    FORE = patch(-36, 3, -2.6, 8.9); done = []
+    for i in (1139162906, 788781169, 788767154, 1139181304):
+        g = LineString(near_way(route(i, GW, 1800), 900)); g = max(parts(g.difference(FORE), 'LineString'), key=lambda l: l.length); same = [q for q in done if g.intersection(q.buffer(3)).length > .5 * g.length]; say('road', i, round(g.length), 'to the forecourt', round(g.distance(FORE), 1), 'driven already' if same else '')
+        if not same: done.append(g); way(np.asarray(g.coords), .03, 'road', BR[i]['w'])
     for r in sorted((r for r in roads if r['name'].startswith(('Dr Babasaheb Ambedkar', 'Eastern Freeway')) and LineString(r['p']).length > 260), key=lambda r: -LineString(r['p']).length)[:6]: way(r['p'], 11.04 if r['bridge'] else .03, 'road', r['w'])
-    p.inst('route', 'list', sum(map(len, RT)), at=(np.concatenate(RT), 'pos')); HEAD['routes'] = HD; say('routes', [(h[1], h[0], round(float(np.hypot(*np.diff(r[:, :2], axis=0).T).sum()))) for h, r in zip(HD, RT)])
+    p.inst('route', 'list', sum(map(len, RT)), at=(np.concatenate(RT), 'pos')); HEAD['routes'] = HD; say('routes', [(h[1], h[0], h[3], round(float(np.hypot(*np.diff(r[:, :2], axis=0).T).sum()))) for h, r in zip(HD, RT)])
     p.write('w.bin', **HEAD); say('lanes', len(lanes))
 if __name__ == '__main__':
     if 'maps' in sys.argv: maps()

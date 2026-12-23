@@ -73,7 +73,7 @@ const FRAGMENT = /* glsl */ `
     float nl = dot(n, uSunDir), g = max(dot(-V, uDisc), 0.);
     vec3 L = ambient(n, open) * (.45 + .55 * t.b) + uSunCol * max((nl + .18) / 1.18, 0.) * s;
     vec3 through = uSunCol * s * (max(-nl, 0.) * .38 + .10 + .55 * g * g * g) * c * vec3(1.35, 1.25, .35) * (.4 + .6 * t.b);
-    vec3 o = c * L * .3183 * 1.55 + through * .42;
+    vec3 o = c * L * .3183 * 1.55 + through * .42 + c * 1.6 * lamplight(vP, normalize(n + vec3(0., 0., -.4)));
     O = vec4(film(distant(o, vP)), clamp((a - .5) / max(fwidth(a), .02) + .5, 0., 1.));
   }`;
 
@@ -96,7 +96,7 @@ export function trees({ part, make, shade, add, tex, small }) {
   const n = part.count; const { at, look, dist } = part.attrs; const [tLeaf, tLeafA] = tex; const near = small ? 11 : 20; const mid = small ? 48 : 84; // in steps of 12 m from the flight path
   const leafy = (lift, fine) => make(VERTEX, FRAGMENT, { tLeaf: { value: tLeaf }, tLeafA: { value: tLeafA }, uFine: { value: new Vector2(lift, fine) } }, { alphaToCoverage: true }); const material = leafy(1.1, 0); const close = leafy(0.34, 1); const dark = shade(VERTEX, SHADE, { tLeafA: { value: tLeafA }, uTime: { value: 0 } });
   const bark = make(/* glsl */ `in vec4 at, look; out vec3 vP; out vec4 vN; out float vK; void main() { float c = cos(at.z), s = sin(at.z); mat2 R = mat2(c, s, -s, c); vec3 p = vec3(at.xy, 0.) + vec3(R * position.xy, position.z) * at.w; vP = p; vN = vec4(R * normal.xy, normal.z, look.z); vK = look.y; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, /* glsl */ `
-    in vec3 vP; in vec4 vN; in float vK; void main() { vec3 n = normalize(vN.xyz), c = mix(vec3(.13, .098, .072), vec3(.20, .165, .13), vK) * (.6 + .7 * vnoise(vec2(atan(n.y, n.x) * 3., vP.z * 1.4))); O = done(c * (ambient(n, vN.w * .7) + uSunCol * max(dot(n, uSunDir), 0.) * sunlit(vP + n * .3, n)) * .3183, vP); }`);
+    in vec3 vP; in vec4 vN; in float vK; void main() { vec3 n = normalize(vN.xyz), c = mix(vec3(.13, .098, .072), vec3(.20, .165, .13), vK) * (.6 + .7 * vnoise(vec2(atan(n.y, n.x) * 3., vP.z * 1.4))); O = done(c * (ambient(n, vN.w * .7) + uSunCol * max(dot(n, uSunDir), 0.) * sunlit(vP + n * .3, n)) * .3183 + c * lamplight(vP, n), vP); }`);
   const barkShade = shade('in vec4 at, look; void main() { float c = cos(at.z), s = sin(at.z); vec3 p = vec3(at.xy, 0.) + vec3(mat2(c, s, -s, c) * position.xy, position.z) * at.w; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }', 'precision highp float; out vec4 O; void main() { O = vec4(1.); }', {});
   // the few round the shop are seen from close by; the rest are sorted by distance and by where they stand, so what is behind the camera is never drawn
   const sets = new Map(); const X = at.array; const CELL = [1e6, 1e6, 700, 1500];

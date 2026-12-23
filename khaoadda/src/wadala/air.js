@@ -13,8 +13,9 @@ uniform vec3 uUp, uSide, uBounce;       // light from the sky, from the bright s
 uniform vec3 uCool, uWarm, uHigh;       // haze away from the sun, towards it, the sky above
 uniform vec4 uMist;                     // density per metre, height scale, glow, exposure
 uniform float uDusk, uTime;
-uniform mat4 uCast0, uCast1, uCast2;
-uniform sampler2DShadow tCast0, tCast1, tCast2;
+uniform mat4 uCast0, uCast1, uCast2, uCastW;
+uniform sampler2DShadow tCast0, tCast1, tCast2, tCastW;
+uniform float uWord;                    // the word standing in the yard throws a shadow of its own
 uniform sampler2D tCloud;
 uniform vec3 uCloud;                    // sunlight on the clouds
 
@@ -31,10 +32,7 @@ float tap(sampler2DShadow t, vec3 q, vec2 px) {
   return s * .25;
 }
 bool within(vec3 q) { return all(greaterThan(q, vec3(.004))) && all(lessThan(q, vec3(.996))); }
-float sunlit(vec3 p, vec3 n) {
-  float nl = dot(n, uSunDir);
-  if (nl <= 0.) return 0.;
-  float s = sqrt(max(1. - nl * nl, 0.));
+float still(vec3 p, vec3 n, float s) {
   vec3 q = (uCast0 * vec4(p + n * (.05 + .10 * s), 1.)).xyz;
   if (within(q)) return tap(tCast0, q, 1. / vec2(textureSize(tCast0, 0)));
   q = (uCast1 * vec4(p + n * (.12 + .35 * s), 1.)).xyz;
@@ -43,10 +41,24 @@ float sunlit(vec3 p, vec3 n) {
   if (within(q)) return tap(tCast2, q, 1. / vec2(textureSize(tCast2, 0)));
   return 1.;
 }
+float sunlit(vec3 p, vec3 n) {
+  float nl = dot(n, uSunDir);
+  if (nl <= 0. || uSunCol.g < .002) return 0.;
+  float s = sqrt(max(1. - nl * nl, 0.)), k = still(p, n, s);
+  if (uWord > .5 && k > .004) { vec3 q = (uCastW * vec4(p + n * (.3 + .9 * s), 1.)).xyz; if (within(q)) k *= tap(tCastW, q, 1.4 / vec2(textureSize(tCastW, 0))); }
+  return k;
+}
 vec3 ambient(vec3 n, float open) {
   float side = dot(normalize(n.xy + 1e-5), normalize(uDisc.xy)) * length(n.xy);
   vec3 sky = uUp * (.5 + .5 * n.z) + uSide * (.32 + .68 * max(side, 0.)) * (1. - .45 * n.z);
   return sky * open + uBounce * (.5 - .5 * n.z) * (.35 + .65 * open);
+}
+
+/** What the lamps of the shop send to the things around it after sunset. */
+vec3 lamplight(vec3 p, vec3 n) {
+  if (uDusk < .01) return vec3(0.);
+  vec3 a = vec3(-6.4, -2.2, 3.6) - p; float d = dot(a, a); if (d > 3600.) return vec3(0.);
+  vec3 l = a / sqrt(d + .01); return vec3(1., .56, .22) * uDusk * 58. / (9. + d) * (.25 + .75 * max(dot(n, l), 0.)) * (1. - d / 3600.);
 }
 
 // ---- sky and haze share one function, so nothing far away has an edge it should not have

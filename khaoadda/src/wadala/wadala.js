@@ -33,15 +33,15 @@ export async function wadala({ renderer, tex, small }) {
   const mark = Object.fromEntries(land.m.map((m) => [m.name, m]));
   const part = Object.fromEntries([...head.m, ...set.m, ...cars.m, ...words.m].map((m) => [m.name, m]));
   const [tFar, tSky, ...leaf] = await Promise.all([tex.get('w_far', { half: true, aniso: true }), tex.get('w_sky', { half: true, srgb: false }), tex.get('w_leaf', { half: true, srgb: false }), tex.get('w_leafa', { half: true, srgb: false })]);
-  const [sign, tDirt, tCloud, ...wall] = await Promise.all([tex.get('w_sign', { half: true, aniso: true }), tex.get('w_dirt', { half: true, srgb: false, repeat: true, aniso: true }), tex.get('w_cloud', { half: true, srgb: false, mips: false, repeat: true }), ...['a', 'm', 'o', 'b'].map((k) => tex.picture(`w_wall_${k}`))]);
+  const [sign, badge, tDirt, tCloud, ...wall] = await Promise.all([tex.get('w_sign', { half: true, aniso: true }), tex.get('w_badge', { half: true, aniso: true }), tex.get('w_dirt', { half: true, srgb: false, repeat: true, aniso: true }), tex.get('w_cloud', { half: true, srgb: false, mips: false, repeat: true }), ...['a', 'm', 'o', 'b'].map((k) => tex.picture(`w_wall_${k}`))]);
   const scene = new Scene();
   const air = {
     uSunDir: v(compass(243, 17)), uDisc: v(compass(240, 8.5)), uSunCol: v(new Vector3(7.4, 4.5, 2.1)),
-    uUp: v(new Vector3(0.20, 0.29, 0.52)), uSide: v(new Vector3(0.34, 0.24, 0.17)), uBounce: v(new Vector3(0.32, 0.22, 0.14)),
-    uCool: v(new Vector3(0.36, 0.38, 0.54)), uWarm: v(new Vector3(1.55, 0.86, 0.40)), uHigh: v(new Vector3(0.15, 0.27, 0.56)),
-    uMist: v(new Vector4(0.00034, 130, 1.2, 1.12)), uDusk: v(0), uTime: v(0),
+    uUp: v(new Vector3(0.17, 0.24, 0.46)), uSide: v(new Vector3(0.40, 0.22, 0.16)), uBounce: v(new Vector3(0.32, 0.22, 0.14)),
+    uCool: v(new Vector3(0.36, 0.31, 0.50)), uWarm: v(new Vector3(1.62, 0.68, 0.22)), uHigh: v(new Vector3(0.15, 0.27, 0.56)),
+    uMist: v(new Vector4(0.00018, 120, 1.15, 1.05)), uDusk: v(0), uTime: v(0),
     tCloud: v(tCloud), uCloud: v(new Vector3(1.0, 0.66, 0.42).multiplyScalar(1.5)),
-    uCast0: v(new Matrix4()), uCast1: v(new Matrix4()), uCast2: v(new Matrix4()), tCast0: v(null), tCast1: v(null), tCast2: v(null),
+    uCast0: v(new Matrix4()), uCast1: v(new Matrix4()), uCast2: v(new Matrix4()), uCastW: v(new Matrix4()), tCast0: v(null), tCast1: v(null), tCast2: v(null), tCastW: v(null), uWord: v(0),
   };
   const make = (vertex, fragment, uniforms = {}, options = {}) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: HEAD + vertex, fragmentShader: `${AIR}\nout vec4 O;\nvec4 done(vec3 c, vec3 p) { return vec4(film(distant(c, p)), 1.); }\n${fragment}`, uniforms: { ...air, ...uniforms }, ...options });
   const dark = (vertex, options = {}) => new RawShaderMaterial({ polygonOffset: true, polygonOffsetFactor: 2.2, polygonOffsetUnits: 3, glslVersion: GLSL3, vertexShader: HEAD + vertex, fragmentShader: 'precision highp float; out vec4 O; void main() { O = vec4(1.); }', uniforms: {}, ...options });
@@ -91,7 +91,7 @@ export async function wadala({ renderer, tex, small }) {
       float d = distance(vP.xy, uNear.xy); vec3 f = texture(tFar, warp(vP.xy)).rgb; float open = openness(vP.xy);
       vec3 L = ambient(n, open) + uSunCol * uSunDir.z * sunlit(vP, n);
       c = mix(c, f / max(.3 + .7 * open, .3), smoothstep(uNear.z * .80, uNear.z * .97, d));
-      O = done(c * L * .3183, vP);
+      O = done(c * L * .3183 + c * lamplight(vP, n), vP);
     }`, { ...landU, uGround: v(GROUND.map(toLin)) }), null).renderOrder = -2;
 
   // ---------------------------------------------------------------- tracks
@@ -117,7 +117,7 @@ export async function wadala({ renderer, tex, small }) {
       vec3 n = normalize(vN.xyz); float open = clamp(vN.w * .5 + .5, 0., 1.); vec3 c = lin(vC), V = normalize(cameraPosition - vP);
       vec2 q = abs(n.z) > .7 ? vP.xy : vec2(dot(vP.xy, vec2(-n.y, n.x)), vP.z);
       c *= .80 + .26 * vnoise(q * vec2(.35, .22)) + .12 * vnoise(q * vec2(2.4, .5));
-      float s = sunlit(vP, n); vec3 L = ambient(n, open) + uSunCol * max(dot(n, uSunDir), 0.) * s; vec3 o = c * L * .3183;
+      float s = sunlit(vP, n); vec3 L = ambient(n, open) + uSunCol * max(dot(n, uSunDir), 0.) * s; vec3 o = c * L * .3183 + c * lamplight(vP, n);
       if (vUv.y > 1.5) { vec3 r = reflect(-V, n); float f = .06 + .94 * pow(1. - max(dot(V, n), 0.), 5.); vec3 m = r.z > 0. ? mix(hazeAt(r), uHigh, 1. - exp(-r.z * 3.1)) : uBounce * .5; o = mix(o * .6, m, clamp(f, 0., 1.) * (.3 + .7 * open)) + uSunCol * pow(max(dot(r, uDisc), 0.), 300.) * s; }
       else if (vUv.y > .5) { float w = fwidth(vUv.x) * 4.; float rib = sin(vUv.x * 4. * 6.2831) * clamp(1.2 - w * 2., 0., 1.); o *= 1. + rib * .13; }
       O = done(o, vP);
@@ -147,8 +147,11 @@ export async function wadala({ renderer, tex, small }) {
   details({ part, mark, make, shade, add, small });
 
   // ---------------------------------------------------------------- the shop, and everything that drives past it
-  const adda = shop({ part: part.shop, make, shell, add, sign }); adda.uShade.value = new Vector3(1, 1, 1);
+  const adda = shop({ part: part.shop, make, shell, add, sign, badge }); adda.uShade.value = new Vector3(1, 1, 1);
   const cars_ = traffic({ part, way: part.route.attrs.at, routes: head.routes, make, add, small });
+
+  const eye = new OrthographicCamera();
+  function shadowMap(w, h) { const t = new WebGLRenderTarget(w, h, { depthTexture: new DepthTexture(w, h, UnsignedIntType), minFilter: NearestFilter, magFilter: NearestFilter }); Object.assign(t.depthTexture, { compareFunction: LessEqualCompare, minFilter: LinearFilter, magFilter: LinearFilter }); return t; }
 
   // ---------------------------------------------------------------- the name of the place, as tall as its houses
   const word = add(geometry(part.vadala), make('uniform mat4 uAt; out vec3 vP, vN, vL; void main() { vL = position; vP = (uAt * vec4(position, 1.)).xyz; vN = mat3(uAt) * normal.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', /* glsl */ `
@@ -157,10 +160,18 @@ export async function wadala({ renderer, tex, small }) {
       vec3 n = normalize(vN), V = normalize(cameraPosition - vP); float s = sunlit(vP, n), nl = max(dot(n, uSunDir), 0.); vec3 r = reflect(-V, n); float f = .035 + .5 * pow(1. - max(dot(n, V), 0.), 5.);
       float foot = .55 + .45 * smoothstep(0., 9., vP.z); vec3 o = uTone * (ambient(n, foot) + uSunCol * nl * s) * .3183 + mix(hazeAt(r), uHigh, 1. - exp(-max(r.z, 0.) * 3.1)) * f * foot * .8 + uTone * uGlow.x;
       O = done(o, vP);
-    }`, { uAt: v(new Matrix4()), uTone: v(new Vector3(0.72, 0.14, 0.012)), uGlow: v(new Vector2(0, 0)) }), null);
-  word.userData.shade = shade('uniform mat4 uAt; void main() { gl_Position = projectionMatrix * viewMatrix * uAt * vec4(position, 1.); }', 'precision highp float; out vec4 O; void main() { O = vec4(1.); }', { uAt: word.material.uniforms.uAt });
+    }`, { uAt: v(new Matrix4()), uTone: v(new Vector3(0.90, 0.17, 0.006)), uGlow: v(new Vector2(0.10, 0)) }), null);
+  const wordShade = shade('uniform mat4 uAt; void main() { gl_Position = projectionMatrix * viewMatrix * uAt * vec4(position, 1.); }', 'precision highp float; out vec4 O; void main() { O = vec4(1.); }', { uAt: word.material.uniforms.uAt }); const foot = { x: 0, y: 0, em: 60, k: -1 };
   /** Stands the word somewhere: middle of its foot, compass direction its face looks to, height of one em. */
-  function stand(x, y, z, az, em) { const k = em / 60; const [adv] = words.words.vadala; const a = (az + 180) * D; const c = Math.cos(-a); const s = Math.sin(-a); const m = word.material.uniforms.uAt.value; m.set(c * k, -s * k, 0, 0, s * k, c * k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1); const o = new Vector3(adv / 2, 8, 0).applyMatrix4(m); m.setPosition(x - o.x, y - o.y, z); }
+  function stand(x, y, z, az, em) { const k = em / 60; const [adv] = words.words.vadala; const a = (az + 180) * D; const c = Math.cos(-a); const s = Math.sin(-a); const m = word.material.uniforms.uAt.value; m.set(c * k, -s * k, 0, 0, s * k, c * k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1); const o = new Vector3(adv / 2, 8, 0).applyMatrix4(m); m.setPosition(x - o.x, y - o.y, z); Object.assign(foot, { x, y, em, k: -1 }); }
+  /** 0 = under the ground, 1 = all the way up. Its shadow is drawn again whenever it has moved. */
+  function rise(k) {
+    if (k === foot.k) return; foot.k = k; const up = k > 0.002; word.visible = up; word.userData.gone = !up; air.uWord.value = up ? 1 : 0; if (!up) return;
+    const m = word.material.uniforms.uAt.value.elements; m[14] = -(1 - k) * foot.em * 0.7; const s = air.uSunDir.value; const w = foot.em * 1.55; const h = foot.em * 0.46; const t = word.userData.map ??= shadowMap(small ? 1024 : 2048, small ? 384 : 768);
+    Object.assign(eye, { left: -w, right: w, top: h, bottom: -h, near: 1, far: 1100 }); eye.up.set(0, 0, 1); eye.position.set(foot.x, foot.y, foot.em * 0.3).addScaledVector(s, 320); eye.lookAt(foot.x, foot.y, foot.em * 0.3); eye.updateMatrixWorld(); eye.updateProjectionMatrix();
+    air.uCastW.value.makeScale(0.5, 0.5, 0.5).setPosition(0.5, 0.5, 0.5).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse); air.tCastW.value = null;
+    const keep = renderer.getRenderTarget(); const own = word.material; word.material = wordShade; renderer.setRenderTarget(t); renderer.clear(); renderer.render(word, eye); renderer.setRenderTarget(keep); word.material = own; air.tCastW.value = t.depthTexture;
+  }
 
   // ---------------------------------------------------------------- sky
   const sg = new BufferGeometry(); sg.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 1, 3, -1, 1, -1, 3, 1]), 3)); sg.setAttribute('normal', new BufferAttribute(new Float32Array(12), 4));
@@ -168,22 +179,27 @@ export async function wadala({ renderer, tex, small }) {
   const dome = add(sg, make('uniform mat4 uUn; out vec3 vD; uniform vec3 cameraPosition; void main() { vec4 p = uUn * vec4(position.xy, 1., 1.); vD = p.xyz / p.w - cameraPosition; gl_Position = vec4(position.xy, 1., 1.); }', 'in vec3 vD; void main() { O = vec4(film(heaven(normalize(vD))), 1.); }', { uUn }, { depthWrite: false }), null); dome.renderOrder = -9;
 
   // ---------------------------------------------------------------- the sun draws its shadows once
-  const eye = new OrthographicCamera();
   function cast(i, centre, half, w, h, far = 900) {
-    const target = new WebGLRenderTarget(w, h, { depthTexture: new DepthTexture(w, h, UnsignedIntType), minFilter: NearestFilter, magFilter: NearestFilter });
-    Object.assign(target.depthTexture, { compareFunction: LessEqualCompare, minFilter: LinearFilter, magFilter: LinearFilter });
+    const target = shadowMap(w, h);
     const s = air.uSunDir.value; const down = half * s.z + 60; // seen from a low sun the ground is a narrow band
     Object.assign(eye, { left: -half, right: half, top: down, bottom: -down, near: 1, far: far * 2 }); eye.up.set(0, 0, 1);
     eye.position.copy(centre).addScaledVector(s, far); eye.lookAt(centre); eye.updateMatrixWorld(); eye.updateProjectionMatrix();
     air[`uCast${i}`].value.makeScale(0.5, 0.5, 0.5).setPosition(0.5, 0.5, 0.5).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
     const swap = []; for (const m of scene.children) { m.visible = !!m.userData.shade; if (m.userData.shade) { swap.push([m, m.material]); m.material = m.userData.shade; } }
     renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(null);
-    for (const [m, a] of swap) m.material = a; for (const m of scene.children) m.visible = true;
+    for (const [m, a] of swap) m.material = a; for (const m of scene.children) m.visible = !m.userData.gone;
     air[`tCast${i}`].value = target.depthTexture;
   }
   function shadows() {
     const q = small ? 0.5 : 1;
     cast(0, new Vector3(-4, 0, 0), 72, 4096 * q, 2048 * q, 500); cast(1, new Vector3(90, 130, 0), 470, 4096 * q, 2048 * q, 900); cast(2, new Vector3(450, -50, 0), 2900, 4096 * q, 1024 * q, 4000);
   }
-  return { scene, air, shadows, head, adda, word, stand, traffic: cars_, draw(camera, target = null) { uUn.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); renderer.setRenderTarget(target); renderer.render(scene, camera); } };
+  // ---------------------------------------------------------------- from the last sun to the first lamps
+  const DUSK = { uSunCol: [0, 0, 0], uUp: [0.055, 0.082, 0.20], uSide: [0.10, 0.060, 0.088], uBounce: [0.032, 0.026, 0.036], uCool: [0.255, 0.165, 0.260], uWarm: [0.62, 0.27, 0.15], uHigh: [0.024, 0.046, 0.150], uCloud: [0.30, 0.125, 0.13], uMist: [0.00018, 120, 0.35, 1.55] };
+  const GOLD = Object.fromEntries(Object.keys(DUSK).map((k) => [k, air[k].value.toArray()]));
+  function mood(k) {
+    const e = k * k * (3 - 2 * k); for (const n in DUSK) air[n].value.fromArray(GOLD[n].map((a, i) => { const b = DUSK[n][i]; return n === 'uSunCol' ? a * Math.max(0, 1 - k * 1.7) ** 1.5 : a + (b - a) * e; }));
+    const lamps = Math.min(1, Math.max(0, (k - 0.3) / 0.5)); air.uDusk.value = lamps * lamps * (3 - 2 * lamps); adda.uLamps.value = 0.45 + 1.25 * air.uDusk.value; adda.uShade.value.set(1 - 0.93 * e, 1 - 0.89 * e, 1 - 0.80 * e); cars_.uHead.value = air.uDusk.value; cars_.uDeep.value = Math.max(0, 1 - k * 1.7);
+  }
+  return { scene, air, shadows, head, adda, word, stand, rise, mood, traffic: cars_, draw(camera, target = null) { uUn.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); renderer.setRenderTarget(target); renderer.render(scene, camera); } };
 }
