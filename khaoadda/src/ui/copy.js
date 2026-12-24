@@ -25,20 +25,20 @@ export function words(unit) {
   /** Finds the lines anew: after a change of width, of typeface, or of what the page says. */
   const measure = () => {
     for (const p of document.querySelectorAll('[data-say] .story, .story[data-say]')) lay(p);
-    const tall = matchMedia('(max-aspect-ratio: 1/1)').matches; const tight = tall || matchMedia('(max-height: 480px)').matches;
+    const tight = matchMedia('(max-aspect-ratio: 1/1), (max-height: 480px)').matches; // a phone, upright or on its side: no room for words to travel
     blocks = [...document.querySelectorAll('[data-say]')].map((el) => {
       const items = [...el.children].flatMap((n) => {
         const own = n.matches('.ln') ? [n] : [...n.querySelectorAll('.ln')];
         return own.length ? own.map((l) => ({ n: l.firstElementChild, masked: true, twin: l.matches('.twin'), head: n.matches('h1, h2') || !!el.closest('h2') })) : [{ n, masked: false }];
       });
-      const key = el.dataset.say; const range = (tight && TIGHT[key]) || COPY[key]; const flat = !(key in DEPTH) || tall;
+      const key = el.dataset.say; const range = (tight && TIGHT[key]) || COPY[key]; const flat = !(key in DEPTH) || tight; if (flat) el.style.translate = ''; // the device may just have been turned
       return { el, beat: el.closest('[data-beat]'), key, range, items, depth: flat ? 0 : DEPTH[key], rest: (range[1] + range[2]) / 2, on: null };
     });
   };
   measure();
 
   const say = (s) => {
-    const live = new Set();
+    const live = new Set(); const lift = Math.min(28, unit() * 0.036);
     for (const b of blocks) {
       const [a, z, c, d] = b.range; const on = s > a && s < d;
       if (on !== b.on) { b.on = on; b.el.classList.toggle('on', on); }
@@ -58,7 +58,7 @@ export function words(unit) {
         if (line.masked) line.n.style.transform = y ? `translate3d(0, ${(y * 122).toFixed(2)}%, 0)` : 'none';
         else {
           line.n.style.opacity = (t0 * (1 - t1)).toFixed(3);
-          line.n.style.transform = y ? `translate3d(0, ${(y * 28).toFixed(2)}px, 0)` : 'none';
+          line.n.style.transform = y ? `translate3d(0, ${(y * lift).toFixed(2)}px, 0)` : 'none';
         }
       });
     }
