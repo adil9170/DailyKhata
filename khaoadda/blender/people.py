@@ -93,6 +93,7 @@ CAST = {
     'eat2': dict(seed=7, h=1.76, shirt='#39536f', legs='#c9b898', lean=.10, head=(.2, .22), hands=((.33, .13, 1.14), (.36, -.10, 1.16)), sleeve=1., build=1.08),
     'eat3': dict(seed=5, sex='f', h=1.58, shirt='#d7567a', legs='#2b2c33', kurta=.62, sleeve=.62, style='pony', lean=.10, head=(-.15, .30), hands=((.30, .12, 1.06), (.16, -.06, 1.30)), bag='side', bagc='#3a2c28'),
     'eat4': dict(seed=8, h=1.69, shirt='#7d9c5a', legs='#2f3d55', lean=.05, head=(.35, .02), hands=((.31, .12, 1.10), (.28, -.26, 1.22)), sleeve=.5, build=1.05),
+    'vendor': dict(seed=17, h=1.67, shirt='#d8d3c4', legs='#6a5847', lean=.13, head=(-.25, .10), hands=((.36, .30, .90), (.36, -.30, .90)), sleeve=.55, scarf='#b8432c', feet=((.10, .12), (-.12, -.12))),
     'walk1': dict(seed=10, sex='f', h=1.59, shirt='#f1b53c', legs='#7a2f3f', kurta=.80, sleeve=.75, style='bun', scarf='#c03f4d', bag='tote', bagc='#e6dfcf', head=(.4, .0), lean=.05, lift=(0., .05), **W(.30, -.27)),
     'walk2': dict(seed=11, h=1.73, shirt='#f0ece2', legs='#41454f', tuck=True, sleeve=1., bag='side', bagc='#2a2320', lean=.06, head=(-.2, .05), lift=(.05, 0.), hands=((-.10, .24, .86), (.24, -.23, .92)), **W(-.28, .31)),
     'walk3': dict(seed=13, h=1.70, shirt='#3c7a56', legs='#b8a582', sleeve=.5, lean=.05, head=(.1, .34), hands=((.30, .06, 1.20), (-.06, -.24, .85)), lift=(0., .04), **W(.27, -.26)),

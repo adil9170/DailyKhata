@@ -32,7 +32,7 @@ def spot(a, b): return AX * a + BX * b
 def patch(a0, a1, b0, b1): return Polygon([spot(a0, b0), spot(a1, b0), spot(a1, b1), spot(a0, b1)])
 SHOP = (-3.4, 2.4, 0., 6.2)                                                   # a0, a1, b0, b1
 COURT = patch(-52, 3, -5.5, 9.6)                                              # open ground in front of it: no trees, no huts
-KATTA = spot(-15.5, -.6)                                                      # but one: the tree everybody sits under
+KATTA = spot(-23, -3.6)                                                       # one tree at its kerb, in whose shade everybody sits
 ROW = [(a, a + w) for a, w in ((2.6, 3.3), (6.0, 6.6), (12.7, 3.3), (16.1, 3.3), (19.5, 6.6), (26.2, 3.3), (29.6, 6.6), (36.3, 3.3), (39.7, 6.6), (46.4, 3.3))]
 # ------------------------------------------------------------------ houses
 STATION = 369464204                                                          # monorail station "Wadala Bridge", built by hand (landmark.py)

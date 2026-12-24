@@ -33,11 +33,12 @@ const FRAGMENT = /* glsl */ `
     O = done(o, vP); O.rgb = slide(O.rgb, vP, vDepth);
   }`;
 
-/** Places of the bulbs: strings to the tree and to the pillar, a row along the canvas, five over the sign. The same as in blender/shop.py. */
-const STRINGS = [[[-3.6, 0.2, 4.5], [-15.4, -0.5, 5.2], 0.9, 13], [[-3.6, 6.2, 4.5], [-13.3, 10.45, 7.3], 0.75, 11]];
+/** Places of the bulbs: strings to a pole and on to the tree, and to the pillar, the lamps in the tree and on the fruit cart, a row along the canvas, five over the sign. The same as in blender/shop.py. */
+const STRINGS = [[[-3.6, 0.2, 4.5], [-15.4, -0.5, 5.2], 0.9, 13], [[-15.4, -0.5, 5.2], [-22.7, -3.3, 4.9], 0.6, 8], [[-3.6, 6.2, 4.5], [-13.3, 10.45, 7.3], 0.75, 11]];
 function bulbs() {
   const out = []; const put = (a, b, z, r) => out.push(...place(a, b, z), r);
   for (const [p, q, sag, n] of STRINGS) for (let i = 0; i < n; i++) { const t = (2 * i + 1) / (2 * n); put(...[0, 1, 2].map((k) => p[k] + (q[k] - p[k]) * t - (k === 2 ? sag * 4 * t * (1 - t) + 0.09 : 0)), 1); }
+  put(-23.1, -1.72, 2.46, 1); put(-24.43, 6.78, 2.05, 0.9);
   for (let i = 0; i < 17; i++) put(-6.38, -0.25 + 8.37 * ((i + 0.5) / 17), 2.22, 0.62);
   for (let i = 0; i < 11; i++) put(1.0 - 7.23 * ((i + 0.5) / 11), 8.22, 2.22, 0.62);
   for (let i = 0; i < 5; i++) put(-4.36, 0.6 + 1.275 * i, 4.43, 0.8);

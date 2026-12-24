@@ -91,12 +91,39 @@ def pod(front=True, L=10.6, W=3.05, col='#c2417c'):
     if front: E['lamp'] = (lambda P: np.minimum(brick(P, (L / 2 - .32, .95, .42), (.16, .16, .10), None, .04), brick(P, (L / 2 - .32, -.95, .42), (.16, .16, .10), None, .04)), '#fff3d6', 'lamp')
     return solid(E, (-L / 2 - .12, -W / 2 - .12, -1.4), (L / 2 + .12, W / 2 + .12, 3.1), .078)
 def cart():
-    """a hand cart with fruit"""
-    p = Poly(); r = np.random.RandomState(4); p.box(-.95, .95, -.55, .55, .80, .86, '#6b4427'); [p.box(-.95, .95, y - .02, y + .02, .86, .98, '#7d5230') for y in (-.55, .55)]; [p.box(x - .02, x + .02, -.55, .55, .86, .98, '#7d5230') for x in (-.95, .95)]; [p.box(x - .035, x + .035, y - .035, y + .035, .1, .80, '#4d3220') for x in (-.7, .7) for y in (-.42, .42)]; p.box(-1.5, -.95, -.5, -.46, .78, .83, '#4d3220'); p.box(-1.5, -.95, .46, .5, .78, .83, '#4d3220')
-    for x in (-.55, .55):
-        for y in (-.60, .60): a = np.linspace(0, 6.2832, 13); [p.tri([(x + .30 * math.cos(q), y + e, .30 + .30 * math.sin(q)) for q in ((a[i], a[i + 1]))] + [(x + .24 * math.cos(q), y + e, .30 + .24 * math.sin(q)) for q in ((a[i + 1], a[i]))], '#25211e') for i in range(12) for e in (-.02, .02)]
-    for i in range(120): x, y = r.uniform(-.85, .85), r.uniform(-.46, .46); z = .93 + .16 * (1 - (x / .9) ** 2) * (1 - (y / .5) ** 2) + r.uniform(0, .03); c = ['#e0862a', '#d9b13a', '#8fa53a'][int((x + .9) // .6) % 3]; q = .055; p.box(x - q, x + q, y - q, y + q, z - q, z + q, hexl(c) * r.uniform(.8, 1.15), skip='u')
+    """a thela: planks on four spoked wheels, oranges and sweet limes in heaps on a blue sheet, a bulb on a stick"""
+    p = Poly(); r = np.random.RandomState(4); V3 = lambda *q: np.array(q, float)
+    def bar(a, b, w, c, n=4):
+        a, b = V3(*a), V3(*b); d = b - a; d /= np.linalg.norm(d); u = np.cross(d, [0, 0, 1.] if abs(d[2]) < .9 else [1., 0, 0]); u /= np.linalg.norm(u); v = np.cross(d, u); t = np.linspace(0, 2 * math.pi, n + 1) + math.pi / 4
+        for i in range(n): k = [(u * math.cos(q) + v * math.sin(q)) * w for q in t[i:i + 2]]; p.tri([a + k[0], b + k[0], b + k[1], a + k[1]], c)
+    for i in range(7): y = -.55 + i * .1571; p.box(-.98, .98, y + .004, y + .153, .80, .835 + .004 * (i % 2), hexl('#7a5230') * (.82 + .3 * r.rand()))
+    for y in (-.565, .565): p.box(-1.0, 1.0, y - .018, y + .018, .78, .93, '#8a5d36')
+    for x in (-.985, .985): p.box(x - .018, x + .018, -.55, .55, .78, .93, '#8a5d36')
+    for y in (-.36, .36): bar((-1.62, y, .885), (.95, y, .765), .026, '#6b4627')
+    for x in (-.60, .60):
+        bar((x, -.52, .34), (x, .52, .34), .017, '#3b3835', 5); [p.box(x - .03, x + .03, y - .03, y + .03, .34, .80, '#5a3d24') for y in (-.40, .40)]
+        for y in (-.52, .52):
+            t = np.linspace(0, 2 * math.pi, 19); q = lambda R, i, e: (x + R * math.cos(t[i]), y + e, .34 + R * math.sin(t[i]))
+            for i in range(18): p.tri([q(.34, i, -.02), q(.34, i + 1, -.02), q(.34, i + 1, .02), q(.34, i, .02)][::-1], '#1d1b1a'); p.tri([q(.29, i, -.02), q(.29, i + 1, -.02), q(.29, i + 1, .02), q(.29, i, .02)], '#8d8f90'); [p.tri([q(.29, i, e), q(.34, i, e), q(.34, i + 1, e), q(.29, i + 1, e)][::1 if e < 0 else -1], '#26231f') for e in (-.02, .02)]
+            for a in range(9): z = a * math.pi * 2 / 9; bar((x, y, .34), (x + .29 * math.cos(z), y, .34 + .29 * math.sin(z)), .006, '#a9abab', 3)
+            bar((x, y - .035, .34), (x, y + .035, .34), .035, '#55524e', 6)
+    p.tri([(-.95, -.53, .848), (.95, -.53, .848), (.95, .53, .848), (-.95, .53, .848)], '#28507e')
+    # fruit, stacked the way it is sold: only what can be seen
+    n = 8; w = np.linspace(0, 2 * math.pi, n + 1)[:-1]; ring = lambda k, o: np.c_[np.sin(k) * np.cos(w + o), np.sin(k) * np.sin(w + o), np.full(n, np.cos(k))]; D = np.r_[[[0, 0, 1.]], ring(.62, 0), ring(1.25, .39), ring(1.95, 0)]
+    T = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)] + [q for k in (1, 1 + n) for i in range(n) for q in ((k + i, k + n + i, k + n + (i + 1) % n), (k + i, k + n + (i + 1) % n, k + (i + 1) % n))]; T = np.array(T)
+    def heap(x0, y0, nx, ny, R, cols, high=9):
+        for l in range(min(nx, ny, high)):
+            a, b = nx - l, ny - l; last = l == min(nx, ny, high) - 1
+            for i in range(a):
+                for j in range(b):
+                    if not last and 0 < i < a - 1 and 0 < j < b - 1: continue
+                    c = V3(x0 + (i - (a - 1) / 2) * R * 1.96, y0 + (j - (b - 1) / 2) * R * 1.96, .85 + R + l * R * 1.42) + r.normal(0, R * .035, 3); p.add(dict(V=D * R, F=T, C=np.tile(hexl(cols[r.randint(len(cols))]) * r.uniform(.88, 1.12), (len(D), 1))), c, yaw_(r.uniform(0, 6.28)))
+    heap(-.44, 0, 9, 9, .053, ('#f07c0c', '#ee8415', '#e86f0a'), 6); heap(.36, -.23, 6, 5, .050, ('#c8bd3e', '#b4b63f', '#d6c648')); heap(.36, .27, 6, 5, .050, ('#f07c0c', '#f2901c')); heap(.80, -.02, 3, 8, .046, ('#7f9f35', '#93ab3c'))
+    bar((-.94, .51, .80), (-.94, .51, 2.02), .014, '#a98a54', 5); bar((-.94, .51, 2.02), (-.80, .28, 2.05), .010, '#a98a54', 5); bar((-.80, .28, 2.05), (-.80, .28, 1.95), .004, '#1f1a16', 3)
+    if 'glow' in MAT: [p.add(dict(V=D * [.034, .034, k], F=T if k > 0 else T[:, ::-1], C=np.tile(hexl('#ffe2b0'), (len(D), 1)), M=np.full(len(D), MAT['glow'])), (-.80, .28, 1.91)) for k in (.036, -.048)]
+    p.box(-.813, -.787, .267, .293, 1.935, 1.975, '#1f1a16')
     return p.done()
+def yaw_(a): c, s = math.cos(a), math.sin(a); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.]])
 FLEET = dict(taxi=lambda: car('#1b1917', '#e2a81c', taxi=True), white=lambda: car('#e6e3dc', L=3.9, H=1.50), silver=lambda: car('#9da2a4', L=4.2, W=1.66, H=1.46, hood=.70), red=lambda: car('#8f1d1a', L=3.7, H=1.52), van=lambda: car('#d9d6cc', L=3.6, W=1.5, H=1.80, hood=.45, van=True), bus=bus, bike=bike, bike2=lambda: bike('#23344f'), cart=cart, coach=coach, cab=lambda: coach(True), pod=lambda: pod(False), nose=pod)
 if __name__ == '__main__':
     from bl import *

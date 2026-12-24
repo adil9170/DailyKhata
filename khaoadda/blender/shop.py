@@ -99,24 +99,30 @@ def kitchen(p):
     p.box(-3.38, -2.98, 3.75, 4.75, z, z + .03, '#8c8c88', 'metal'); [bhatura(p, (-3.2 + .19 * (i % 2) - .02, 3.86 + .105 * i, z + .095 + .05 * (i % 3 == 1)), .095) for i in range(8)]
     plate(p, (-3.22, 2.75, z)); plate(p, (-3.25, 3.22, z), True); p.box(-3.36, -3.2, .86, .98, z, z + .12, '#f4efe2')
     for i in range(16): p.box(*(lambda a, b: (a - .035, a + .035, b - .035, b + .035))(-3.0 + R_.uniform(-.12, .12), .92 + R_.uniform(-.1, .1)), z, z + .06, ['#e8d13c', '#8b2f56', '#e8d13c'][i % 3])
-STRINGS = [((-3.6, .2, 4.5), (-15.4, -.5, 5.2), .9, 13), ((-3.6, 6.2, 4.5), (-13.3, 10.45, 7.3), .75, 11)]   # to the tree everybody sits under, and to the pillar of the monorail
+STRINGS = [((-3.6, .2, 4.5), (-15.4, -.5, 5.2), .9, 13), ((-15.4, -.5, 5.2), (-22.7, -3.3, 4.9), .6, 8), ((-3.6, 6.2, 4.5), (-13.3, 10.45, 7.3), .75, 11)]   # to a pole, on to the tree everybody sits under, and to the pillar of the monorail
+SHADE = (-23.1, -1.72, 2.50)                                                    # one lamp hangs in the tree, over the low wall
+BULB = (-24.43, 6.78, 2.08)                                                     # and one on the fruit cart
 TABLES = [(-7.55, 1.75), (-8.25, 4.55), (-10.7, 2.7)]
 def forecourt(p):
     p.panel(sbox(-34, -2.2, -3.4, 8.3), lambda u, v: (u, v, G), '#a89a89', 'paver'); p.panel(sbox(-3.4, 6.2, 2.6, 8.3), lambda u, v: (u, v, G), '#a89a89', 'paver'); p.panel(sbox(-3.4, -2.2, 2.6, 0), lambda u, v: (u, v, G), '#a89a89', 'paver')
     for i in range(74): a = -34 + i * .5; c = '#d8b23a' if i % 4 < 2 else '#2d2926'; p.box(a, a + .5, 8.3, 8.46, .02, G + .02, c, skip='r'); p.box(a, a + .5, -2.36, -2.2, .02, G + .02, c, skip='l')
     for i, (a, b) in enumerate(TABLES): p.round((a, b), .22, .20, G, G + .04, '#4b4743', 'metal', 12); p.bar((a, b, G), (a, b, 1.2), .035, '#8b8d8c', n=8); p.round((a, b), .37, .37, 1.20, 1.235, STEEL, 'metal', 18, True, True); [plate(p, (a + .19 * math.cos(q), b + .19 * math.sin(q), 1.236), i == 2) for q in ((.8, 3.9) if i != 1 else (2.2, 5.3))]
-    k = np.array([-15.5, -.6]); p.round(k, 1.55, 1.52, G, .60, '#b84c1c', 'plain', 22, False); t = np.linspace(0, 2 * math.pi, 23)
-    for i in range(22): q = lambda j, r, z: (k[0] + r * math.cos(t[j]), k[1] + r * math.sin(t[j]), z); p.tri([q(i, 1.62, .60), q(i + 1, 1.62, .60), q(i + 1, 1.62, .68), q(i, 1.62, .68)], '#d9cdb6'); p.tri([q(i, 1.62, .68), q(i + 1, 1.62, .68), q(i + 1, .75, .68), q(i, .75, .68)], '#cfc2a9'); p.tri([q(i, .75, .60), q(i + 1, .75, .60), q(i + 1, 0, .60), q(i, 0, .60)], '#5a4330')
+    # the katta: a low wall to sit on, in the shade of the tree behind it (plan.py KATTA)
+    p.box(-25.4, -20.7, -1.98, -1.52, G, .60, '#b84c1c', skip='ut'); p.box(-25.45, -20.65, -2.03, -1.47, .60, .68, '#d9cdb6'); plate(p, (-22.62, -1.74, .68)); plate(p, (-24.93, -1.70, .68), True)
+    k = np.array([-23, -3.6]); [p.box(k[0] + x0, k[0] + x1, k[1] + y0, k[1] + y1, 0, .30, '#b9ab98') for x0, x1, y0, y1 in ((-.75, .75, -.75, -.57), (-.75, .75, .57, .75), (-.75, -.57, -.57, .57), (.57, .75, -.57, .57))]; p.tri([(k[0] - .57, k[1] - .57, .22), (k[0] + .57, k[1] - .57, .22), (k[0] + .57, k[1] + .57, .22), (k[0] - .57, k[1] + .57, .22)], '#5a4330')
+    [p.round(k + [.01, 0], .30 - .034 * z0, .30 - .034 * z1, z0, z1, c, 'plain', 14, False) for z0, z1, c in ((.22, 1.0, '#9c4a2a'), (1.0, 1.2, '#ece5d6'))]   # ochre and lime, as the city paints its street trees
+    p.round((-15.4, -.5), .25, .25, G, .78, '#c9502c', 'plain', 14); p.round((-15.4, -.5), .22, .22, .78, .80, '#6d665c', 'plain', 14); p.bar((-15.4, -.5, .7), (-15.4, -.5, 5.32), .040, '#a98a54', 'plain', 8)   # bamboo in a drum of sand
+    a, b, z = SHADE; p.bar((a, b, z + 2.1), (a, b, z + .22), .008, '#1f1a16'); p.round((a, b), .20, .05, z, z + .22, ORANGE, 'paint', 14, True); p.round((a, b), .055, .055, z - .03, z + .05, '#ffe2b0', 'glow', 8, True, True)
     p.round((-4.3, -.75), .28, .28, G, 1.0, '#c9502c', 'plain', 14); p.round((-4.3, -.75), .29, .29, 1.0, 1.05, '#8b2f18', 'plain', 14); p.box(-2.9, -2.0, -.75, -.2, G, .6, '#6b4a2c', 'wood'); p.box(-1.9, -1.1, -.75, -.2, G, .55, '#7a5836', 'wood'); p.box(-2.8, -2.05, -.7, -.22, .6, .95, '#6b4a2c', 'wood')
     for i in range(3): p.add(lump(lambda P: brick(P, (0, 0, .28), (.24, .32, .28), None, .13) + noise(P, 12, i) * .02, (-.4, -.45, -.05), (.4, .45, .7), .075, '#d9cfb8'), (-.55 + i * .62, -.62 + .06 * i, G))
     n = 0                                                                      # strings of bulbs
     for P0, P1, sag, m in STRINGS:
         P0, P1 = np.array(P0), np.array(P1); w = [P0 + (P1 - P0) * t - [0, 0, sag * 4 * t * (1 - t)] for t in np.linspace(0, 1, m * 2 + 1)]; [p.bar(a, b, .008, '#1f1a16', n=3) for a, b in zip(w[:-1], w[1:])]; [p.round(q[:2], .045, .03, q[2] - .13, q[2] - .02, '#ffdca0', 'glow', 6, True, True) for q in w[1::2]]
-WHERE = [('cook', -2.28, 5.02, 2.45), ('server', -2.35, 2.62, 3.14), ('helper', -.15, 2.9, .1), ('office', -4.05, 2.32, .06), ('student', -4.1, 3.55, -.15), ('kurta', -4.15, 1.15, .32), ('eat1', -8.15, 1.70, .05), ('eat2', -6.95, 1.92, 3.3), ('eat3', -8.20, 5.18, -1.5), ('eat4', -8.45, 3.92, 1.3), ('sit1', -16.35, .72, 2.1), ('sit2', -15.35, .92, 1.45), ('sit3', -16.95, -.15, 2.8)]
+WHERE = [('cook', -2.28, 5.02, 2.45), ('server', -2.35, 2.62, 3.14), ('helper', -.15, 2.9, .1), ('office', -4.05, 2.32, .06), ('student', -4.1, 3.55, -.15), ('kurta', -4.15, 1.15, .32), ('eat1', -8.15, 1.70, .05), ('eat2', -6.95, 1.92, 3.3), ('eat3', -8.20, 5.18, -1.5), ('eat4', -8.45, 3.92, 1.3), ('sit1', -24.35, -1.53, 1.42), ('sit2', -23.55, -1.53, 1.86), ('sit3', -21.95, -1.53, 1.62), ('vendor', -25.45, 6.38, .12)]
 RIDES = [('bike', -5.9, 7.35, -1.35), ('bike2', -7.0, 7.45, -1.42), ('bike', -11.9, -1.35, 1.5), ('cart', -23.6, 6.6, .12)]
 def everything(people=True):
     p = architecture(); kitchen(p); forecourt(p); N = [('shop', len(p.V))]
-    for k, a, b, t in RIDES: d = FLEET[k](); d = small(d, 1900) if len(d['F']) > 4000 else d; p.add(d, (a, b, G), yaw(t)); 
+    for k, a, b, t in RIDES: d = FLEET[k](); d = small(d, 1900) if len(d['F']) > 4000 and k != 'cart' else d; p.add(d, (a, b, G), yaw(t))
     if people:
         for k, a, b, t in WHERE:
             d = small(figure(**CAST[k]), 1700); p.add(dict(d, M=np.full(len(d['V']), MAT['cloth'] * 0 + 12)), (a, b, .32 if k in ('cook', 'server', 'helper') else G), yaw(t))
@@ -149,6 +155,7 @@ def lights(kind):
         def lamp(at, power, color, size, to=None, spread=2., blend=.6): l = bpy.data.lights.new('l', 'SPOT' if to is not None else 'POINT'); l.energy = power; l.color = color; l.shadow_soft_size = size; o = link(bpy.data.objects.new('l', l)); o.location = at; to is not None and (setattr(l, 'spot_size', spread), setattr(l, 'spot_blend', blend), setattr(o, 'rotation_euler', (mathutils.Vector(to) - mathutils.Vector(at)).to_track_quat('-Z', 'Y').to_euler()))
         W1, W2 = (1, .56, .24), (1, .64, .33); A = lambda u, v: np.array([-3.78 - 2.45 * v, -.25 + (6.75 + 1.62 * v) * u, 2.90 - .56 * v]); B = lambda u, v: np.array([1.0 - (4.78 + 2.45 * v) * u, 6.5 + 1.62 * v, 2.90 - .56 * v])
         for b in (.95, 2.55, 4.15, 5.65): lamp((-2.75, b, 2.46), 27, W2, .05)
+        lamp((SHADE[0], SHADE[1], SHADE[2] - .04), 110, W2, .05); lamp((BULB[0], BULB[1], BULB[2] - .03), 42, W2, .04)
         for b in np.linspace(.6, 5.7, 5): lamp((-4.30, b, 4.38), 26, W2, .04, (-3.76, b, 3.35), 2.35, .7)
         for a in (-2.7, -.3): lamp((a, 7.15, 4.5), 20, W2, .04, (a, 6.46, 3.5), 2.2, .8)
         for f, n, o in ((A, 17, (-.15, 0)), (B, 11, (0, .10))):
@@ -164,7 +171,7 @@ if __name__ == '__main__' and sys.argv[1] == 'look':
     view = sys.argv[2] if len(sys.argv) > 2 else 'front'; s = reset(1280, 720, int(os.environ.get('SPP', 40)), VIEW and 0); s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Punchy'
     d = everything(); print(len(d['V']), 'points', len(d['F']), 'triangles'); o = mesh('shop', d['V'], d['F'], {'col': d['C']}, d['U'] * [1, 1] * [1, -1] + [0, 1], smooth=False); materials(o, d); e = surroundings(); q = mesh('env', e['V'], e['F'], {'col': e['C']}, smooth=False); m = M('env'); m.set(Base_Color=m.attr('col'), Roughness=.9); q.data.materials.append(m.m)
     dusk = view.endswith('dusk'); lights('lamps' if dusk else 'sun'); sky_(.16 if dusk else 1.); s.view_settings.exposure = .8 if dusk else -.6
-    V_ = dict(front=((-31, 11, 5.2), (-3.5, 2.6, 2.0), 62), top=((-7, 3, 34), (-7.01, 3, 0), 48), close=((-15.5, 7.5, 2.6), (-3.2, 3.2, 1.9), 40), side=((-9, 24, 5), (-3, 4, 1.8), 40)); a, b, l = V_[view.replace('dusk', '')]; cam(a, b, l); render(f'shop_{view}.png')
+    V_ = dict(front=((-31, 11, 5.2), (-3.5, 2.6, 2.0), 62), top=((-7, 3, 34), (-7.01, 3, 0), 48), close=((-15.5, 7.5, 2.6), (-3.2, 3.2, 1.9), 40), katta=((-31, 5.5, 4.2), (-21.5, -2.4, 1.3), 48), thela=((-28.4, 8.7, 3.6), (-23.6, 6.4, .9), 40), side=((-9, 24, 5), (-3, 4, 1.8), 40)); a, b, l = V_[view.replace('dusk', '')]; cam(a, b, l); render(f'shop_{view}.png')
 
 def split(d, limit):
     """long edges are halved until every point can carry its own light"""

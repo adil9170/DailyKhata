@@ -130,7 +130,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .stn span:last-child { text-transform: uppercase; letter-spacing: .012em; }
 .board address { grid-column: 1; font-weight: 600; line-height: 1.34; } .board .own { display: block; }
 .scan { grid-area: 1 / 2 / 3 / 3; display: grid; justify-items: center; gap: .5em; font-size: 12.5px; font-weight: 600; line-height: 1.2; }
-.scan figcaption { max-width: 9.6em; text-align: center; }
+.scan figcaption { max-width: 9.6em; text-align: center; text-wrap: balance; }
 .qr { width: calc(var(--note) * 6); height: calc(var(--note) * 6); }
 .go-row { display: flex; align-items: center; gap: 1.5em; margin-top: 1.35em; }
 .go { display: inline-flex; align-items: center; justify-content: center; gap: .62em; padding: .80em 1.42em .72em; background: var(--iron); color: var(--paper); font-size: calc(var(--note) * 1.12); font-weight: 650; line-height: 1.3; text-decoration: none; border-radius: 3em; transition: background-color .3s, color .3s, scale .3s var(--quick); white-space: nowrap; }

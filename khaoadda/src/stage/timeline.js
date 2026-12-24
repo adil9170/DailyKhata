@@ -41,7 +41,7 @@ export const COPY = {
   adda: [13.16, 13.42, 13.86, 14.1],
   find: [14.36, 14.72, 15.18, 15.46],
   end: [15.84, 16.14, 99, 100],
-  credit: [9.3, 9.6, 15.3, 15.56],
+  credit: [9.8, 10.0, 15.3, 15.56],
 };
 
 /** Hour of the day at each point of the scroll. */
@@ -108,9 +108,9 @@ export function shots({ macro }) {
     { s: 3.92, at: [b, 0.1, 0.52], az: -7, el: 12, dist: 10, focus: 0.5, f: 0.0105, size: [4.25, 2.5], wide: { w: 0.62, h: 0.76, x: 0.32, y: -0.255 }, low: { size: 0.95, y: 0.02 }, on: 'b', tall: { w: 1.24, h: 0.5, x: 0, gap: 14 } },
     { s: 4.36, at: [b + 0.06, 0.1, 0.52], az: 9, el: 14, dist: 9.6, focus: 0.5, f: 0.0105, size: [4.2, 2.5], wide: { w: 0.62, h: 0.76, x: 0.26, y: -0.2 }, on: 'b', tall: { w: 1.24, h: 0.5, x: 0, gap: 10 } },
     // up over the rim of the bowl: the chole, glossy
-    { s: 4.76, at: [b + 0.56, -0.62, 0.36], az: 21, el: 31, dist: 5.4, focus: 0.12, f: 0.028, size: [1.75, 1.2], wide: { w: 0.6, h: 0.86, from: 0.285, y: 0.0 }, on: 'b', tall: { w: 1.02, h: 0.42, x: 0, gap: 0, near: true } },
+    { s: 4.76, at: [b + 0.56, -0.62, 0.36], az: 21, el: 31, dist: 5.4, focus: 0.12, f: 0.028, size: [1.75, 1.2], wide: { w: 0.6, h: 0.86, from: 0.285, y: 0.0 }, on: 'b', tall: { w: 1.02, h: 0.42, x: 0, gap: 0, near: true, over: true } },
     // it stays there for as long as it takes to read five words, and never quite stops
-    { s: 4.99, at: [b + 0.60, -0.60, 0.36], az: 27, el: 28, dist: 5.3, focus: 0.12, f: 0.028, size: [1.75, 1.2], wide: { w: 0.6, h: 0.86, from: 0.285, y: 0.0 }, on: 'b', tall: { w: 1.02, h: 0.42, x: 0, gap: 0, near: true } },
+    { s: 4.99, at: [b + 0.60, -0.60, 0.36], az: 27, el: 28, dist: 5.3, focus: 0.12, f: 0.028, size: [1.75, 1.2], wide: { w: 0.6, h: 0.86, from: 0.285, y: 0.0 }, on: 'b', tall: { w: 1.02, h: 0.42, x: 0, gap: 0, near: true, over: true } },
     // down again, and past the gap in the walls: the street
     { s: 5.20, pass: 1.3, at: [(b + p) / 2 - 0.9, 1.4, 0.95], az: 8, el: 5.5, dist: 10.8, focus: -1.4, f: 0.015, size: [6.4, 3.2], wide: { w: 0.72, h: 0.8, x: 0.04, y: -0.18 }, tall: { w: 1.4, h: 0.5, x: 0, y: 0.02 } },
     // plate two, at eye level
@@ -195,6 +195,8 @@ export function frame(key, aspect, height, seen = 1, room = null) {
     const [lo, hi] = brim(at, key.at, az, el, key.dist); const floor = room.words - gap;
     if (!f.near) tan = Math.max(tan, ((food ? food / key.dist : hi - lo) * half) / (floor - room.head - (1 - hidden(room, aspect * height, !food)) * name * line));
     pin(lo, floor);
+    // from this close the name behind is out of the picture. The taller the screen, the more steeply the lens looks down, so that not even its feet come back in
+    if (f.near && f.over) for (let i = 0; i < 16 && (1 - f.y - brim([at[0] + 1.7, room.letters, 0, 0], key.at, az, el, key.dist)[0] / tan) * half > -10; i++) { el += D; pin(brim(at, key.at, az, el, key.dist)[0], floor); }
   }
   if (aspect >= 1 && key.on in ROUND) {
     const { at } = ROUND[key.on];

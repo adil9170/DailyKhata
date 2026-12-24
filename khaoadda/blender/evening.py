@@ -251,6 +251,7 @@ def outside(X, fd, p):
     for P0, P1, sag, n in STRINGS:
         P0, P1 = np.array(P0), np.array(P1); w = [P0 + (P1 - P0) * t - [0, 0, sag * 4 * t * (1 - t)] for t in np.linspace(0, 1, n * 6 + 1)]
         for k in range(n): q = P0 + (P1 - P0) * ((2 * k + 1) / (2 * n)); t = (2 * k + 1) / (2 * n); q = q - [0, 0, sag * 4 * t * (1 - t) + .12]; lamp_(q, 8.5, W1, .035)
+    lamp_((SHADE[0], SHADE[1], SHADE[2] - .04), 110, W2, .05); lamp_((BULB[0], BULB[1], BULB[2] - .03), 42, W2, .04)
 def crowd(X):
     skins = np.array([hexl(c) for c in SKIN]); hair = hexl('#17120f')
     for name, a, b, t in CROWD:

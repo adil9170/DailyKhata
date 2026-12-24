@@ -21,8 +21,9 @@ export function rim(stage) {
 
   const measure = () => {
     for (const w of words) {
-      const r = w.el.getBoundingClientRect(); const more = w.big ? r.height * 0.24 : 8;
-      Object.assign(w, { x: r.x, y: r.y, w: r.width, h: r.height, top: r.y - more, end: r.bottom + more });
+      // the outline is cut in the box of the letters themselves, which is a little larger than the word
+      const r = w.el.getBoundingClientRect(); const own = w.ink.getBoundingClientRect(); const more = w.big ? r.height * 0.24 : 8;
+      Object.assign(w, { x: own.x, y: own.y, w: own.width, h: own.height, top: r.y - more, end: r.bottom + more });
       for (let i = 0; i <= N; i++) w.xs[i] = r.x - more + ((r.width + 2 * more) * i) / N;
       w.state = null;
     }

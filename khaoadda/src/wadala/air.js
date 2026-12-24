@@ -84,7 +84,8 @@ vec3 heaven(vec3 d) {
   vec3 lit = uCloud * k.x * (.62 + .9 * pow(g, 5.)) + mix(uUp, uSide, .35) * k.y * .62;
   c = mix(c, mix(lo, lit, through), k.z * .92 * k.w);
   float s = acos(clamp(toSun(d), -1., 1.));
-  c += uWarm * vec3(1.15, .95, .62) * (3.2 * (1. - smoothstep(.0135, .0165, s)) + .9 * exp(-s * 26.)) * uMist.z * smoothstep(-.02, .01, d.z);
+  // the disc itself, what the lens makes of it, and the wide shine of the haze
+  c += uWarm * vec3(1.15, .95, .62) * (3.2 * (1. - smoothstep(.0135, .0165, s)) + 1.7 * exp(-max(s - .014, 0.) * 40.) + .55 * exp(-s * 9.)) * uMist.z * smoothstep(-.02, .01, d.z);
   return c;
 }
 /** How much air lies between here and there: thick at the ground, thin above the roofs. */

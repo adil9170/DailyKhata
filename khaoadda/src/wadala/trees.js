@@ -73,7 +73,7 @@ const FRAGMENT = /* glsl */ `
     float nl = dot(n, uSunDir), g = max(dot(-V, uDisc), 0.);
     vec3 L = ambient(n, open) * (.45 + .55 * t.b) + uSunCol * max((nl + .18) / 1.18, 0.) * s;
     vec3 through = uSunCol * s * (max(-nl, 0.) * .38 + .10 + .55 * g * g * g) * c * vec3(1.35, 1.25, .35) * (.4 + .6 * t.b);
-    vec3 bulb = vec3(-7.24, -8.94, 4.5) - vP; float far = dot(bulb, bulb); L += vec3(1., .57, .25) * uDusk * 9. / (2. + far) * (.35 + .65 * max(dot(n, bulb / sqrt(far + .01)), 0.)) * (.4 + .6 * t.b);   // the string of lights ends in the tree everybody sits under
+    vec3 bulb = vec3(-12.06, -19.58, 4.7) - vP; float far = dot(bulb, bulb); L += vec3(1., .57, .25) * uDusk * 9. / (2. + far) * (.35 + .65 * max(dot(n, bulb / sqrt(far + .01)), 0.)) * (.4 + .6 * t.b);   // the string of lights ends in the tree everybody sits under
     vec3 o = c * L * .3183 * (1.55 + 5.4 * uDusk) + through * .42 + c * .55 * lamplight(vP, normalize(n + vec3(0., 0., -.4)));
     O = vec4(film(distant(o, vP)), clamp((a - .5) / max(fwidth(a), .02) + .5, 0., 1.));
   }`;

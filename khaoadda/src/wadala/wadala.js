@@ -38,7 +38,7 @@ export async function wadala({ renderer, tex, small }) {
   const [tGlow, sign, badge, tDirt, tCloud, ...wall] = await Promise.all([tex.get('w_glow', { srgb: false }), tex.get('w_sign', { half: true, aniso: true }), tex.get('w_badge', { half: true, aniso: true }), tex.get('w_dirt', { half: true, srgb: false, repeat: true, aniso: true }), tex.get('w_cloud', { half: true, srgb: false, mips: false, repeat: true }), ...['a', 'm', 'o', 'b'].map((k) => tex.picture(`w_wall_${k}`))]);
   const scene = new Scene();
   const air = {
-    uSunDir: v(compass(243, 17)), uDisc: v(compass(240, 8.5)), uSunCol: v(new Vector3(7.4, 4.5, 2.1)),
+    uSunDir: v(compass(243, 17)), uDisc: v(compass(240, 5.8)), uSunCol: v(new Vector3(7.4, 4.5, 2.1)),
     uUp: v(new Vector3(0.17, 0.24, 0.46)), uSide: v(new Vector3(0.40, 0.22, 0.16)), uBounce: v(new Vector3(0.32, 0.22, 0.14)),
     uCool: v(new Vector3(0.36, 0.31, 0.50)), uWarm: v(new Vector3(1.62, 0.68, 0.22)), uHigh: v(new Vector3(0.15, 0.27, 0.56)),
     uMist: v(new Vector4(0.00018, 120, 1.15, 1.05)), uDusk: v(0), uTime: v(0),

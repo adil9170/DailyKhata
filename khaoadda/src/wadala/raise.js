@@ -248,6 +248,7 @@ export function raise(head, small) {
     const r = dice(i + 9); const size = tid[i * 4] / 255; const kind = tid[i * 4 + 1];
     tree[i * 4] = xy[i * 2]; tree[i * 4 + 1] = xy[i * 2 + 1]; tree[i * 4 + 2] = r() * 6.283; tree[i * 4 + 3] = kind === 3 ? 8.5 + size * 5.5 : 4.2 + size * 7.2; // height in metres
     look[i * 4] = kind; look[i * 4 + 1] = r() * 255; look[i * 4 + 2] = tid[i * 4 + 3]; look[i * 4 + 3] = r() * 255; dist[i] = tid[i * 4 + 2];
+    if (((look[i * 4 + 1] / 255) * 57.3) % 1 > 0.96 && Math.hypot(tree[i * 4], tree[i * 4 + 1]) < 80) look[i * 4 + 1] ^= 3; // near the orange counter nothing else is in flower
   }
 
   // ---------------------------------------------------------------- tracks as ribbons, with their length in metres
