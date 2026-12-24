@@ -118,7 +118,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .adda b { display: block; font: 800 var(--big)/1 var(--speak); }
 .adda i { display: block; margin: .52em 0 .5em; font-size: calc(var(--note) * 1.1); font-weight: 600; color: #ffc680; }
 .adda .story { display: block; max-width: 15em; font-size: calc(var(--tale) * 1.2); font-weight: 600; line-height: 1.24; }
-.shot > .credit { left: auto; right: var(--pad); bottom: calc(var(--dock-gap) + 12px); } .credit { font-size: 12.5px; color: var(--cream); text-shadow: 0 0 6px rgb(20 8 4 / .7); }
+.shot > .credit { left: auto; right: var(--pad); bottom: calc(var(--dock-gap) + 12px); } .credit { font-size: 12.5px; color: var(--cream); text-shadow: 0 0 2px rgb(20 8 4 / .7), 0 0 7px rgb(20 8 4 / .7), 0 0 16px rgb(20 8 4 / .5); }
 
 /* home */
 .find { color: var(--cream); }
@@ -306,6 +306,7 @@ html:not(.live) .clock { display: none; }
 /* the second colour of a word: shown exactly as far as the dark or the red behind it reaches (ui/rim.js) */
 .twin { position: absolute; inset: 0; color: var(--cream); visibility: hidden; }
 .ln.twin { inset: 0 auto auto 0; }
+.top .twin { text-shadow: 0 0 2px rgb(20 8 4 / .5), 0 0 .5em rgb(20 8 4 / .6); } /* seen on dark pictures, except for the sunlit streets from above */
 .twin .mark-red { fill: #ff5a3d; }
 
 /* ------------------------------------------------------------ phones and upright tablets */

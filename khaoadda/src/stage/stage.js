@@ -11,7 +11,7 @@ import { dish } from './dish.js';
 import { dawn } from './dawn.js';
 import { dough } from './dough.js';
 import { kadhai, steam } from './hero.js';
-import { BACK, LETTERS, PAINT, TABLE, WALL, ground, stand } from './set.js';
+import { BACK, ENDS, LETTERS, PAINT, TABLE, WALL, ground, stand } from './set.js';
 import { sky } from './sky.js';
 import { Pace } from './pace.js';
 import { near } from './near.js';
@@ -295,9 +295,12 @@ export class Stage {
       if (high > most) { k *= most / high; fit(true); if (!wide) { const c = at((w.x1 - w.x0) * k, 0).x; x += ((W - c + left) / 2 - left) / Math.max(1, at(1, 0).x - at(0, 0).x); } }
       this.set.put(id, x, y, k); w.top = at(0, w.z1 * k).y; w.foot = at(0, 0).y; w.left = at(0, 0).x;
     }
-    // the orange wall ends outside the picture, not behind "Chole"
-    this.pose(BEATS.puri, true, 0); const end = PLACE.p - 8.3; const edge = (x) => { this.project(v.set(x, WALL, 0), out); return out.x; };
-    this.set.stretch('p', end - clamp((edge(end) + W * 0.012) / Math.max(1, edge(end + 1) - edge(end)), 0, 1.6));
+    // while a dish rests, its wall ends outside the picture or well inside it, where the street begins: never as a sliver along the edge, and never behind "Chole"
+    const edge = (x) => { this.project(v.set(x, WALL, 0), out); return out.x; };
+    for (const [id, beat, end] of [['b', 'bhature', 1], ['p', 'puri', 0], ['p', 'puri', 1]]) {
+      this.pose(BEATS[beat], true, 0); const x = ENDS[id][end]; const at = edge(x); const short = (end ? W * 1.012 - at : at + W * 0.012) / Math.max(1, edge(x + 1) - at);
+      this.set.stretch(id, end, x + (end ? 1 : -1) * (end && short > 1.3 ? 0 : clamp(short, 0, 1.6)));
+    }
     this.pose(Math.max(this.cam ?? 0, CUT), true);
   }
 

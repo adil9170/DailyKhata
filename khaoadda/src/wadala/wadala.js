@@ -84,18 +84,29 @@ export async function wadala({ renderer, tex, small }) {
         o = mix(o, mix(c * L * .16, s, clamp(f, 0., 1.)), wet);
       }
       O = done(o, vP); if (vP.x * vP.x + vP.y * vP.y < 20000.) O.rgb = slide(O.rgb, vP, 0.);
-    }`, landU), null).renderOrder = -3;
+    }`, landU, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 60 }), null).renderOrder = -3; // roads lie at its own height: it steps back for them
   const GROUND = ['#8d8576', '#5c5b5b', '#9c958a', '#67713f', '#6f675e', '#978b7a', '#465732', '#6d6840', '#8b9a97', '#6d7f7c', '#a59c8d', '#d9d2c4', '#a78862', '#c9c3b4'];
   const kerbs = make('in vec4 id; out vec3 vP; flat out int vK; void main() { vP = position; vK = int(id.x + .5); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', /* glsl */ `
-    in vec3 vP; flat in int vK; uniform vec3 uGround[14]; ${LAND}
+    in vec3 vP; flat in int vK; uniform vec3 uGround[14]; uniform sampler2D tDirt; ${LAND}
+    /** How much of a joint is left when a pixel is this wide. */
+    float joint(vec2 s, vec2 size, float w, float px) { vec2 g = (.5 - abs(fract(s) - .5)) * size; return (1. - smoothstep(w, w + px, min(g.x, g.y))) * min(1., w * 2. / px); }
     void main() {
       vec3 c = uGround[vK]; float a = vnoise(vP.xy * .07), b = vnoise(vP.xy * .9), e = vnoise(vP.xy * 5.);
-      c *= .74 + .30 * a + .14 * b + .10 * e; vec3 n = vec3(0., 0., 1.); if (vK == 4 || vK == 5 || vK == 0) c = wild(c, vP.xy, 0.);
-      float d = distance(vP.xy, uNear.xy); vec3 f = texture(tFar, warp(vP.xy)).rgb; float open = openness(vP.xy);
+      vec2 q = vec2(dot(vP.xy, vec2(.6428, .7660)), dot(vP.xy, vec2(-.7660, .6428))); float px = max(fwidth(q.x), fwidth(q.y)) + .001; vec3 far = texture(tDirt, q / 37.).rgb, close = texture(tDirt, q.yx / 5.3).rgb;
+      c *= .74 + .30 * a + .14 * b + .10 * e; vec3 n = vec3(0., 0., 1.);
+      if (vK == 0) {                                                             // a yard: concrete laid in slabs a long time ago, and packed earth where it has gone
+        float stone = smoothstep(.34, .60, far.r * .8 + close.g * .3); vec2 s = q / vec2(3.1, 2.3); s.x += floor(s.y) * .5;
+        c = mix(vec3(.270, .200, .135) * (.78 + .44 * close.b), vec3(.350, .322, .278) * (.84 + .26 * hash(floor(s))) * (.80 + .30 * close.b) * (1. - .55 * joint(s, vec2(3.1, 2.3), .022, px)), stone) * (.82 + .30 * a) * (1. - .26 * smoothstep(.62, .9, far.g) * close.g);
+        c = mix(c, wild(c, vP.xy, 0.), .55 * (1. - stone));
+      }
+      else if (vK == 2) { vec2 s = q / .42; c *= (.88 + .20 * hash(floor(s))) * (.86 + .24 * close.b) * (1. - .42 * joint(s, vec2(.42), .012, px)); }   // a footpath: tiles
+      else if (vK == 1) c *= (.80 + .34 * far.g) * (.84 + .30 * close.b);        // asphalt, mended and driven on
+      else if (vK == 4 || vK == 5) c = wild(c, vP.xy, 0.);
+      float d = distance(vP.xy, uNear.xy); vec3 f = texture(tFar, warp(vP.xy)).rgb; float open = .14 + .86 * openness(vP.xy);  // the walls hand some of the light down
       vec3 L = ambient(n, open) + uSunCol * uSunDir.z * sunlit(vP, n);
       c = mix(c, f / max(.3 + .7 * open, .3), smoothstep(uNear.z * .80, uNear.z * .97, d));
       O = done(c * (L + lamplight(vP, n)) * .3183, vP); O.rgb = slide(O.rgb, vP, 0.);
-    }`, { ...landU, uGround: v(GROUND.map(toLin)) }); for (const g of pieces(geometry(part.ground), 160)) add(g, kerbs, null, true).renderOrder = -2;
+    }`, { ...landU, tDirt: v(tDirt), uGround: v(GROUND.map(toLin)) }); for (const g of pieces(geometry(part.ground), 160)) add(g, kerbs, null, true).renderOrder = -2;
 
   // ---------------------------------------------------------------- tracks
   add(geometry(part.rail), make('in vec2 uv; out vec3 vP; out vec2 vUv; void main() { vP = position; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', /* glsl */ `
@@ -242,7 +253,7 @@ export async function wadala({ renderer, tex, small }) {
     cast(0, new Vector3(-4, 0, 0), 72, 4096 * q, 2048 * q, 500); cast(1, new Vector3(90, 130, 0), 470, 4096 * q, 2048 * q, 900); cast(2, new Vector3(450, -50, 0), 2900, 4096 * q, 1024 * q, 4000);
   }
   // ---------------------------------------------------------------- a bright afternoon, the last sun, the first lamps
-  const GOLD = {}; const NOON = { uSunCol: [9.0, 6.8, 4.3], uUp: [1.18, 1.34, 1.62], uSide: [0.74, 0.60, 0.48], uBounce: [0.68, 0.55, 0.40], uCool: [0.62, 0.66, 0.78], uWarm: [1.5, 0.98, 0.56], uHigh: [0.22, 0.40, 0.78], uCloud: [1.8, 1.45, 1.1], uMist: [0.00016, 130, 0.9, 1.18] };
+  const GOLD = {}; const NOON = { uSunCol: [25.0, 17.6, 9.6], uUp: [2.05, 2.25, 2.62], uSide: [1.20, 0.98, 0.80], uBounce: [1.10, 0.88, 0.62], uCool: [0.62, 0.66, 0.78], uWarm: [1.5, 0.98, 0.56], uHigh: [0.22, 0.40, 0.78], uCloud: [1.8, 1.45, 1.1], uMist: [0.00016, 130, 0.9, 1.18] };
   const DUSK = { uSunCol: [0, 0, 0], uUp: [0.17, 0.26, 0.62], uSide: [0.34, 0.20, 0.17], uBounce: [0.10, 0.08, 0.08], uCool: [0.225, 0.190, 0.320], uWarm: [0.70, 0.30, 0.16], uHigh: [0.026, 0.060, 0.195], uCloud: [0.36, 0.150, 0.160], uMist: [0.00018, 120, 0.40, 2.1] };   // the same evening as in blender/evening.py
   for (const k in DUSK) GOLD[k] = air[k].value.toArray();
   const soft = (t) => t * t * (3 - 2 * t);

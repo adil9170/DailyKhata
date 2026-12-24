@@ -33,6 +33,8 @@ float tap(sampler2DShadow t, vec3 q, vec2 px) {
   for (int i = 0; i < 4; i++) { vec2 o = vec2(i & 1, i >> 1) * 1.5 - .75; s += texture(t, vec3(q.xy + o * px, q.z)); }
   return s * .25;
 }
+/** The same for a shadow you fly right past: its edge is as wide as the sun makes it. */
+float soft(sampler2DShadow t, vec3 q, vec2 px) { float s = 0.; for (int i = 0; i < 9; i++) s += texture(t, vec3(q.xy + vec2(i % 3 - 1, i / 3 - 1) * px, q.z)); return s / 9.; }
 bool within(vec3 q) { return all(greaterThan(q, vec3(.004))) && all(lessThan(q, vec3(.996))); }
 float still(vec3 p, vec3 n, float s) {
   vec3 q = (uCast0 * vec4(p + n * (.05 + .10 * s), 1.)).xyz;
@@ -47,7 +49,7 @@ float sunlit(vec3 p, vec3 n) {
   float nl = dot(n, uSunDir);
   if (nl <= 0. || uSunCol.g < .002) return 0.;
   float s = sqrt(max(1. - nl * nl, 0.)), k = still(p, n, s);
-  if (uWord > .5 && k > .004) { vec3 q = (uCastW * vec4(p + n * (.3 + .9 * s), 1.)).xyz; if (within(q)) k *= tap(tCastW, q, 1.4 / vec2(textureSize(tCastW, 0))); }
+  if (uWord > .5 && k > .004) { vec3 q = (uCastW * vec4(p + n * (.3 + .9 * s), 1.)).xyz; if (within(q)) k *= soft(tCastW, q, 1.6 / vec2(textureSize(tCastW, 0))); }
   return k;
 }
 vec3 ambient(vec3 n, float open) {

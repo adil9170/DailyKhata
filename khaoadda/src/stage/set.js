@@ -20,6 +20,8 @@ export const PAINT = {
   p: { wall: '#f08a14', ink: '#fff0d6', x: [PLACE.p - 8.3, PLACE.p + 5.9] },
   r: { wall: '#7d1a0e', ink: '#ffe2b0', x: [PLACE.r - 8.2, PLACE.r + 20] },
 };
+/** Where the walls end by themselves, before a window asks for more (lay() in stage.js). */
+export const ENDS = { b: [...PAINT.b.x], p: [...PAINT.p.x] };
 /** The painted table top the rice stands on: x from and to, y from and to. */
 export const TABLE = [PLACE.r - 10.6, PLACE.r + 14, -9, 6.4];
 
@@ -97,10 +99,10 @@ export async function stand({ renderer, tex, mats, upright, small, counter }) {
 
   return {
     group, words, walls,
-    /** Moves the left edge of a wall: in very low windows it would end in the middle of a letter. */
-    stretch(id, x) {
-      const r = PAINT[id].x; const m = walls[id]; if (Math.abs(r[0] - x) < 0.01) return;
-      r[0] = x; m.scale.x = (r[1] - x) / m.geometry.parameters.width; m.position.x = (r[1] + x) / 2; still(m); m.updateMatrixWorld();
+    /** Moves one end of a wall, 0 its left one, 1 its right one. */
+    stretch(id, end, x) {
+      const r = PAINT[id].x; const m = walls[id]; if (Math.abs(r[end] - x) < 0.01) return;
+      r[end] = x; m.scale.x = (r[1] - r[0]) / m.geometry.parameters.width; m.position.x = (r[1] + r[0]) / 2; still(m); m.updateMatrixWorld();
     },
     /** Puts a word in its place: left end of its first letter at x, one em = k units of its own size. */
     put(id, x, y, k) {

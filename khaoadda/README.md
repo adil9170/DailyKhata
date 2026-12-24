@@ -69,7 +69,7 @@ uses `wrangler.toml`; add khaoadda.com to the worker afterwards. `public/_header
 | `public/a/` | light, colour and geometry exported from Blender (`.m` = half size, for phones) |
 | `public/s/` | photographs: one per scene and shape of screen, the menu plates, the empty plate of the 404 page |
 | `blender/` | the Blender sources (Python) that made everything in `public/a`, with their own guide |
-| `tools/` | `stills.mjs` photographs the scenes, `fonts.py` trims the fonts, `qr.mjs` draws the QR code for print; the others belong to the Blender guide |
+| `tools/` | `stills.mjs` photographs the scenes, `fonts.py` trims the fonts, `qr.mjs` draws the QR code for print, `park.mjs` finds room for the parked cars; the others belong to the Blender guide |
 
 After changing a scene, the words on it or the hours, run `node tools/stills.mjs` with the dev server
 running, so the photographs and the link preview (`og.jpg`) match again.

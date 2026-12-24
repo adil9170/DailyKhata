@@ -39,6 +39,9 @@ it is. For a quick look add a quality at the end, for example `bake_set.py p foo
 script to two processor cores, `BKDIR` names another folder for the light. With two scripts side by side
 at `TH=2`, all the light of steps 3 to 6 took about an hour and a half on four cores.
 
+The wedge of lemon reaches a little way through the bottom of its plate. Nobody sees that, but the light of
+step 5 does: `export_open.py` closes the hole it leaves in the shadow, at the place noted in `LEMON`.
+
 ## Over Wadala
 
 | Step | Make | Send to the site |
@@ -51,7 +54,8 @@ at `TH=2`, all the light of steps 3 to 6 took about an hour and a half on four c
 | 6. The painted signs | `node tools/sign.mjs` in the folder above | read by step 7 |
 | 7. The shop and everyone in it | `shop.py bake 96` | `export_city_parts.py shop` |
 | 8. What drives: taxis, a red bus, the local train, the monorail | nothing to bake | `export_city_parts.py traffic` |
-| 9. Blue hour at the counter | see below | `matte.py wide`, `matte.py tall`, `export_city_parts.py glow` |
+| 9. Cars and motorbikes along the kerb | nothing to bake | `node tools/park.mjs` in the folder above, with the dev server running |
+| 10. Blue hour at the counter | see below | `matte.py wide`, `matte.py tall`, `export_city_parts.py glow` |
 
 **Blue hour.** The last flight lands in front of the counter, closer than a model for the browser can look
 real. So this one view is painted: Cycles renders it with everything the drone's model only hints at, and

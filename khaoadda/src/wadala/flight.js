@@ -87,8 +87,8 @@ export const picture = (u) => ease(5.70, 6.00, u) * (1 - ease(6.66, 6.92, u));
 export const call = (u) => (u < 6.4 ? -1 : ease(7.0, 7.3, u));
 /** The crows go home while the drone turns back over the roofs. */
 export const crows = (u) => ease(4.58, 4.74, u) * (1 - ease(5.2, 5.4, u));
-/** How much of the afternoon is left. */
-export const early = (u) => 1 - ease(0.7, 2.05, u);
+/** How much of the afternoon is left: all of it until the drone turns from the ground to the horizon, a third until it is through the word. */
+export const early = (u) => 1 - 0.66 * ease(1.25, 2.3, u) - 0.34 * ease(3.7, 4.7, u);
 
 /** How far down the page a point of the city is, in px, before anything is trimmed. */
 export function level(u, wide, p, height) {

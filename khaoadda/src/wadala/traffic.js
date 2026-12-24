@@ -2,6 +2,7 @@
 // taxis, buses and cars on R.A.K. Road and the flyover. Shapes from blender/traffic.py.
 import { BufferAttribute, DynamicDrawUsage, Frustum, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Sphere, Vector3 } from 'three';
 import { geometry } from '../stage/load.js';
+import { KINDS, PARKED } from './parked.js';
 
 const dice = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -25,18 +26,27 @@ const FRAGMENT = /* glsl */ `
     if (vA < .5 && hash(gl_FragCoord.xy) > vA * 2.) discard;
     vec3 n = normalize(vN), V = normalize(cameraPosition - vP), c = lin(vC); float s = sunlit(vP, n), nl = max(dot(n, uSunDir), 0.), open = clamp(vO, 0., 1.); vec3 L = ambient(n, open) + uSunCol * nl * s, o = c * (L + lamplight(vP, n)) * .3183;
     float f0 = vM == 1 ? .10 : vM == 2 ? .05 : vM == 5 ? .35 : 0.; if (f0 > 0.) { vec3 r = reflect(-V, n); float f = f0 + (1. - f0) * pow(1. - max(dot(n, V), 0.), 5.); vec3 m = r.z > 0. ? mix(hazeAt(r), uHigh, 1. - exp(-r.z * 3.1)) : uBounce * .4; o += (m * open + uSunCol * s * pow(max(dot(r, uSunDir), 0.), 160.) * 4.) * f; }
-    if (vM == 3) o += vec3(1., .86, .62) * uHead; if (vM == 4) o += vec3(.9, .05, .02) * uHead * .6; if (vM == 1) o += vec3(1., .74, .42) * uHead * .06;
+    float on = uHead * step(vA, 1.5);                                          // whoever has parked has switched off the lights
+    if (vM == 3) o += vec3(1., .86, .62) * on; if (vM == 4) o += vec3(.9, .05, .02) * on * .6; if (vM == 1) o += vec3(1., .74, .42) * on * .06;
     O = done(o, vP);
   }`;
 // the same thing laid flat on the road along the sun: the shadow of something the still shadow pictures know nothing about
 const FLAT = /* glsl */ `
   in vec4 color, at, tint; uniform vec3 uSunDir; uniform float uFloor; out vec3 vP; out float vA;
   void main() { float c = cos(at.w), s = sin(at.w); vec3 p = vec3(mat2(c, s, -s, c) * position.xy, position.z) + at.xyz; float z = uFloor < 0. ? at.z + .03 : uFloor; p -= uSunDir * max(p.z - z, 0.) / uSunDir.z; p.z = z; vP = p; vA = tint.a; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); gl_Position.z -= .00004 * gl_Position.w; }`;
-const SHADE = 'in vec3 vP; in float vA; uniform float uDeep; void main() { float s = sunlit(vP, vec3(0., 0., 1.)); vec3 v = vP - cameraPosition; O = vec4(film(distant(vec3(.012, .015, .028), vP)), .62 * s * uDeep * vA * exp(-thick(vP))); if (O.a < .01) discard; }';
+const SHADE = 'in vec3 vP; in float vA; uniform float uDeep; void main() { float s = sunlit(vP, vec3(0., 0., 1.)); vec3 v = vP - cameraPosition; O = vec4(film(distant(vec3(.012, .015, .028), vP)), .62 * s * uDeep * min(vA, 1.) * exp(-thick(vP))); if (O.a < .01) discard; }';
+
+// and the dark that lives under every car, sun or no sun: without it a car in the shade floats
+const UNDER = /* glsl */ `
+  in vec4 at, tint; out vec3 vP; out vec4 vQ; out float vA;
+  void main() { float c = cos(at.w), s = sin(at.w); vQ = vec4(position.xy * (tint.xy + .46), tint.xy); vP = vec3(mat2(c, s, -s, c) * vQ.xy, .02) + at.xyz; vA = min(tint.a, 1.); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); gl_Position.z -= .00003 * gl_Position.w; }`;
+const DIM = 'in vec3 vP; in vec4 vQ; in float vA; void main() { float k = 1. - smoothstep(.05, .70, length(max(abs(vQ.xy) - vQ.zw + .25, 0.))); O = vec4(film(distant(vec3(.010, .011, .016), vP)), .80 * k * vA * exp(-thick(vP))); if (O.a < .01) discard; }';
 
 export function traffic({ part, way, routes, make, add, small }) {
   const ways = {}; let o = 0; for (const [n, kind, , lanes] of routes) { const w = new Way(way.array.subarray(o * 3, (o + n) * 3)); w.lanes = lanes; (ways[kind] ??= []).push(w); o += n; }
   const uHead = { value: 0 }; const uDeep = { value: 1 }; const r = dice(8); const fleet = new Map();
+  /** White is never quite white: older, dustier, a little creamier or cooler, but never pink. */
+  const coat = (d) => { const l = 0.80 + d() * 0.30; const w = (d() - 0.4) * 0.09; d(); return [l * (1 + w), l, l * (1 - w)]; };
   const put = (kind, item) => { if (!fleet.has(kind)) fleet.set(kind, []); fleet.get(kind).push(item); };
 
   // locals: twelve coaches, a cab at either end, one every few hundred metres on both lines
@@ -49,11 +59,14 @@ export function traffic({ part, way, routes, make, add, small }) {
   const wait = dice(3); const QUEUE = ['taxi', 'white', 'bike', 'van', 'taxi', 'silver', 'taxi', 'bus', 'white', 'red'];
   // the road: drive on the left, keep your distance
   (ways.road ?? []).forEach((w, i) => {
-    if (i > 1 && crosses(w)) { w.lanes.forEach((side, l) => { let s = w.length - 17; for (let k = 0; k < 5; k++) { const kind = QUEUE[(k * 2 + l * 5 + (k > 2)) % QUEUE.length]; const long = kind === 'bus' ? 10 : kind === 'bike' ? 2.4 : 4.4; s -= long / 2; put(kind, { w, s, v: 0, side, long: kind === 'bus' ? 3.4 : 1.4, tint: [0.9 + wait() * 0.2, 0.9 + wait() * 0.2, 0.9 + wait() * 0.2] }); s -= long / 2 + 1.5 + wait() * 1.6; } }); return; }
+    if (i > 1 && crosses(w)) { w.lanes.forEach((side, l) => { let s = w.length - 17; for (let k = 0; k < 5; k++) { const kind = QUEUE[(k * 2 + l * 5 + (k > 2)) % QUEUE.length]; const long = kind === 'bus' ? 10 : kind === 'bike' ? 2.4 : 4.4; s -= long / 2; put(kind, { w, s, v: 0, side, long: kind === 'bus' ? 3.4 : 1.4, tint: coat(wait) }); s -= long / 2 + 1.5 + wait() * 1.6; } }); return; }
     const both = i < 2; let s = r() * 20; const lanes = both ? [-2.6, 2.6] : w.lanes;
     lanes.forEach((side, l) => { for (s = r() * 30; s < w.length; s += (13 + r() * 46) * (small ? 1.7 : 1)) { const q = r(); const kind = q < 0.30 ? 'taxi' : q < 0.48 ? 'white' : q < 0.60 ? 'silver' : q < 0.67 ? 'red' : q < 0.74 ? 'van' : q < 0.82 ? 'bus' : 'bike'; const sense = both && l === 0 ? -1 : 1;
-      put(kind, { w, s, v: sense * (kind === 'bus' ? 7.4 : 8.2) * (0.96 + 0.08 * l), side: side + (kind === 'bike' ? 0.5 : 0), long: kind === 'bus' ? 3.4 : 1.4, tint: kind === 'white' || kind === 'silver' ? [0.8 + r() * 0.35, 0.8 + r() * 0.3, 0.78 + r() * 0.3] : [1, 1, 1] }); if (kind === 'bus') s += 9; } });
+      put(kind, { w, s, v: sense * (kind === 'bus' ? 7.4 : 8.2) * (0.96 + 0.08 * l), side: side + (kind === 'bike' ? 0.5 : 0), long: kind === 'bus' ? 3.4 : 1.4, tint: kind === 'white' || kind === 'silver' ? coat(r) : [1, 1, 1] }); if (kind === 'bus') s += 9; } });
   });
+
+  // and those that stand in the yards
+  PARKED.forEach(([k, x, y, az], i) => { if (small && i % 2) return; put(KINDS[k], { at: [x, y, 0.18, (az * Math.PI) / 180], v: 0, tint: k < 2 ? coat(wait) : [0.92, 0.92, 0.92] }); });
 
   // Close by, a car has mirrors and a driver's window; from three streets away it is a bonnet, a roof and a glint.
   const RUN = { taxi: ['#17171a', '#e0a412'], white: ['#dcd8cf', '#dcd8cf'], silver: ['#a9adb0', '#a9adb0'], red: ['#b3261c', '#b3261c'], van: ['#e6e2d8', '#e6e2d8'], bus: ['#c62a20', '#c62a20'], bike: ['#1c1c20', '#3a2a22'], coach: ['#ddd8c8', '#8f8f8a'], cab: ['#e8b21a', '#8f8f8a'], pod: ['#dfe3e4', '#cfd4d6'], nose: ['#e0629a', '#cfd4d6'] };
@@ -64,7 +77,7 @@ export function traffic({ part, way, routes, make, add, small }) {
       const q = [[x0, -w, z0], [x1, -w, z0], [x1, w, z0], [x0, w, z0], [x0 + inset, -w + inset * 0.3, z1], [x1 - inset, -w + inset * 0.3, z1], [x1 - inset, w - inset * 0.3, z1], [x0 + inset, w - inset * 0.3, z1]];
       for (const [f, N, col, m] of [[[4, 5, 6, 7], [0, 0, 1], top, 2], [[0, 1, 5, 4], [0, -1, 0], side, side[3] ?? 2], [[1, 2, 6, 5], [1, 0, 0], side, side[3] ?? 2], [[2, 3, 7, 6], [0, 1, 0], side, side[3] ?? 2], [[3, 0, 4, 7], [-1, 0, 0], side, side[3] ?? 2]]) { const o = p.length / 3; for (const k of f) { p.push(...q[k]); n.push(...N.map((t) => t * 127), 110); c.push(col[0], col[1], col[2], Math.round((m * 255) / 16)); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
     };
-    const w = (hi[1] - lo[1]) / 2; const glass = [26, 34, 38, 1];
+    const w = (hi[1] - lo[1]) / 2; const glass = [26, 34, 38, 1]; g.userData.half = [(hi[0] - lo[0]) / 2 - 0.14, kind === 'bike' ? 0.16 : w - 0.1];
     if (long) { const z = lo[2] + H * 0.08; box(lo[0], hi[0], w, z, lo[2] + H * 0.47, tone[0], tone[0]); box(lo[0] + 0.05, hi[0] - 0.05, w - 0.03, lo[2] + H * 0.47, lo[2] + H * 0.74, glass, tone[0]); box(lo[0], hi[0], w, lo[2] + H * 0.74, hi[2], tone[0], tone[1], 0.18); }
     else if (kind === 'bike') { box(lo[0], hi[0], 0.13, 0.05, 0.82, tone[0], tone[0]); box(-0.45, 0.15, 0.22, 0.8, 1.55, [120, 96, 84], [30, 24, 22], 0.1); }
     else { box(lo[0], hi[0], w, lo[2] + H * 0.13, lo[2] + H * 0.6, tone[0], tone[0]); const L = hi[0] - lo[0]; const full = kind === 'van'; box(lo[0] + L * (full ? 0.02 : 0.1), hi[0] - L * (full ? 0.08 : 0.24), w - 0.06, lo[2] + H * 0.6, hi[2], glass, tone[1], full ? 0.16 : 0.34); }
@@ -72,29 +85,39 @@ export function traffic({ part, way, routes, make, add, small }) {
   };
   const live = []; const a = [0, 0, 0]; const b = [0, 0, 0];
   const body = make(VERTEX, FRAGMENT, { uHead }); const lay = (floor) => make(FLAT, SHADE, { uDeep, uFloor: { value: floor } }, { transparent: true, depthWrite: false });
-  const low = lay(-1); const high = lay(0.2);
+  const low = lay(-1); const high = lay(0.2); const onRoad = (kind) => !['coach', 'cab', 'pod', 'nose'].includes(kind);
   const share = (g, n) => { const at = new InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(DynamicDrawUsage); const tint = new InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(DynamicDrawUsage); g.setAttribute('at', at); g.setAttribute('tint', tint); return { g, at, tint, n: 0 }; };
   for (const [kind, items] of fleet) {
     const src = geometry(part[kind]); const g = new InstancedBufferGeometry(); g.setIndex(src.index); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, src.getAttribute(k));
     const near = share(g, items.length); const plain = block(kind); const far = share(plain, items.length); const flat = new InstancedBufferGeometry(); flat.setIndex(plain.index); for (const k of ['position', 'normal', 'color']) flat.setAttribute(k, plain.getAttribute(k)); const cast = share(flat, items.length);
     add(near.g, body, null).renderOrder = 1; add(far.g, body, null).renderOrder = 1; add(cast.g, items[0].floor ? high : low, null).renderOrder = 2;
-    const rail = kind === 'coach' || kind === 'cab'; live.push({ items, near, far, cast, reach: (rail ? 260 : kind === 'pod' || kind === 'nose' ? 200 : kind === 'bus' ? 110 : 75) * (small ? 0.6 : 1), shade: rail ? 900 : 420 });
+    const rail = kind === 'coach' || kind === 'cab'; live.push({ items, near, far, cast, half: onRoad(kind) ? plain.userData.half : null, reach: (rail ? 260 : kind === 'pod' || kind === 'nose' ? 200 : kind === 'bus' ? 140 : 120) * (small ? 0.6 : 1), shade: rail ? 900 : 420 });
   }
+  const flat = new InstancedBufferGeometry(); flat.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); flat.setAttribute('normal', new BufferAttribute(new Float32Array(16), 4)); flat.setIndex([0, 1, 2, 0, 2, 3]);
+  const under = share(flat, live.reduce((n, f) => n + (f.half ? f.items.length : 0), 0)); add(under.g, make(UNDER, DIM, {}, { transparent: true, depthWrite: false }), null).renderOrder = 2;
   const write = (set, x, y, z, w, q, fade) => { const i = set.n++ * 4; const A = set.at.array; const T = set.tint.array; A[i] = x; A[i + 1] = y; A[i + 2] = z; A[i + 3] = w; T[i] = q.tint[0]; T[i + 1] = q.tint[1]; T[i + 2] = q.tint[2]; T[i + 3] = fade; };
+  const dim = (x, y, z, w, half, fade) => { const i = under.n++ * 4; const A = under.at.array; const T = under.tint.array; A[i] = x; A[i + 1] = y; A[i + 2] = z; A[i + 3] = w; T[i] = half[0]; T[i + 1] = half[1]; T[i + 3] = fade; };
+  const send = (set) => { set.g.instanceCount = set.n; for (const k of ['at', 'tint']) { set[k].clearUpdateRanges(); set[k].addUpdateRange(0, set.n * 4); set[k].needsUpdate = true; } };
   const view = new Frustum(); const both = new Matrix4(); const ball = new Sphere(new Vector3(), 13);
   /** Puts everything where it is after t seconds, as seen by this camera. */
   function drive(t, camera, reach = small ? 1400 : 2600) {
     const eye = camera.position; view.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    under.n = 0;
     for (const f of live) {
       f.near.n = f.far.n = f.cast.n = 0;
       for (const q of f.items) {
+        if (q.at) {
+          const [x, y, z, w] = q.at; const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z); if (d > 520) continue; ball.center.set(x, y, z); if (!view.intersectsSphere(ball)) continue;
+          write(d < f.reach ? f.near : f.far, x, y, z, w, q, 2); write(f.cast, x, y, z, w, q, 2); if (d < 260) dim(x, y, z, w, f.half, 1); continue;
+        }
         const L = q.w.length; let s = q.s + q.v * t; s -= Math.floor(s / L) * L; q.w.spot(s, a); const d = Math.hypot(a[0] - eye.x, a[1] - eye.y, a[2] - eye.z); if (d > reach) continue; ball.center.set(a[0], a[1], a[2]); if (!view.intersectsSphere(ball)) continue;
         q.w.spot(s - q.long, a); q.w.spot(s + q.long, b); const dx = b[0] - a[0]; const dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; const side = q.side ?? 0; const back = q.v < 0 !== !!q.flip;
         const x = (a[0] + b[0]) / 2 + (dy / l) * side; const y = (a[1] + b[1]) / 2 - (dx / l) * side; const z = (a[2] + b[2]) / 2; const w = Math.atan2(dy, dx) + (back ? Math.PI : 0); const fade = q.v ? Math.min(1, Math.max(0, Math.min(s, L - s) / 14 - 0.3)) : 1;
-        write(d < f.reach ? f.near : f.far, x, y, z, w, q, fade); if (d < f.shade) write(f.cast, x, y, z, w, q, fade);
+        write(d < f.reach ? f.near : f.far, x, y, z, w, q, fade); if (d < f.shade) write(f.cast, x, y, z, w, q, fade); if (f.half && d < 260) dim(x, y, z, w, f.half, fade);
       }
-      for (const set of [f.near, f.far, f.cast]) { set.g.instanceCount = set.n; for (const k of ['at', 'tint']) { set[k].clearUpdateRanges(); set[k].addUpdateRange(0, set.n * 4); set[k].needsUpdate = true; } }
+      send(f.near); send(f.far); send(f.cast);
     }
+    send(under);
   }
   return { drive, uHead, uDeep };
 }
