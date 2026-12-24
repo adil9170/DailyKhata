@@ -1,9 +1,9 @@
 // The neighbourhood from the air: every house, tree and track of the real Wadala, in metres, under a late sun.
 import {
-  BufferAttribute, BufferGeometry, DepthTexture, DoubleSide, GLSL3, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter,
-  OrthographicCamera, PlaneGeometry, RawShaderMaterial, Scene, Sphere, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget,
+  BufferAttribute, BufferGeometry, DoubleSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OrthographicCamera, PlaneGeometry, RawShaderMaterial, Scene, Vector2, Vector3, Vector4,
 } from 'three';
 import { geometry, pack } from '../stage/load.js';
+import { breather, shadowMap } from '../stage/ready.js';
 import { AIR, HEAD, SLIDE } from './air.js';
 import { trees } from './trees.js';
 import { birds } from './birds.js';
@@ -21,17 +21,10 @@ const v = (value) => ({ value });
 const PAINT = ['#e6d3ad', '#e2c489', '#dba77f', '#cf8f79', '#b9c3a0', '#a9bcc2', '#c2b8a8', '#e9e2d2', '#d9b48f', '#d8cdb8', '#c99a6b', '#e8dcc0', '#b7a894', '#d7a08e', '#c9cdb8', '#efe6d4'];
 const toLin = (hex) => { const n = parseInt(hex.slice(1), 16); return new Vector3(...[n >> 16, (n >> 8) & 255, n & 255].map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })); };
 
-/** One big surface as a chessboard of pieces, so that only the part in view is drawn. */
-function pieces(g, size) {
-  const P = g.attributes.position.array; const I = g.index.array; const n = I.length / 3; const key = new Int32Array(n); const cells = new Map();
-  for (let t = 0; t < n; t++) { const a = I[t * 3] * 3; const k = (Math.floor(P[a] / size) + 128) * 256 + Math.floor(P[a + 1] / size) + 128; key[t] = k; cells.set(k, (cells.get(k) ?? 0) + 1); }
-  for (const [k, c] of cells) cells.set(k, { index: new Uint32Array(c * 3), at: 0, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
-  for (let t = 0; t < n; t++) { const c = cells.get(key[t]); for (let j = 0; j < 3; j++) { const i = I[t * 3 + j]; c.index[c.at++] = i; for (let q = 0; q < 3; q++) { const x = P[i * 3 + q]; if (x < c.lo[q]) c.lo[q] = x; if (x > c.hi[q]) c.hi[q] = x; } } }
-  return [...cells.values()].map((c) => { const p = new BufferGeometry(); for (const k in g.attributes) p.setAttribute(k, g.attributes[k]); p.setIndex(new BufferAttribute(c.index, 1)); p.boundingSphere = new Sphere(new Vector3(...c.lo.map((x, i) => (x + c.hi[i]) / 2)), Math.hypot(...c.lo.map((x, i) => c.hi[i] - x)) / 2); return p; });
-}
-
 export async function wadala({ renderer, tex, small }) {
-  const [head, land, set, cars, words] = await Promise.all(['w', 'l', 's', 't', 'v'].map((k) => pack(k, small)));
+  // the numbers are the sides of the fields the wide surfaces are cut into: small where the camera comes close
+  const [head, land, set, cars, words] = await Promise.all([pack('w', small, { cut: { near: 240, far: 1300, ground: 160 } }), pack('l', small, { cut: { landmark: 420 } }), pack('s', small), pack('t', small, { far: true }), pack('v', small)]);
+  const rest = breather(); // somebody may be scrolling past the food while all this is put up
   const mark = Object.fromEntries(land.m.map((m) => [m.name, m]));
   const part = Object.fromEntries([...head.m, ...set.m, ...cars.m, ...words.m].map((m) => [m.name, m]));
   const [tFar, tSky, ...leaf] = await Promise.all([tex.get('w_far', { half: true, aniso: true }), tex.get('w_sky', { half: true, srgb: false }), tex.get('w_leaf', { half: true, srgb: false }), tex.get('w_leafa', { half: true, srgb: false })]);
@@ -53,10 +46,11 @@ export async function wadala({ renderer, tex, small }) {
 
   // ---------------------------------------------------------------- houses
   const PLAIN = 'void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }';
-  const cut = (i, srgb) => layers(wall[i], 6, 4, { srgb, aniso: small ? 4 : 8 });
-  const house = make(WALL_VERTEX, WALL_FRAGMENT, { uPaint: v(PAINT.map(toLin)), tWallA: v(cut(0, true)), tWallM: v(cut(1)), tWallO: v(cut(2)), tWallB: v(cut(3)), tDirt: v(tDirt) });
+  const walls = []; for (const [i, w] of wall.entries()) walls.push(await layers(w, 6, 4, rest, { srgb: i === 0, aniso: small ? 4 : 8 })); const sent = Promise.all(walls.map((t) => tex.send(t)));
+  const house = make(WALL_VERTEX, WALL_FRAGMENT, { uPaint: v(PAINT.map(toLin)), ...Object.fromEntries(['A', 'M', 'O', 'B'].map((k, i) => [`tWall${k}`, v(walls[i])])), tDirt: v(tDirt) });
   const shell = dark(PLAIN, { side: DoubleSide });
-  for (const [key, size] of [['near', 240], ['far', 1300]]) for (const g of pieces(geometry(part[key]), size)) add(g, house, shell, true);
+  for (const p of [...part.near.pieces, ...part.far.pieces]) add(geometry(p, true), house, shell, true);
+  await rest();
 
   // ---------------------------------------------------------------- the land: near the shop cut to the centimetre, beyond it one picture
   const [K, R] = head.far; const LAND = /* glsl */ `
@@ -106,10 +100,12 @@ export async function wadala({ renderer, tex, small }) {
       vec3 L = ambient(n, open) + uSunCol * uSunDir.z * sunlit(vP, n);
       c = mix(c, f / max(.3 + .7 * open, .3), smoothstep(uNear.z * .80, uNear.z * .97, d));
       O = done(c * (L + lamplight(vP, n)) * .3183, vP); O.rgb = slide(O.rgb, vP, 0.);
-    }`, { ...landU, tDirt: v(tDirt), uGround: v(GROUND.map(toLin)) }); for (const g of pieces(geometry(part.ground), 160)) add(g, kerbs, null, true).renderOrder = -2;
+    }`, { ...landU, tDirt: v(tDirt), uGround: v(GROUND.map(toLin)) });
+  for (const p of part.ground.pieces) add(geometry(p, true), kerbs, null, true).renderOrder = -2;
+  await rest();
 
   // ---------------------------------------------------------------- tracks
-  add(geometry(part.rail), make('in vec2 uv; out vec3 vP; out vec2 vUv; void main() { vP = position; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', /* glsl */ `
+  add(geometry(part.rail, true), make('in vec2 uv; out vec3 vP; out vec2 vUv; void main() { vP = position; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', /* glsl */ `
     in vec3 vP; in vec2 vUv; ${LAND}
     void main() {
       vec2 w = fwidth(vUv); float v = abs(vUv.x), sl = fract(vUv.y / .65), sw = w.y / .65;
@@ -143,7 +139,7 @@ export async function wadala({ renderer, tex, small }) {
       else if (vUv.y > .5) { float w = fwidth(vUv.x) * 4.; float rib = sin(vUv.x * 4. * 6.2831) * clamp(1.2 - w * 2., 0., 1.); o *= 1. + rib * .13; }
       O = done(o, vP); O.rgb = slide(O.rgb, vP, 0.);
     }`);
-  for (const g of pieces(geometry(mark.landmark), 420)) add(g, built, shell, true).userData.behind = shell;
+  for (const p of mark.landmark.pieces) add(geometry(p, true), built, shell, true).userData.behind = shell;
   {
     const P = []; const I = []; const rows = [[0.6, 5.52, 6.3], [7, 5.52, 6.3], [13.4, 5.52, 6.3], [1.2, 8.35, 8.4], [12.8, 8.35, 8.4], [0, 11.2, 8.4], [14, 11.2, 8.4]];
     for (const [b, z, step] of rows) for (let a = 8.4; a < 52; a += step) { const q = P.length / 3; for (const [y, h] of [[-0.035, 0.05], [-0.035, 0], [0.035, 0], [0.035, 0.05]]) P.push(...place(a - 0.62, b + y, z + h), ...place(a + 0.62, b + y, z + h)); I.push(q, q + 1, q + 3, q, q + 3, q + 2, q + 2, q + 3, q + 5, q + 2, q + 5, q + 4, q + 4, q + 5, q + 7, q + 4, q + 7, q + 6, q, q + 2, q + 4, q, q + 4, q + 6, q + 1, q + 5, q + 3, q + 1, q + 7, q + 5); }
@@ -169,20 +165,24 @@ export async function wadala({ renderer, tex, small }) {
   }
 
   // ---------------------------------------------------------------- trees
-  trees({ part: part.tree, make, shade, add, tex: leaf, small });
+  await rest();
+  await trees({ part: part.tree, make, shade, add, tex: leaf, small, rest });
 
+  await rest();
   details({ part, mark, make, shade, add, small });
   const sky = birds({ make, add, small });
 
   // ---------------------------------------------------------------- the shop, and everything that drives past it
+  await rest();
   const adda = shop({ part: part.shop, make, dark, shell, add, sign, badge, small }); adda.uShade.value = new Vector3(1, 1, 1);
-  const cars_ = traffic({ part, way: part.route.attrs.at, routes: head.routes, make, add, small, sun: air.uSunDir.value });
+  await rest();
+  const cars_ = await traffic({ part, way: part.route.attrs.at, routes: head.routes, make, add, small, sun: air.uSunDir.value, rest });
+  await rest();
 
   const eye = new OrthographicCamera();
-  function shadowMap(w, h) { const t = new WebGLRenderTarget(w, h, { depthTexture: new DepthTexture(w, h, UnsignedIntType), minFilter: NearestFilter, magFilter: NearestFilter }); Object.assign(t.depthTexture, { compareFunction: LessEqualCompare, minFilter: LinearFilter, magFilter: LinearFilter }); return t; }
 
   // ---------------------------------------------------------------- the name of the place, as tall as its houses
-  const word = add(geometry(part.vadala), make('uniform mat4 uAt; out vec3 vP, vN, vL; void main() { vL = position; vP = (uAt * vec4(position, 1.)).xyz; vN = mat3(uAt) * normal.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', /* glsl */ `
+  const word = add(geometry(part.vadala, true), make('uniform mat4 uAt; out vec3 vP, vN, vL; void main() { vL = position; vP = (uAt * vec4(position, 1.)).xyz; vN = mat3(uAt) * normal.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', /* glsl */ `
     in vec3 vP, vN, vL; uniform vec3 uTone; uniform vec2 uGlow;
     void main() {
       vec3 n = normalize(vN), V = normalize(cameraPosition - vP); float s = sunlit(vP, n), nl = max(dot(n, uSunDir), 0.); vec3 r = reflect(-V, n); float f = .035 + .5 * pow(1. - max(dot(n, V), 0.), 5.);
@@ -207,7 +207,7 @@ export async function wadala({ renderer, tex, small }) {
     const [, adv] = words.words.come; const k = COME.em / 2; const [cx, cy, cz] = place(COME.a, COME.b, COME.foot); const m = lit.uAt.value; const [ax, ay] = place(1, 0); const [bx, by] = place(0, 1);
     m.set(-bx * k, ax * k, 0, 0, -by * k, ay * k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1); const o = new Vector3(adv / 2, 0, 0).applyMatrix4(m); m.setPosition(cx - o.x, cy - o.y, cz); lit.uWide.value = adv;
     const run = `uniform float uLit, uWide; float on(float x) { float t = uLit * 1.35 - x / uWide; return smoothstep(0., .10, t) * (1. - .55 * step(.05, t) * step(t, .11) * step(.5, fract(t * 90.))); }`;
-    const letters = add(geometry(part.come), make('uniform mat4 uAt; out vec3 vP, vN, vL; void main() { vL = position; vP = (uAt * vec4(position, 1.)).xyz; vN = normalize(mat3(uAt) * normal.xyz); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', `
+    const letters = add(geometry(part.come, true), make('uniform mat4 uAt; out vec3 vP, vN, vL; void main() { vL = position; vP = (uAt * vec4(position, 1.)).xyz; vN = normalize(mat3(uAt) * normal.xyz); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }', `
       in vec3 vP, vN, vL; ${run}
       void main() { vec3 n = normalize(vN); float face = smoothstep(.3, .8, dot(n, -normalize(vec3(.6428, .7660, 0.)))), k = on(vL.x); vec3 o = vec3(.80, .20, .012) * ambient(n, 1.) * .3183 + mix(vec3(.36, .060, .003), vec3(1.05, .262, .010), face) * k; O = done(o, vP); }`, lit), null);
     // the frame it stands on, and its glow in the evening air
@@ -248,10 +248,12 @@ export async function wadala({ renderer, tex, small }) {
     const keep = renderer.getRenderTarget(); renderer.setRenderTarget(film); renderer.clear(); renderer.render(scene, from); renderer.setRenderTarget(keep);
     for (const [m, a, b, c] of swap) Object.assign(m, { visible: a, material: b, frustumCulled: c }); return film.depthTexture;
   }
-  function shadows() {
-    const q = small ? 0.5 : 1;
-    cast(0, new Vector3(-4, 0, 0), 72, 4096 * q, 2048 * q, 500, 24); cast(1, new Vector3(90, 130, 0), 470, 4096 * q, 2048 * q, 900); cast(2, new Vector3(450, -50, 0), 2900, 4096 * q, 1024 * q, 4000);
-  }
+  /** Round the shop, the quarter, all of Wadala: three pictures, one after the other. */
+  const q = small ? 0.5 : 1; const casts = [
+    () => cast(0, new Vector3(-4, 0, 0), 72, 4096 * q, 2048 * q, 500, 24),
+    () => cast(1, new Vector3(90, 130, 0), 470, 4096 * q, 2048 * q, 900),
+    () => cast(2, new Vector3(450, -50, 0), 2900, 4096 * q, 1024 * q, 4000),
+  ];
   // ---------------------------------------------------------------- a bright afternoon, the last sun, the first lamps
   const GOLD = {}; const NOON = { uSunCol: [25.0, 17.6, 9.6], uUp: [2.05, 2.25, 2.62], uSide: [1.20, 0.98, 0.80], uBounce: [1.10, 0.88, 0.62], uCool: [0.62, 0.66, 0.78], uWarm: [1.5, 0.98, 0.56], uHigh: [0.22, 0.40, 0.78], uCloud: [1.8, 1.45, 1.1], uMist: [0.00016, 130, 0.9, 1.18] };
   const DUSK = { uSunCol: [0, 0, 0], uUp: [0.17, 0.26, 0.62], uSide: [0.34, 0.20, 0.17], uBounce: [0.10, 0.08, 0.08], uCool: [0.225, 0.190, 0.320], uWarm: [0.70, 0.30, 0.16], uHigh: [0.026, 0.060, 0.195], uCloud: [0.36, 0.150, 0.160], uMist: [0.00018, 120, 0.40, 2.1] };   // the same evening as in blender/evening.py
@@ -269,5 +271,8 @@ export async function wadala({ renderer, tex, small }) {
     const from = (c) => Math.hypot(at[12] - c.x, at[13] - c.y, at[14] - c.z); adda.only((Math.max(0, from(adda.middle) - 14) * 2 * 0.7) / (lens[5] * air.uView.value.y));
     for (const m of trunks) { const { center, radius } = m.geometry.boundingSphere; m.visible = from(center) - radius < m.userData.reach; }
   }
-  return { scene, air, evening: evening({ air, tex, depth }), shadows, head, adda, word, stand, rise, call, mood, sky, traffic: cars_, draw(camera, target = null) { spare(camera); uUn.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); renderer.setRenderTarget(target); renderer.render(scene, camera); } };
+  // what is drawn as well, but not in every picture: the simpler shapes of the shop, and what the sun and the projector see
+  const more = adda.simple; const shades = [[word.geometry, wordShade], ...scene.children.flatMap(({ geometry: g, userData: { shade: s, behind: b } }) => [s, b].filter(Boolean).map((m) => [g, m]))];
+  await sent;
+  return { group: scene, more, dark: [...new Map(shades.map((one) => [one[1], one])).values()], scene, air, evening: evening({ air, tex, depth }), casts, adda, word, stand, rise, call, mood, sky, traffic: cars_, draw(camera, target = null) { spare(camera); uUn.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); renderer.setRenderTarget(target); renderer.render(scene, camera); } };
 }

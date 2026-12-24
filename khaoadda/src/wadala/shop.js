@@ -57,7 +57,7 @@ function bulbs() {
 export function shop({ part, make, dark, shell, add, sign, badge, small }) {
   const uLamps = { value: 0.45 }; const uShade = { value: null };
   const steps = (glsl) => glsl.replaceAll('STEPS', small ? '3' : '5');
-  const shapes = [part, ...part.far].map((m) => { const g = geometry(m); g.computeBoundingSphere(); return g; }); const all = add(shapes[0], make(VERTEX, steps(FRAGMENT), { tSign: { value: sign }, uLamps, uShade }), shell, true);
+  const shapes = [part, ...part.far].map((m) => geometry(m, true)); const all = add(shapes[0], make(VERTEX, steps(FRAGMENT), { tSign: { value: sign }, uLamps, uShade }), shell, true);
   /** Nothing smaller than this can be seen from where the drone is: a coarser shape will do. */
   const only = (size) => { all.geometry = shapes[part.far.findLastIndex((m) => m.cell <= size) + 1]; };
   all.userData.behind = dark(`in vec4 day; out float vDepth; ${TURN} void main() { vDepth = day.a; gl_Position = projectionMatrix * viewMatrix * vec4(ROW * position.xy, position.z, 1.); }`, { side: DoubleSide, fragmentShader: 'precision highp float; in float vDepth; out vec4 O; void main() { if (vDepth > .25) discard; O = vec4(1.); }' });
@@ -95,5 +95,5 @@ export function shop({ part, make, dark, shell, add, sign, badge, small }) {
     in vec3 vP; in vec2 vQ; in float vA, vK;
     void main() { float d = length(vQ), n = vnoise(vQ * 1.7 + vK * 31. + vec2(0., -uTime * .5)) * .6 + vnoise(vQ * 4.1 + vK * 57. - uTime * .3) * .4, a = smoothstep(1., .15, d + (n - .5) * .9) * vA * .34; if (a < .004) discard; vec3 V = normalize(vP - cameraPosition); float g = max(dot(V, uDisc), 0.);
       vec3 L = ambient(vec3(0., 0., 1.), 1.) * .5 + uSunCol * sunlit(vP, uSunDir) * (.10 + .55 * pow(g, 6.)); O = vec4(film(distant(L, vP)), a); }`, {}, { transparent: true, depthWrite: false }), null).renderOrder = 8;
-  return { uLamps, uShade, only, middle: new Vector3(...place(-4, 3, 2)) };
+  return { uLamps, uShade, only, simple: shapes.slice(1).map((g) => [g, all.material]), middle: new Vector3(...place(-4, 3, 2)) };
 }

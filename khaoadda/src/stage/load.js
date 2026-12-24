@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter,
-  ClampToEdgeWrapping, RedFormat, RepeatWrapping, SRGBColorSpace, NoColorSpace, Texture,
+  ClampToEdgeWrapping, RedFormat, RepeatWrapping, Sphere, SRGBColorSpace, NoColorSpace, Texture, Vector3,
 } from 'three';
 import Unpack from './unpack.worker.js?worker&inline';
 
@@ -31,45 +31,59 @@ async function file(name, read) {
   }
 }
 
-/** Geometry packs, decoded in a worker. */
+/** Pictures as they are in the file: nothing about their colours may be changed on the way. */
+const RAW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+
+/** Whatever is heavy work and needs no page is done by a worker. */
 let worker;
 let next = 0;
 const waiting = new Map();
 
-export function pack(name, small) {
+function ask(what, move) {
   if (!worker) {
     worker = new Unpack();
     worker.onmessage = ({ data }) => {
       const { done, fail } = waiting.get(data.id);
       waiting.delete(data.id);
       if (data.error) fail(new Error(data.error));
-      else done(data.head);
+      else done(data.head ?? data.pair);
     };
   }
   return new Promise((done, fail) => {
     const id = next++;
     waiting.set(id, { done, fail });
-    file(`${name}.bin`, 'arrayBuffer').then((data) => worker.postMessage({ id, data, small }, [data]), fail);
+    worker.postMessage({ id, ...what }, move);
   });
 }
 
-export function geometry(m) {
+/** A geometry pack. how: what else to do with it while unpacking (see `open` in unpack.worker.js). */
+export async function pack(name, small, how) {
+  const data = await file(`${name}.bin`, 'arrayBuffer');
+  return ask({ data, small, how }, [data]);
+}
+
+/** Once it is on the graphics chip nobody needs its numbers here any more. (If the browser takes the picture away, the page begins again: see live.js.) */
+function forget() { this.array = null; }
+
+/** From what the worker sends. once: it is only drawn, never read again. (That is why it comes with its middle and its reach.) */
+export function geometry(m, once = false) {
   const g = new BufferGeometry();
   for (const key in m.attrs) {
     const { array, size, norm } = m.attrs[key];
     g.setAttribute(key, new BufferAttribute(array, size, norm));
   }
   if (m.index) g.setIndex(new BufferAttribute(m.index, 1));
+  if (m.middle) g.boundingSphere = new Sphere(new Vector3(...m.middle), m.reach);
+  if (once) for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(forget);
   return g;
 }
 
-async function quarter(image) {
-  const w = Math.max(1, image.width >> 2), h = Math.max(1, image.height >> 2);
-  const small = await createImageBitmap(image, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-  if (small.width === w) return small;
-  const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); // a browser that can't resize on the way
-  c.getContext('2d').drawImage(image, 0, 0, w, h);
-  return c;
+/** A picture, and the same one at a quarter of its size. */
+async function pair(blob) {
+  try { return await ask({ blob, how: RAW }); } catch { /* a browser whose worker can't do that */ }
+  const image = await createImageBitmap(blob, RAW); const c = Object.assign(document.createElement('canvas'), { width: image.width >> 2, height: image.height >> 2 });
+  c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
+  return [image, c];
 }
 
 /** Images are decoded off-thread, then uploaded one per frame by the stage. */
@@ -90,13 +104,13 @@ export class Textures {
    * (Not for metal: a thin polished lip is all colour.)
    */
   async get(name, { half = false, light = false, ...how } = {}) {
-    const image = await createImageBitmap(await file(`${name}${half && this.small ? '.m' : ''}.webp`, 'blob'), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const blob = await file(`${name}${half && this.small ? '.m' : ''}.webp`, 'blob'); const [image, less] = light ? await pair(blob) : [await createImageBitmap(blob, RAW)];
     const all = [];
     const t = this.texture(image, how);
     if (light) {
       t.format = RedFormat;
       t.colorSpace = NoColorSpace;
-      all.push(t.tint = this.texture(await quarter(image), how));
+      all.push(t.tint = this.texture(less, how));
     }
     all.push(t);
     for (const { image: { width, height }, format, generateMipmaps } of all) this.bytes += width * height * (format === RedFormat ? 1 : 4) * (generateMipmaps ? 4 / 3 : 1);
@@ -104,8 +118,14 @@ export class Textures {
     return t;
   }
 
+  /** Something made here: it waits for its turn like everything else. */
+  send(t) {
+    const { width, height, depth = 1 } = t.image; this.bytes += width * height * depth * 4 * (t.generateMipmaps ? 4 / 3 : 1);
+    return new Promise((ok) => this.queue.push({ all: [t], ok }));
+  }
+
   /** Only the picture, for whoever wants to cut it up. */
-  async picture(name) { return createImageBitmap(await file(`${name}${this.small ? '.m' : ''}.webp`, 'blob'), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
+  async picture(name) { return createImageBitmap(await file(`${name}${this.small ? '.m' : ''}.webp`, 'blob'), RAW); }
 
   texture(image, { srgb = true, repeat = false, aniso = false, mips = true }) {
     const t = new Texture(image);
@@ -124,7 +144,7 @@ export class Textures {
   step() {
     const job = this.queue.shift();
     if (!job) return false;
-    for (const t of job.all) { this.renderer.initTexture(t); t.image.close?.(); }
+    for (const t of job.all) { this.renderer.initTexture(t); t.image.close?.(); if (t.image.data) t.image.data = null; } // it is over there now
     job.ok();
     return true;
   }

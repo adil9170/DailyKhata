@@ -52,6 +52,9 @@ uses `wrangler.toml`; add khaoadda.com to the worker afterwards. `public/_header
   walls, street and houses go by at the pace of a slow pan and never as a blur. The steps of a mouse wheel
   are followed more softly than a finger, so they become one movement. If a device falls behind,
   `src/stage/pace.js` gives up a little sharpness first, and takes it back when there is room.
+- **Everything is rehearsed.** A worker unpacks the shapes, raises the houses and cuts wide surfaces into pieces. Then
+  each thing is drawn once where nobody sees it, a small portion with every picture (`src/stage/ready.js`): when the
+  camera gets there, the graphics chip has met every shader and every shape before, and nothing stutters.
 - **Nobody is left out.** Without WebGL 2, without a graphics chip, without JavaScript, with "reduce
   motion" or Data Saver switched on, or on a 2G line, the same story is told in thirteen full-screen
   photographs of the same scenes. A device that cannot keep up even at its lowest sharpness gets them too,
@@ -68,7 +71,7 @@ uses `wrangler.toml`; add khaoadda.com to the worker afterwards. `public/_header
 | `src/content.js` | all words, opening time, links |
 | `src/page.js`, `src/style.css` | the page, written at build time |
 | `src/live.js`, `src/ui/` | joins page and stage: header, dock, menu, words, look-around |
-| `src/stage/` | the counter: `timeline.js` is the script of the camera, `set.js` the walls and letters, `day.js` the light, `lens.js` the focus |
+| `src/stage/` | the counter: `timeline.js` is the script of the camera, `set.js` the walls and letters, `day.js` the light, `lens.js` the focus, `ready.js` the rehearsal |
 | `src/wadala/` | the neighbourhood: `flight.js` is the flight, `raise.js` builds the houses, `air.js` holds the evening light, `evening.js` the landing |
 | `public/a/` | light, colour and geometry exported from Blender (`.m` = half size, for phones) |
 | `public/s/` | photographs: one per scene and shape of screen, the menu plates, the empty plate of the 404 page |

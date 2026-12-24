@@ -4,6 +4,8 @@
 // from the grid and are worked out here instead of being sent.
 
 import { raise } from '../wadala/raise.js';
+import { block } from '../wadala/block.js';
+import { pieces } from '../wadala/pieces.js';
 
 const SIGNED = { i16: 0x8000, i8: 0x80 };
 
@@ -213,8 +215,18 @@ function coarser(m, cell) {
   return { cell, attrs, count: n, index: indexed(index, n) };
 }
 
+/** The ball a shape fits into: its middle, and how far it reaches from there. */
+function ball(m) {
+  const { array: P } = m.attrs.position; const lo = [1e9, 1e9, 1e9]; const hi = [-1e9, -1e9, -1e9]; let r = 0;
+  for (let i = 0; i < P.length; i++) { const q = i % 3; if (P[i] < lo[q]) lo[q] = P[i]; if (P[i] > hi[q]) hi[q] = P[i]; }
+  const [x, y, z] = lo.map((v, q) => (v + hi[q]) / 2);
+  for (let i = 0; i < P.length; i += 3) r = Math.max(r, (P[i] - x) ** 2 + (P[i + 1] - y) ** 2 + (P[i + 2] - z) ** 2);
+  m.middle = [x, y, z]; m.reach = Math.sqrt(r);
+}
+
 // ------------------------------------------------------------------ one file
-async function open(data, small) {
+/** cut: which parts to hand over in pieces, and how large. far: every part also as a few boxes, for a look from three streets away. */
+async function open(data, small, { cut = {}, far = false } = {}) {
   const raw = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const view = new DataView(raw);
   if (view.getUint32(0, false) !== 0x4b414231) throw new Error('bad pack');
@@ -237,13 +249,15 @@ async function open(data, small) {
     if (m.kind === 'chick') peas(m, src, small);
     else if (m.kind === 'anim') m.pose = values(src, m.v, 1, m.frames, m.objects * 7).array;
     else if (m.grid && m.kind !== 'patch') grid(m, src, small);
-    if (m.name === 'shop') m.far = [0.07, 0.2, 0.6].map((cell) => coarser(m, cell));
+    if (m.name === 'shop') m.far = [0.07, 0.2, 0.6].map((cell) => coarser(m, cell)); else if (far) m.far = [block(m)];
   }
   const loose = head.m.filter((m) => m.kind === 'patch');
   if (loose.length) head.m = [...head.m.filter((m) => m.kind !== 'patch'), patches(loose, src, small)];
   if (head.rails) raise(head, small); // the map of the neighbourhood: put its houses up
+  for (const m of head.m) if (cut[m.name]) { m.pieces = pieces(m, cut[m.name]); delete m.attrs; delete m.index; }
   const move = [];
-  for (const m of head.m.flatMap((one) => [one, ...(one.far ?? [])])) {
+  for (const m of head.m.flatMap((one) => [one, ...(one.far ?? []), ...(one.pieces ?? [])])) {
+    if (m.attrs?.position?.size === 3 && !m.middle) ball(m);
     for (const key in m.attrs) move.push(m.attrs[key].array.buffer);
     if (m.index) move.push(m.index.buffer);
     if (m.pose?.buffer) move.push(m.pose.buffer);
@@ -251,9 +265,18 @@ async function open(data, small) {
   return [head, move];
 }
 
-self.onmessage = async ({ data: { id, data, small } }) => {
+/** A picture, and the same one at a quarter of its size: on the page itself the browser would make everybody wait for it. */
+async function pair(blob, raw) {
+  const image = await createImageBitmap(blob, raw); const [w, h] = [image.width >> 2, image.height >> 2];
+  const less = await createImageBitmap(image, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium', ...raw });
+  if (less.width !== w) throw new Error('This browser does not resize on the way.');
+  return [image, less];
+}
+
+self.onmessage = async ({ data: { id, data, small, how, blob } }) => {
   try {
-    const [head, move] = await open(data, small);
+    if (blob) { const two = await pair(blob, how); self.postMessage({ id, pair: two }, two); return; }
+    const [head, move] = await open(data, small, how);
     self.postMessage({ id, head }, move);
   } catch (e) {
     self.postMessage({ id, error: String(e) });

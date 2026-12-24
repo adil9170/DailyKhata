@@ -143,7 +143,7 @@ export async function kadhai({ x, tex, mats, shared, small }) {
   mirrorCamera.matrixAutoUpdate = mirrorCamera.matrixWorldAutoUpdate = false;
   const mirrorScene = new Scene();
   const mirrored = new Mesh(loafGeometry, mirrorMaterial);
-  mirrored.position.copy(set.group.position); mirrored.frustumCulled = false; mirrorScene.add(mirrored);
+  mirrored.position.copy(set.group.position); mirrored.frustumCulled = false; mirrorScene.add(mirrored); set.more = [[loafGeometry, mirrorMaterial]];
   const oilUniforms = {
     tMirror: { value: mirror.texture }, uMirror: { value: new Matrix4() }, uTouch: { value: new Vector3(0, 0, -10) },
     uSea, uGlow: uLoaf.uGlow, uPuff: uLoaf.uPuff,

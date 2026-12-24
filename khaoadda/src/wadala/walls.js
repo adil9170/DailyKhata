@@ -4,11 +4,14 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, NoColorSpace, UnsignedByteType, DoubleSide } from 'three';
 
 /** Cuts a sheet of tiles into the layers of one texture, so neighbours never bleed into each other in the distance. */
-export function layers(image, cols, rows, { srgb = false, aniso = 1 } = {}) {
+export async function layers(image, cols, rows, rest, { srgb = false, aniso = 1 } = {}) {
   const w = image.width / cols; const h = image.height / rows;
   const c = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }); const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(image, 0, 0); const src = new Uint32Array(g.getImageData(0, 0, image.width, image.height).data.buffer); const out = new Uint32Array(w * h * cols * rows); let o = 0;
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) for (let j = 0; j < h; j++) { const a = (y * h + j) * image.width + x * w; out.set(src.subarray(a, a + w), o); o += w; }
+  g.drawImage(image, 0, 0); const out = new Uint32Array(w * h * cols * rows); let o = 0;
+  for (let y = 0; y < rows; y++) {
+    await rest(); const src = new Uint32Array(g.getImageData(0, y * h, image.width, h).data.buffer);
+    for (let x = 0; x < cols; x++) for (let j = 0; j < h; j++) { const a = j * image.width + x * w; out.set(src.subarray(a, a + w), o); o += w; }
+  }
   const t = new DataArrayTexture(new Uint8Array(out.buffer), w, h, cols * rows);
   Object.assign(t, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, generateMipmaps: true, anisotropy: aniso, colorSpace: srgb ? SRGBColorSpace : NoColorSpace });
   t.needsUpdate = true; image.close?.(); return t;

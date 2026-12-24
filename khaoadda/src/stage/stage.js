@@ -6,6 +6,7 @@ import {
 import { PREMULTIPLIED, materials } from './materials.js';
 import { counterLight, daylight, newWorld, untone } from './day.js';
 import { Textures, patient } from './load.js';
+import { breather, portions, shadowMap, twin } from './ready.js';
 import { Lens, WIDEST } from './lens.js';
 import { dish } from './dish.js';
 import { dawn } from './dawn.js';
@@ -60,8 +61,10 @@ export class Stage {
     if (!insist && /swiftshader|llvmpipe|softpipe|basic render|software/i.test(chip(renderer.getContext()))) throw new Error('No graphics chip to draw with.');
     renderer.outputColorSpace = LinearSRGBColorSpace; // shaders write final colour themselves
     renderer.info.autoReset = false;
+    renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking after every shader makes the page wait for the chip
     this.renderer = renderer;
     this.lens = new Lens(renderer, small);
+    this.shade = shadowMap(4, 4); // for the same purpose as lens.trial
     this.pace = new Pace(Math.min(window.devicePixelRatio || 1, 2));
     this.camera = new PerspectiveCamera(30, 1, 0.04, 220);
     this.camera.up.copy(UP);
@@ -104,8 +107,10 @@ export class Stage {
     tex.plaster = tex.get('plaster', { srgb: false, repeat: true, aniso: true, half: true });
     const common = { tex, mats, shared, small };
 
-    this.pump = true;
-    this.warming = []; // things to be drawn once, unseen, each right before a real picture: several may arrive at the same time
+    // the chip can build these on the side while the first files are still on their way
+    const { renderer, lens } = this; renderer.compile(this.scene, this.camera); for (const { scene } of [lens.shrink, lens.gather, lens.finish]) renderer.compile(scene, lens.eye);
+
+    this.warming = []; // things to be drawn once, unseen, one with every picture: several may arrive at the same time
     this.tick = this.tick.bind(this);
     requestAnimationFrame(this.tick);
 
@@ -126,7 +131,7 @@ export class Stage {
     Object.assign(this.kitchen, { matrixAutoUpdate: false, frustumCulled: false, renderOrder: -9.9 }); // like the pan: at first light there is only sky and sea
     this.scene.add(this.kitchen);
     this.path();
-    await this.warm(k);
+    await this.warm({ ...k, more: [...k.more, [this.counter.geometry, this.counter.material]] });
     this.born = this.time;
     this.limit = CUT - MELT - 0.01;
     this.ready = true;
@@ -138,11 +143,14 @@ export class Stage {
     // then the counter, one dish at a time, while the first scene plays
     const b = dish({ id: 'b', x: PLACE.b, ...common });
     await stand({ renderer: this.renderer, upright: innerWidth < innerHeight, counter: this.counter, ...common }).then(async (set) => { await this.warm(set); this.set = set; set.group.visible = false; this.scene.add(set.group); });
+    await this.warm({ group: this.fader().mesh, loose: true });
     await this.bring('b', b);
     this.path();
     this.limit = 4.9;
     await this.interest; // the rest of the day is for people who stay
-    await near({ meta: nearMeta, ...common }).then((n) => { this.close = n; this.over.add(n.group); });
+    // what is laid over the finished picture: the things close to the lens, and the awning
+    await near({ meta: nearMeta, ...common }).then(async (n) => { await this.warm({ group: n.group, loose: true }, { onto: null }); this.close = n; this.over.add(n.group); });
+    this.cover(0); await this.warm({ group: this.cloth, loose: true }, { onto: null });
     await this.bring('p', dish({ id: 'p', x: PLACE.p, ...common }));
     this.aloft();
     this.limit = 6.78;
@@ -155,16 +163,11 @@ export class Stage {
     this.done = true;
   }
 
-  /** The city: shadows once, shaders and geometry to the card before anyone gets there. */
+  /** The city. The sun draws its shadows once and for all, a map with every picture. */
   async settle(town) {
-    const { renderer, drone } = this;
-    town.stand(...(this.width >= this.seen ? WORD.wide : WORD.tall)); town.rise(1);
-    steer(drone, 2.4, true);
-    for (const o of town.scene.children) { o.userData.cull = o.frustumCulled; o.frustumCulled = false; }
-    await renderer.compileAsync(town.scene, drone).catch(() => {});
-    await new Promise((ok) => { this.warming.push(() => { town.shadows(); this.onePixel(() => town.draw(drone, this.lens.sharp)); ok(); }); });
-    for (const o of town.scene.children) o.frustumCulled = o.userData.cull;
-    town.rise(0);
+    steer(this.drone, 2.4, true); town.stand(...(this.width >= this.seen ? WORD.wide : WORD.tall));
+    await this.warm({ ...town, loose: true }, { eye: this.drone });
+    await Promise.all([...town.casts, () => { town.rise(1); town.rise(0); }].map((draw) => this.unseen(draw)));
     this.town = town;
     this.dusk();
   }
@@ -172,13 +175,15 @@ export class Stage {
   /** The last picture of the flight: the one for upright windows or the wide one. The city can do without it while it is on its way. */
   dusk() { this.town?.evening.use(this.width >= this.seen ? 'wide' : 'tall').catch((e) => console.warn('No evening picture.', e)); }
 
-  /** Draw something without anyone seeing it: a single point, right before a real picture. */
-  onePixel(draw) {
-    const { renderer } = this;
-    const size = renderer.getSize(new Vector2());
-    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.autoClear = false;
-    draw();
-    renderer.setRenderTarget(null); renderer.autoClear = true; renderer.setScissorTest(false); renderer.setScissor(0, 0, size.x, size.y);
+  /** Draws something nobody is to see, together with the next real picture. here: on the page's own canvas, though only a single point of it. */
+  unseen(draw, here = false) {
+    const go = () => {
+      const { renderer } = this; const size = renderer.getSize(new Vector2());
+      renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.autoClear = false;
+      draw();
+      renderer.setRenderTarget(null); renderer.autoClear = true; renderer.setScissorTest(false); renderer.setScissor(0, 0, size.x, size.y);
+    };
+    return this.ready ? new Promise((ok) => { this.warming.push(() => { go(); ok(); return here; }); }) : go();
   }
 
   async bring(id, promise) {
@@ -194,29 +199,25 @@ export class Stage {
     this.scene.add(set.group);
   }
 
-  /** Compile shaders and push geometry to the GPU before a set is ever seen. */
-  async warm(set) {
-    const { renderer } = this;
-    const scene = new Scene();
-    const parent = set.group.parent;
-    const was = set.group.visible;
-    set.group.visible = true;
-    scene.add(set.group);
-    await renderer.compileAsync(scene, this.camera).catch(() => {});
-    const touch = () => this.onePixel(() => { renderer.setRenderTarget(this.lens.sharp); renderer.render(scene, this.camera); });
-    // one pixel is enough, but drawing it wipes the canvas: so it happens right before a real frame
-    if (this.ready) await new Promise((ok) => { this.warming.push(() => { touch(); ok(); }); });
-    else touch();
-    set.group.visible = was;
-    scene.remove(set.group);
-    if (parent) parent.add(set.group);
-    // it is all on the card now: from here on, what lies outside the picture is not drawn at all
-    if (!set.loose) set.group.traverse((o) => {
-      if (!o.isMesh) return;
-      if (set.bounds) o.geometry.boundingSphere = set.bounds;
-      else if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+  /**
+   * A rehearsal: whatever a set is made of goes to the graphics chip before it is ever seen, the hidden parts too. First the shaders, which the chip
+   * builds on the side, then a portion of the shapes with every picture (see ready.js). more, dark: pairs of shape and material that are drawn
+   * elsewhere, in light or as shadows. onto: null for things laid straight onto the page.
+   */
+  async warm({ group, more = [], dark = [], bounds, loose }, { onto = this.lens.trial, eye = this.camera } = {}) {
+    const { renderer } = this; const bench = new Scene(); const rest = breather(); const own = [];
+    group.traverse((o) => { if (o.isMesh) own.push(o); });
+    const lit = [...own.map((o) => twin(o.geometry, o.material)), ...more.map((one) => twin(...one))]; const shade = dark.map((one) => twin(...one));
+    const looks = [...new Map([...lit, ...shade].map((o) => [o.material, o])).values()];
+    for (const o of looks) { renderer.compile(o, eye, bench); if (this.ready) await rest(); }
+    bench.children = looks; await renderer.compileAsync(bench, eye).catch(() => {});
+    const show = (list, target) => Promise.all(portions(list).map((few) => this.unseen(() => { bench.children = few; renderer.setRenderTarget(target); renderer.render(bench, eye); }, !target)));
+    await show(lit, onto); await show(shade, this.shade);
+    // it is all over there now: from here on, what lies outside the picture is not drawn at all
+    if (!loose) for (const o of own) {
+      if (bounds) o.geometry.boundingSphere = bounds; else if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       o.frustumCulled = true;
-    });
+    }
   }
 
   // ------------------------------------------------------------------ camera path
@@ -360,7 +361,7 @@ export class Stage {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.width, this.height, false);
     const b = this.renderer.getDrawingBufferSize(this.bs ??= new Vector2());
-    this.lens.resize(b.x, b.y);
+    this.lens.resize(b.x, b.y); if (this.fade) this.fader();
     this.dirty = true;
   }
 
@@ -379,12 +380,12 @@ export class Stage {
     const calm = Math.abs(this.goal - this.s) < 0.02;
     // new pictures go to the GPU one at a time, and only while nothing is moving
     if (calm || !this.ready || this.blocked || this.tex.queue.length > 6) this.tex.step();
-    const fresh = this.warming.shift();
-    if (fresh) fresh();
-    else if (this.frozen || (this.covered && (this.skip = !this.skip))) return; // half rate behind the menu
+    let wiped = false; // drawing on the page's own canvas, even unseen, takes away what stood there
+    for (let n = this.blocked ? 4 : 1; n && this.warming.length; n--) wiped = this.warming.shift()() || wiped; // while people wait there is no movement to spoil
+    if (!wiped && (this.frozen || (this.covered && (this.skip = !this.skip)))) return; // half rate behind the menu
     this.keepPace(ms);
     this.step(dt);
-    if (this.ready && this.before && (!this.blocked || fresh)) this.draw();
+    if (this.ready && this.before && (!this.blocked || wiped)) this.draw();
     this.onFrame(dt);
   }
 
@@ -591,7 +592,6 @@ export class Stage {
   aim(s, dt) {
     const { camera, look, spin } = this;
     look.x = damp(look.x, look.tx, 3.2, dt); look.y = damp(look.y, look.ty, 3.2, dt);
-    this.sway = this.still ? 0 : 1;
     // until the letters in the scene have taken over from the page's, the camera holds perfectly still
     const t = this.told ? this.time - this.told : 0; const free = s > 0.7 ? 1 : smooth(0, 1.8, t); this.hand = damp(this.hand ?? 0, free, 5, dt);
     if (!spin.held) { spin.az += spin.vaz * dt; spin.vaz *= Math.exp(-4 * dt); spin.az = damp(spin.az, 0, 1.1, dt); spin.el = damp(spin.el, 0, 1.6, dt); }
@@ -604,7 +604,7 @@ export class Stage {
 
   /** Put the camera where the script says, on either side of the cut. */
   pose(s, after, hand = 1) {
-    const { camera, look, spin, sway } = this;
+    const { camera, look, spin } = this; const sway = this.still ? 0 : 1;
     const c = (after ? this.after : this.before).at(s);
     const macro = 1 - smooth(0.05, 0.55, Math.abs(s - CUT));
     const free = (1 - macro) * hand;
@@ -737,15 +737,15 @@ export class Stage {
   fader() {
     const size = this.renderer.getDrawingBufferSize(this.bs ??= new Vector2());
     if (!this.fade) {
-      const target = new WebGLRenderTarget(size.x, size.y, { depthBuffer: true, generateMipmaps: false, samples: 4 });
+      const target = new WebGLRenderTarget(1, 1, { depthBuffer: true, generateMipmaps: false, samples: 4 });
       const k = { value: 0 };
       const mesh = new Mesh(new PlaneGeometry(2, 2), this.mats.make('out vec2 q; void main() { vWP = position; vN = normal; q = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', 'in vec2 q; uniform sampler2D tB; uniform float uK; void main() { O = vec4(texture(tB, q).rgb * uK, uK); }', { tB: { value: target.texture }, uK: k }, { ...PREMULTIPLIED, depthTest: false }));
       mesh.frustumCulled = false; mesh.renderOrder = 100; mesh.visible = false;
       this.scene.add(mesh);
       this.fade = { target, mesh, k };
     }
-    if (this.fade.target.width !== size.x || this.fade.target.height !== size.y) this.fade.target.setSize(size.x, size.y);
-    this.fade.mesh.visible = false;
+    const { target, mesh } = this.fade; if (target.width !== size.x || target.height !== size.y) { target.setSize(size.x, size.y); this.renderer.initRenderTarget(target); }
+    mesh.visible = false;
     return this.fade;
   }
 

@@ -244,7 +244,7 @@ export function raise(head, small) {
     }
   }
 
-  // ---------------------------------------------------------------- trees, sorted from near to far
+  // ---------------------------------------------------------------- trees
   const T = list.tree; const n = T.count; const xy = T.attrs.xy.array; const tid = T.attrs.id.array; const tree = new Float32Array(n * 4); const look = new Uint8Array(n * 4); const dist = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const r = dice(i + 9); const size = tid[i * 4] / 255; const kind = tid[i * 4 + 1];
@@ -252,6 +252,18 @@ export function raise(head, small) {
     look[i * 4] = kind; look[i * 4 + 1] = r() * 255; look[i * 4 + 2] = tid[i * 4 + 3]; look[i * 4 + 3] = r() * 255; dist[i] = tid[i * 4 + 2];
     if (((look[i * 4 + 1] / 255) * 57.3) % 1 > 0.96 && Math.hypot(tree[i * 4], tree[i * 4 + 1]) < 80) look[i * 4 + 1] ^= 3; // near the orange counter nothing else is in flower
   }
+
+  // The few round the shop are seen from close by; the rest stand together by their distance from the flight and by where they are, so what is behind the camera is never drawn.
+  const groves = new Map(); const close = small ? 11 : 20; const mid = small ? 36 : 84; const CELL = [1e6, small ? 220 : 150, 700, 1500]; // the first two in steps of 12 m
+  for (let i = 0; i < n; i++) {
+    const kind = look[i * 4]; const d = dist[i]; const x = tree[i * 4]; const y = tree[i * 4 + 1]; const here = Math.hypot(x + 12, y + 10); const level = here < (small ? 45 : 75) ? 0 : d < close ? 1 : d < mid ? 2 : 3; if (small && d >= 48 && i % 3) continue;
+    const key = [kind, level, Math.round(x / CELL[level]), Math.round(y / CELL[level])].join(); if (!groves.has(key)) groves.set(key, { kind, level, list: [] }); groves.get(key).list.push(i);
+  }
+  const wood = [...groves.values()].map(({ kind, level, list }) => {
+    const at = new Float32Array(list.length * 4); const own = new Uint8Array(list.length * 4); const lo = [1e9, 1e9]; const hi = [-1e9, -1e9];
+    list.forEach((i, k) => { at.set(tree.subarray(i * 4, i * 4 + 4), k * 4); own.set(look.subarray(i * 4, i * 4 + 4), k * 4); for (const q of [0, 1]) { lo[q] = Math.min(lo[q], tree[i * 4 + q]); hi[q] = Math.max(hi[q], tree[i * 4 + q]); } });
+    return { kind, level, count: list.length, attrs: { at: { array: at, size: 4 }, look: { array: own, size: 4, norm: true } }, middle: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 8], reach: Math.hypot(hi[0] - lo[0], hi[1] - lo[1]) / 2 + 24 };
+  });
 
   // ---------------------------------------------------------------- tracks as ribbons, with their length in metres
   const R = list.rail.attrs.xy.array; const tp = []; const tu = []; const ti = []; let at = 0;
@@ -271,7 +283,7 @@ export function raise(head, small) {
   const { id } = list.ground.attrs; list.ground.index = list.ground.index.filter((_, i, all) => id.array[all[i - (i % 3)] * id.size] !== 10);
   const keep = { ground: list.ground, near: near.done('near'), far: far.done('far') };
   keep.rail = { name: 'rail', kind: 'mesh', attrs: { position: { array: new Float32Array(tp), size: 3 }, uv: { array: new Float32Array(tu), size: 2 } }, index: new Uint32Array(ti) };
-  keep.tree = { name: 'tree', kind: 'list', count: n, attrs: { at: { array: tree, size: 4 }, look: { array: look, size: 4, norm: true }, dist: { array: dist, size: 1 } } };
+  keep.tree = { name: 'tree', kind: 'list', count: n, pieces: wood };
   keep.tank = { name: 'tank', kind: 'list', count: tanks.length / 4, attrs: { at: { array: new Float32Array(tanks), size: 4 } } };
   keep.route = list.route;
   head.m = Object.values(keep);

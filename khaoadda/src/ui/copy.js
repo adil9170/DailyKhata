@@ -7,24 +7,29 @@ const outCubic = (t) => 1 - (1 - t) ** 3;
 const inCubic = (t) => t ** 3;
 const DEPTH = { joke: 0.07, joke1: 0.07, bhature: 0.05, how: 0.09, puri: 0.05, rice: 0.05, reveal: 0.05, rise: 0.12, place: 0.09, people: 0.09, adda: 0.09, find: 0.045 };
 
-/** Sets a paragraph line by line, exactly where the browser has broken it, so that every line can move on its own. */
-function lay(p) {
-  const text = (p.said ??= p.textContent.replace(/\s+/g, ' ').trim());
-  p.textContent = text;
-  const node = p.firstChild; const r = document.createRange(); const rows = []; let top = -1e9; let from = 0;
-  for (const m of text.matchAll(/\S+/g)) {
-    r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); const y = r.getBoundingClientRect().top;
-    if (y > top + 4) { if (m.index) rows.push(text.slice(from, m.index)); from = m.index; top = y; }
-  }
-  rows.push(text.slice(from));
-  p.replaceChildren(...rows.flatMap((row) => { const a = document.createElement('span'); const b = document.createElement('span'); a.className = 'ln'; b.textContent = row; a.append(b); return [a, ' ']; }));
+/**
+ * Sets paragraphs line by line, exactly where the browser has broken them, so that every line can move on its own.
+ * All are written first and read afterwards: so the browser lays the page out once, and not once more for every paragraph.
+ */
+function lay(list) {
+  for (const p of list) p.textContent = (p.said ??= p.textContent.replace(/\s+/g, ' ').trim());
+  const r = document.createRange();
+  const all = list.map((p) => {
+    const { said } = p; const node = p.firstChild; const rows = []; let top = -1e9; let from = 0;
+    for (const m of said.matchAll(/\S+/g)) {
+      r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); const y = r.getBoundingClientRect().top;
+      if (y > top + 4) { if (m.index) rows.push(said.slice(from, m.index)); from = m.index; top = y; }
+    }
+    return [...rows, said.slice(from)];
+  });
+  list.forEach((p, i) => p.replaceChildren(...all[i].flatMap((row) => { const a = document.createElement('span'); const b = document.createElement('span'); a.className = 'ln'; b.textContent = row; a.append(b); return [a, ' ']; })));
 }
 
 export function words(unit) {
   let blocks = [];
   /** Finds the lines anew: after a change of width, of typeface, or of what the page says. */
   const measure = () => {
-    for (const p of document.querySelectorAll('[data-say] .story, .story[data-say]')) lay(p);
+    lay([...document.querySelectorAll('[data-say] .story, .story[data-say]')]);
     const tight = matchMedia('(max-aspect-ratio: 1/1), (max-height: 480px)').matches; // a phone, upright or on its side: no room for words to travel
     blocks = [...document.querySelectorAll('[data-say]')].map((el) => {
       const items = [...el.children].flatMap((n) => {
@@ -35,7 +40,6 @@ export function words(unit) {
       return { el, beat: el.closest('[data-beat]'), key, range, items, depth: flat ? 0 : DEPTH[key], rest: (range[1] + range[2]) / 2, on: null };
     });
   };
-  measure();
 
   const say = (s) => {
     const live = new Set(); const lift = Math.min(28, unit() * 0.036);

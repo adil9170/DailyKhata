@@ -1,10 +1,8 @@
 // What stands around the food: painted walls with the street between them, the dish's name in letters as tall as
 // the bread, and the red table for the rice. Each layer has its own distance from the lens, so each one travels at its own speed.
-import {
-  BoxGeometry, BufferAttribute, BufferGeometry, DepthTexture, Group, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter, OrthographicCamera,
-  PlaneGeometry, UnsignedIntType, Vector3, WebGLRenderTarget,
-} from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, OrthographicCamera, PlaneGeometry, Vector3 } from 'three';
 import { geometry, pack } from './load.js';
+import { shadowMap } from './ready.js';
 import { PLACE } from './timeline.js';
 
 /** How far behind the middle of the plate things stand, in units of 10 cm. */
@@ -35,12 +33,6 @@ export function ground(kitchen) {
   g.setAttribute('normal', new BufferAttribute(new Float32Array(at.map((_, i) => +(i % 3 === 2))), 3));
   g.setIndex(index);
   return g;
-}
-
-function shadowMap(w, h) {
-  const t = new WebGLRenderTarget(w, h, { depthTexture: new DepthTexture(w, h, UnsignedIntType), minFilter: NearestFilter, magFilter: NearestFilter });
-  Object.assign(t.depthTexture, { compareFunction: LessEqualCompare, minFilter: LinearFilter, magFilter: LinearFilter });
-  return t;
 }
 
 export async function stand({ renderer, tex, mats, upright, small, counter }) {
@@ -98,7 +90,7 @@ export async function stand({ renderer, tex, mats, upright, small, counter }) {
   for (const id of ['b', 'p']) for (const k of ['tCast', 'uCast', 'uStand', 'uCastSize']) words[id].m.material.uniforms[k] = u[k];
 
   return {
-    group, words, walls,
+    group, words, walls, dark: [[words.b.m.geometry, dark]],
     /** Moves one end of a wall, 0 its left one, 1 its right one. */
     stretch(id, end, x) {
       const r = PAINT[id].x; const m = walls[id]; if (Math.abs(r[end] - x) < 0.01) return;

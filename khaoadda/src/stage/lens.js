@@ -86,6 +86,7 @@ export class Lens {
     this.on = true;
     const target = (samples, depthBuffer) => new WebGLRenderTarget(4, 4, { samples, depthBuffer, stencilBuffer: false, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter });
     this.sharp = target(4, true);
+    this.trial = target(4, true); // sixteen points of the same kind: here things are drawn for the first time, and nobody sees it
     this.small = target(0, false);
     this.soft = target(0, false);
     const g = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
