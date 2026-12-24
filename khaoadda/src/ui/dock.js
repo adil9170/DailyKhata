@@ -21,6 +21,8 @@ export function dock({ hours, seek, go }) {
   let held = false;
   let aim = 0; // where the hand has moved the sun
   let last = -1;
+  let dot = -1; // where the small suns in the logos stand
+  let rest = 0; // pictures since the sun last moved
 
   const list = Object.keys(BEATS);
   const toScroll = (p) => { // hours run at their own pace, so invert the curve
@@ -30,7 +32,10 @@ export function dock({ hours, seek, go }) {
   };
 
   const hold = (on) => { held = on; el.classList.toggle('held', on); };
-  range.addEventListener('pointerdown', () => { aim = state.s; hold(true); });
+  // Moving the slider makes the browser lay out the page again. Nobody sees it, so it follows when the sun comes to rest, or a hand comes near.
+  const follow = () => { if (!held && state.p !== undefined) range.value = state.p * 1000; };
+  range.addEventListener('pointerdown', () => { follow(); aim = state.s; hold(true); });
+  range.addEventListener('focus', follow);
   for (const e of ['pointerup', 'pointercancel', 'blur']) range.addEventListener(e, () => hold(false));
   range.addEventListener('input', () => { aim = toScroll(range.value / 1000); seek(aim); });
   // let go of the sun and the day settles on the nearest chapter, never on an empty moment in between
@@ -49,22 +54,21 @@ export function dock({ hours, seek, go }) {
     state.s = s;
     const p = clamp((hour - 6) / 12);
     const key = Math.round(p * 1500);
-    if (key === last) return;
-    last = key;
+    if (key === last) { if (++rest === 6) follow(); return; }
+    last = key; rest = 0; state.p = p;
     const a = (149.25 - p * 118.5) * D;
     const x = 74 + 52 * Math.cos(a); const y = 74.8 - 52 * Math.sin(a);
     sun.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
     for (const b of beads) { const done = p >= b.p - 0.004; if (done !== b.done) { b.done = done; b.n.classList.toggle('done', done); } }
     past.style.strokeDasharray = `${p.toFixed(4)} 2`; // 2: longer than the arc, or a dot would show at its far end
     past.style.strokeOpacity = clamp(p * 13 - 1).toFixed(2); // not before it is clear of the sun, or it hangs there like a drip
-    const b = (from + (to - from) * p) * D;
-    for (const dot of small) { dot.setAttribute('cx', (cx + r * Math.cos(b)).toFixed(1)); dot.setAttribute('cy', (cy - r * Math.sin(b)).toFixed(1)); }
+    const step = Math.round(p * 180); // a quarter of a pixel each
+    if (step !== dot) { dot = step; const b = (from + (to - from) * (step / 180)) * D; for (const n of small) { n.setAttribute('cx', (cx + r * Math.cos(b)).toFixed(1)); n.setAttribute('cy', (cy - r * Math.sin(b)).toFixed(1)); } }
     // the story's own time of day; once the lamps are on it is simply sunset, so that nobody reads an hour there as closing time
     const late = hour > 17.55;
     const text = late ? NAMES.end : clock(Math.round(hour * 12) / 12, { full: true });
     if (time.textContent !== text) { time.textContent = text; range.setAttribute('aria-valuetext', late ? text : `${text}, ${NAMES[chapter(s)]}`); }
     const here = NAMES[chapter(held ? aim : s)]; // the chapter it will settle on when let go
     if (name.textContent !== here) name.textContent = here;
-    if (!held) range.value = p * 1000;
   };
 }
