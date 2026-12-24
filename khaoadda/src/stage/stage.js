@@ -22,6 +22,7 @@ import { WORD, call, early, late, crows, picture, steer, trim, word } from '../w
 
 const UP = new Vector3(0, 0, 1);
 const MELT = 0.05; // half-width of the dissolve at the match cut, in screens
+const DROP = 5.44; // here the puri are let go: most of their plate is in the picture
 
 /** What draws the picture, as far as the browser will say. */
 function chip(gl) {
@@ -143,6 +144,7 @@ export class Stage {
     await this.interest; // the rest of the day is for people who stay
     await near({ meta: nearMeta, ...common }).then((n) => { this.close = n; this.over.add(n.group); });
     await this.bring('p', dish({ id: 'p', x: PLACE.p, ...common }));
+    this.aloft();
     this.limit = 6.78;
     await this.bring('r', dish({ id: 'r', x: PLACE.r, ...common }));
     this.limit = ROOF - 0.04;
@@ -229,7 +231,7 @@ export class Stage {
     this.after = new Track(keys.slice(cut));
     k.turn(slim(aspect, this.seen, room) ? -0.16 : 0);
     if (this.set) this.lay();
-    this.lines(); this.shout(); this.trim = this.page && trim(this.width / this.seen, this.seen, this.page, this.flight.at(BEATS.find)[0]);
+    this.aloft(); this.lines(); this.shout(); this.trim = this.page && trim(this.width / this.seen, this.seen, this.page, this.flight.at(BEATS.find)[0]);
     this.town?.stand(...(this.width >= this.seen ? WORD.wide : WORD.tall)); this.dusk(); this.eye = eye;
   }
 
@@ -527,28 +529,45 @@ export class Stage {
     }
   }
 
+  /** The simulation lets go of the puri in the middle of the picture. Here they come from further up and are already on their way: what is added is used up when they land. */
+  above(fall, j, t) {
+    const { pose: F, frames, objects: n } = fall; const z = (i) => F[(i * n + j) * 7 + 2];
+    const land = ((fall.lands ??= [])[j] ??= (() => { let i = 1; while (i < frames - 2 && z(i + 1) <= z(i)) i++; return (i + clamp((z(i) - z(frames - 1)) / Math.max(1e-4, z(i - 1) - z(i)))) / 60; })());
+    return 7 * Math.max(0, land - t);
+  }
+
+  /** The moment to begin with: the first of them is still just above the picture, however high that is in this window. */
+  aloft() {
+    const { p } = this.sets; if (!p?.fall) return;
+    const { pose: F, objects: n } = p.fall; const at = p.group.position; const v = new Vector3(); const o = {}; this.pose(DROP, true, 0);
+    let edge = 1; while (edge < 12 && this.project(v.set(at.x + F[0], at.y + F[1], at.z + edge), o).y > 0) edge += 0.1;
+    let t = 0.24; while (t > -0.8 && F[Math.round(Math.max(t, 0) * 60) * n * 7 + 2] + this.above(p.fall, 0, t) < edge + 0.6) t -= 0.004;
+    if (this.drop === (p.fall.from ?? 0)) this.drop = t; p.fall.from = t; this.dropped = null;
+    this.pose(this.cam ?? 0, (this.cam ?? 0) >= CUT);
+  }
+
   /** Five puri, dropped by a rigid-body simulation. Scroll back and they lift off again. */
   puri(s, dt) {
     const p = this.sets.p;
     if (!p?.fall) return;
     const { pose: F, frames, objects: n } = p.fall;
-    const T = (frames - 1) / 60;
-    const play = s > 5.44; // once most of the plate is in the picture
+    const T = (frames - 1) / 60; const from = p.fall.from ?? 0;
+    const play = s > DROP;
     // the fall itself is a quarter of a second: show it the way a food film would, slowed down
-    const pace = play ? mix(0.34, 1.0, smooth(0.5, 0.95, this.drop)) : -mix(0.5, 2.2, smooth(0.3, 0.7, this.drop));
-    this.drop = this.still ? (play ? T : 0) : clamp(this.drop + dt * pace, 0, T);
+    const pace = play ? mix(0.28, 1.0, smooth(0.5, 0.95, this.drop)) : -mix(0.5, 2.2, smooth(0.3, 0.7, this.drop));
+    this.drop = this.still ? (play ? T : from) : clamp(this.drop + dt * pace, from, T);
     if (s > 6.7) this.drop = T;
     if (this.drop === this.dropped) return;
     this.dropped = this.drop;
-    const f = this.drop * 60; const i = Math.min(Math.floor(f), frames - 2); const t = f - i;
+    const f = Math.max(this.drop, 0) * 60; const i = Math.min(Math.floor(f), frames - 2); const t = f - i;
     const q0 = (this.q0 ??= new Quaternion()); const q1 = (this.q1 ??= new Quaternion()); const m = (this.m4 ??= new Matrix4());
     let far = 0;
     p.breads.forEach((mesh, j) => {
       const a = (i * n + j) * 7; const b = a + n * 7;
-      mesh.position.set(mix(F[a], F[b], t), mix(F[a + 1], F[b + 1], t), mix(F[a + 2], F[b + 2], t));
+      mesh.position.set(mix(F[a], F[b], t), mix(F[a + 1], F[b + 1], t), mix(F[a + 2], F[b + 2], t) + this.above(p.fall, j, this.drop));
       q0.set(F[a + 4], F[a + 5], F[a + 6], F[a + 3]); q1.set(F[b + 4], F[b + 5], F[b + 6], F[b + 3]);
       mesh.quaternion.slerpQuaternions(q0, q1, t);
-      mesh.visible = this.drop > 0.001;
+      mesh.visible = this.drop > from + 0.001;
       mesh.material.uniforms.uRot.value.setFromMatrix4(m.makeRotationFromQuaternion(mesh.quaternion));
       p.uBall.value[j].copy(mesh.position).add(p.group.position);
       far = Math.max(far, mesh.position.distanceTo(mesh.userData.rest.at));

@@ -290,10 +290,11 @@ html:not(.live) .clock { display: none; }
 .live main { position: fixed; inset: 0; z-index: 5; height: 100svh; pointer-events: none; }
 .live .beat { position: absolute; inset: 0; background: none; } .live .shot { display: contents; }
 .live .joke { top: 54%; } .live .joke > span { position: absolute; left: 0; top: -.95em; } .live .joke .ln { display: block; }
-.live [data-say]:not(.on) { visibility: hidden; }
+.live main [data-say]:not(.on) { opacity: 0; } /* out of sight, but still there for screen readers and the keyboard */
+.live main ~ [data-say]:not(.on) { visibility: hidden; }
 .live [data-say].on :is(a, button) { pointer-events: auto; }
 .live .track { display: block; }
-.live :is(.ln > span, .copy > *, .facts > *, [data-say]) { will-change: transform, opacity; }
+.live [data-say].on, .live [data-say].on :is(.ln > span, .copy > *, .facts > *) { will-change: transform, opacity; }
 /* the name stands in the scene, as tall as the food; the page keeps it for those who listen */
 .live main ~ .credit { position: fixed; right: var(--pad); bottom: calc(var(--dock-gap) + 12px); z-index: 6; }
 .credit a { text-underline-offset: .2em; text-decoration-color: rgb(255 240 214 / .5); }
@@ -328,7 +329,7 @@ html:not(.live) .clock { display: none; }
   .reveal .story, .dish .story { max-width: 22em; text-wrap: balance; }
   /* here the letters in the scene are the Hindi ones, and the name in the page says the rest. "Chole" stays, the second word changes */
   .dish h2 { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } .dish h2 .two { display: inline-block; vertical-align: top; }
-  .live .dish .one { visibility: hidden; }
+  .live .dish .one { opacity: 0; }
   .dish h2, .chole { color: var(--brick); } #rice h2 { color: var(--cream); }
   :is(.bowl .first, .chole) { top: var(--words); } .shot:not(.bowl) > .first { display: none; }
   .deck { margin-top: .5em; font-size: calc(var(--tale) * 1.04); color: inherit; } .dish .deck [lang] { display: none; }

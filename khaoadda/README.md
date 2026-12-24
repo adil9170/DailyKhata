@@ -57,6 +57,8 @@ uses `wrangler.toml`; add khaoadda.com to the worker afterwards. `public/_header
   photographs of the same scenes. A device that cannot keep up even at its lowest sharpness gets them too,
   at the chapter it was in. `?still` always shows the photographs, `?live` always the 3D.
   A folded phone narrower than 320 px gets the 320 px layout, scaled to fit.
+  Screen readers and the keyboard get the whole text in order, also of chapters that are not on screen;
+  tabbing to a link in a later chapter takes you there.
 - **A weak signal is normal next to a railway line.** The first scene is all that loads before anything
   shows; the rest follows once the visitor scrolls, or stays. A scene that is still on its way is
   represented by its photograph, and downloads that break off are asked for again.

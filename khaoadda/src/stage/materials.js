@@ -90,7 +90,7 @@ export function materials(world, small) {
           // on its way down it carries no shadows from where it is going to lie: sun, sky, and light thrown back by the counter
           vec3 sun = uSunC * .3183; float up = N.z * .5 + .5, side = max((dot(N, uSun) + .35) / 1.35, 0.);
           vec3 free = sun * side * mix(side, 1., .35) + max(uTableL - sun * uSun.z, uTableL * .25) * up * up * (3. - 2. * up)
-            + uTableL * vec3(.40, .32, .22) * (1. - up) * smoothstep(.02, .70, vWP.z);
+            + uTableL * vec3(.64, .49, .31) * (1. - up) * smoothstep(.02, .70, vWP.z);
           L = mix(L, free, uAir);
         }
         float fine = crust(tAlb, vUv); alb *= 1. + fine * vec3(.20, .34, .42);
