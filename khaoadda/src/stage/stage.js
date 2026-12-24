@@ -450,7 +450,8 @@ export class Stage {
     sets.r?.detail?.(s > 7.28 && s < 8.3);
     this.shadows(s, h, s >= CUT);
     this.opening(s);
-    if (this.dough) { if (s < 2.72) this.dough.update(smooth(1.54, 1.98, s), smooth(1.46, 1.60, s), world.uSun.value); else this.dough.group.visible = false; }
+    // on a tall screen the word is still in the picture when the bread fills it: it falls back into the dark, out of focus, and dissolves with the kitchen
+    if (this.dough) { if (show.k) this.dough.update(smooth(1.54, 1.98, s), smooth(1.46, 1.60, s), smooth(2.36, 2.74, s), world.uSun.value); else this.dough.group.visible = false; }
     this.puri(s, dt);
     this.air(s);
     this.aim(s, dt);
@@ -718,10 +719,10 @@ export class Stage {
     const melting = melt > 0.001 && melt < 0.999;
     if (melting) {
       // both sides of the cut, same framing, both out of focus, one laid over the other
-      const f = this.fader(); const s = this.cam; const h = this.hours.at(s)[0];
-      sets.k.group.visible = this.kitchen.visible = false; sets.b.group.visible = this.set.group.visible = this.counter.visible = true; this.shadows(s, h, true); this.pose(Math.max(s, CUT), true); this.sky.update(camera);
+      const f = this.fader(); const s = this.cam; const h = this.hours.at(s)[0]; const word = this.dough?.group ?? {};
+      sets.k.group.visible = this.kitchen.visible = word.visible = false; sets.b.group.visible = this.set.group.visible = this.counter.visible = true; this.shadows(s, h, true); this.pose(Math.max(s, CUT), true); this.sky.update(camera);
       renderer.setRenderTarget(f.target); renderer.render(scene, camera);
-      sets.k.group.visible = this.kitchen.visible = true; sets.b.group.visible = this.set.group.visible = this.counter.visible = false; this.shadows(s, h, false); this.pose(Math.min(s, CUT), false);
+      sets.k.group.visible = this.kitchen.visible = word.visible = true; sets.b.group.visible = this.set.group.visible = this.counter.visible = false; this.shadows(s, h, false); this.pose(Math.min(s, CUT), false);
       f.k.value = melt;
       f.mesh.visible = true;
     } else if (this.fade) this.fade.mesh.visible = false;

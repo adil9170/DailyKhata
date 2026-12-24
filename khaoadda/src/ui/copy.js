@@ -1,6 +1,6 @@
 // Words move with the camera: both are functions of the same scroll position. Each group of words comes line by line from
 // behind an edge, and while it is there it travels a little, as something does that stands closer to the lens than the food.
-import { COPY } from '../stage/timeline.js';
+import { COPY, TIGHT } from '../stage/timeline.js';
 import { clamp } from '../stage/track.js';
 
 const outCubic = (t) => 1 - (1 - t) ** 3;
@@ -25,12 +25,13 @@ export function words(unit) {
   /** Finds the lines anew: after a change of width, of typeface, or of what the page says. */
   const measure = () => {
     for (const p of document.querySelectorAll('[data-say] .story, .story[data-say]')) lay(p);
+    const tall = matchMedia('(max-aspect-ratio: 1/1)').matches; const tight = tall || matchMedia('(max-height: 480px)').matches;
     blocks = [...document.querySelectorAll('[data-say]')].map((el) => {
       const items = [...el.children].flatMap((n) => {
         const own = n.matches('.ln') ? [n] : [...n.querySelectorAll('.ln')];
         return own.length ? own.map((l) => ({ n: l.firstElementChild, masked: true, twin: l.matches('.twin'), head: n.matches('h1, h2') || !!el.closest('h2') })) : [{ n, masked: false }];
       });
-      const key = el.dataset.say; const range = COPY[key]; const flat = !(key in DEPTH) || matchMedia('(max-aspect-ratio: 1/1)').matches;
+      const key = el.dataset.say; const range = (tight && TIGHT[key]) || COPY[key]; const flat = !(key in DEPTH) || tall;
       return { el, beat: el.closest('[data-beat]'), key, range, items, depth: flat ? 0 : DEPTH[key], rest: (range[1] + range[2]) / 2, on: null };
     });
   };

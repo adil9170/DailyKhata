@@ -68,19 +68,31 @@ export function traffic({ part, way, routes, make, add, small, sun }) {
   // and those that stand in the yards
   PARKED.forEach(([k, x, y, az], i) => { if (small && i % 2) return; put(KINDS[k], { at: [x, y, 0.18, (az * Math.PI) / 180], v: 0, tint: k < 2 ? coat(wait) : [0.92, 0.92, 0.92] }); });
 
-  // Close by, a car has mirrors and a driver's window; from three streets away it is a bonnet, a roof and a glint.
-  const RUN = { taxi: ['#17171a', '#e0a412'], white: ['#dcd8cf', '#dcd8cf'], silver: ['#a9adb0', '#a9adb0'], red: ['#b3261c', '#b3261c'], van: ['#e6e2d8', '#e6e2d8'], bus: ['#c62a20', '#c62a20'], bike: ['#1c1c20', '#3a2a22'], coach: ['#ddd8c8', '#8f8f8a'], cab: ['#e8b21a', '#8f8f8a'], pod: ['#dfe3e4', '#cfd4d6'], nose: ['#e0629a', '#cfd4d6'] };
-  const block = (kind) => { // two boxes with the outline of the real thing
-    const src = part[kind].attrs.position.array; const lo = [1e9, 1e9, 1e9]; const hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < src.length; i++) { lo[i % 3] = Math.min(lo[i % 3], src[i]); hi[i % 3] = Math.max(hi[i % 3], src[i]); }
-    const g = new InstancedBufferGeometry(); const p = []; const n = []; const c = []; const idx = []; const tone = RUN[kind].map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16))); const H = hi[2] - lo[2]; const long = kind === 'coach' || kind === 'cab' || kind === 'pod' || kind === 'nose' || kind === 'bus';
-    const box = (x0, x1, w, z0, z1, side, top, inset = 0) => {
-      const q = [[x0, -w, z0], [x1, -w, z0], [x1, w, z0], [x0, w, z0], [x0 + inset, -w + inset * 0.3, z1], [x1 - inset, -w + inset * 0.3, z1], [x1 - inset, w - inset * 0.3, z1], [x0 + inset, w - inset * 0.3, z1]];
-      for (const [f, N, col, m] of [[[4, 5, 6, 7], [0, 0, 1], top, 2], [[0, 1, 5, 4], [0, -1, 0], side, side[3] ?? 2], [[1, 2, 6, 5], [1, 0, 0], side, side[3] ?? 2], [[2, 3, 7, 6], [0, 1, 0], side, side[3] ?? 2], [[3, 0, 4, 7], [-1, 0, 0], side, side[3] ?? 2]]) { const o = p.length / 3; for (const k of f) { p.push(...q[k]); n.push(...N.map((t) => t * 127), 110); c.push(col[0], col[1], col[2], Math.round((m * 255) / 16)); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  // Close by, a car has mirrors and a driver's window; from three streets away it is a bonnet, a roof and a glint. A few boxes will do, in the colours
+  // of the real thing as they run together at that distance: from above, from the front, from the side, every storey of it for itself.
+  const block = (kind) => {
+    const { attrs, index } = part[kind]; const src = attrs.position.array; const ink = attrs.color.array; const lo = [1e9, 1e9, 1e9]; const hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < src.length; i++) { lo[i % 3] = Math.min(lo[i % 3], src[i]); hi[i % 3] = Math.max(hi[i % 3], src[i]); }
+    const H = hi[2] - lo[2]; const L = hi[0] - lo[0]; const w = (hi[1] - lo[1]) / 2; const long = !['taxi', 'white', 'silver', 'red', 'van', 'bike'].includes(kind); const faces = [];
+    for (let t = 0; t < index.length; t += 3) {
+      const [i, j, k] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3]; const [ax, ay, az, bx, by, bz] = [src[j] - src[i], src[j + 1] - src[i + 1], src[j + 2] - src[i + 2], src[k] - src[i], src[k + 1] - src[i + 1], src[k + 2] - src[i + 2]];
+      const n = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]; const l = Math.hypot(...n); if (l) faces.push({ n, l, z: (src[i + 2] + src[j + 2] + src[k + 2]) / 3, c: (i / 3) * 4 });
+    }
+    // What one side of one storey looks like: the colour that covers most of it, so that a taxi keeps its black bonnet and every car its dark glass.
+    // Only on trains and buses the many small windows run together with the paint.
+    const tone = (N, z0, z1) => {
+      const coats = {}; const sum = [0, 0, 0]; let all = 0;
+      for (const { n, l, z, c } of faces) { const seen = n[0] * N[0] + n[1] * N[1] + n[2] * N[2]; if (seen < l * 0.45 || z < z0 || z > z1) continue; const coat = ink.subarray(c, c + 4).join(); coats[coat] = (coats[coat] ?? 0) + seen; all += seen; for (let q = 0; q < 3; q++) sum[q] += (ink[c + q] / 255) ** 2.2 * seen; }
+      if (!all) return null; const most = Object.keys(coats).reduce((p, q) => (coats[q] > coats[p] ? q : p)).split(',').map(Number); return long ? [...sum.map((q) => Math.round((q / all) ** (1 / 2.2) * 255)), most[3]] : most;
     };
-    const w = (hi[1] - lo[1]) / 2; const glass = [26, 34, 38, 1]; g.userData.half = [(hi[0] - lo[0]) / 2 - 0.14, kind === 'bike' ? 0.16 : w - 0.1];
-    if (long) { const z = lo[2] + H * 0.08; box(lo[0], hi[0], w, z, lo[2] + H * 0.47, tone[0], tone[0]); box(lo[0] + 0.05, hi[0] - 0.05, w - 0.03, lo[2] + H * 0.47, lo[2] + H * 0.74, glass, tone[0]); box(lo[0], hi[0], w, lo[2] + H * 0.74, hi[2], tone[0], tone[1], 0.18); }
-    else if (kind === 'bike') { box(lo[0], hi[0], 0.13, 0.05, 0.82, tone[0], tone[0]); box(-0.45, 0.15, 0.22, 0.8, 1.55, [120, 96, 84], [30, 24, 22], 0.1); }
-    else { box(lo[0], hi[0], w, lo[2] + H * 0.13, lo[2] + H * 0.6, tone[0], tone[0]); const L = hi[0] - lo[0]; const full = kind === 'van'; box(lo[0] + L * (full ? 0.02 : 0.1), hi[0] - L * (full ? 0.08 : 0.24), w - 0.06, lo[2] + H * 0.6, hi[2], glass, tone[1], full ? 0.16 : 0.34); }
+    const g = new InstancedBufferGeometry(); const p = []; const n = []; const c = []; const idx = []; const SIDES = [[[4, 5, 6, 7], [0, 0, 1]], [[0, 1, 5, 4], [0, -1, 0]], [[1, 2, 6, 5], [1, 0, 0]], [[2, 3, 7, 6], [0, 1, 0]], [[3, 0, 4, 7], [-1, 0, 0]]];
+    const box = (x0, x1, w, z0, z1, inset = 0) => {
+      const q = [[x0, -w, z0], [x1, -w, z0], [x1, w, z0], [x0, w, z0], [x0 + inset, -w + inset * 0.3, z1], [x1 - inset, -w + inset * 0.3, z1], [x1 - inset, w - inset * 0.3, z1], [x0 + inset, w - inset * 0.3, z1]];
+      for (const [f, N] of SIDES) { const o = p.length / 3; const col = (N[2] ? tone(N, z1 - H * (long ? 0.4 : 0.2), z1 + 0.05) : tone(N, z0 - 0.05, z1 + 0.05)) || tone([0, 1, 0], z0, z1) || [90, 90, 90, 0]; for (const k of f) { p.push(...q[k]); n.push(...N.map((t) => t * 127), 110); c.push(...col); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+    };
+    g.userData.half = [L / 2 - 0.14, kind === 'bike' ? 0.16 : w - 0.1]; const z = (k) => lo[2] + H * k;
+    if (long) { box(lo[0], hi[0], w, z(0.08), z(0.47)); box(lo[0] + 0.05, hi[0] - 0.05, w - 0.03, z(0.47), z(0.74)); box(lo[0], hi[0], w, z(0.74), hi[2], 0.18); }
+    else if (kind === 'bike') { box(lo[0], hi[0], 0.13, 0.05, 0.82); box(-0.45, 0.15, 0.22, 0.8, 1.55, 0.1); }
+    else { const full = kind === 'van'; box(lo[0], hi[0], w, z(0.13), z(0.6)); box(lo[0] + L * (full ? 0.02 : 0.1), hi[0] - L * (full ? 0.08 : 0.24), w - 0.06, z(0.6), hi[2], full ? 0.16 : 0.34); }
     g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new BufferAttribute(new Int8Array(n), 4, true)); g.setAttribute('color', new BufferAttribute(new Uint8Array(c), 4, true)); g.setIndex(idx); return g;
   };
   const live = []; const a = [0, 0, 0]; const b = [0, 0, 0];

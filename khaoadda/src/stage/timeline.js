@@ -59,6 +59,8 @@ export const COPY = {
   end: [15.84, 16.14, 99, 100],
   credit: [9.8, 10.0, 15.3, 15.56],
 };
+/** On a phone, upright or on its side, some leave earlier: before the golden oil slides under orange words, and before the address needs the room where the small print stands. */
+export const TIGHT = { reveal: [1.62, 1.88, 2.16, 2.40], credit: [9.8, 10.0, 14.1, 14.34] };
 
 /** Hour of the day at each point of the scroll. */
 export const HOURS = [

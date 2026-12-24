@@ -149,7 +149,7 @@ const body = `
 </main>
 
 <p class="chole" aria-hidden="true" data-say="chole"><span class="ln"><span>${esc(menu[0].en.split(' ')[0])}</span></span></p>
-<p class="credit" data-say="credit">${credit}</p>
+<p class="credit" data-say="credit"><span>${credit}</span></p>
 <p class="hint" data-hint aria-hidden="true"><svg viewBox="0 0 30 12"><path d="M6 1 1 6l5 5M24 1l5 5-5 5M1.500 6h27" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Drag to <span class="long">look around</span><span class="short">turn</span></span></p>
 
 <nav class="dock" aria-label="Quick links">

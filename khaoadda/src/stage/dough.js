@@ -7,7 +7,7 @@ import { PREMULTIPLIED } from './materials.js';
 export async function dough({ tex, mats, shared, small }) {
   const [head, crust, shade] = await Promise.all([pack('h', small), shared.bread('bhatura9'), tex.get('h_shade', { srgb: false, half: true, mips: false })]);
   const group = new Group(); const [, adv, x0, y0, , x1, y1] = head.words.phool;
-  const uRise = { value: 0 }; const uLight = { value: 0 }; const uLay = { value: new Matrix3() }; const uTall = { value: 1 };
+  const uRise = { value: 0 }; const uLight = { value: 0 }; const uGone = { value: 0 }; const uLay = { value: new Matrix3() }; const uTall = { value: 1 };
   const LAY = /* glsl */ `
     uniform float uRise, uTall; uniform mat3 uLay;
     vec2 lay(vec2 p) { vec3 q = uLay * vec3(p, 1.); return q.xy / q.z; }                       // from the line of type to the counter
@@ -26,7 +26,7 @@ export async function dough({ tex, mats, shared, small }) {
       vN = normalize(cross(vec3(a, g.x * h), vec3(b, g.y * h)));
       gl_Position = projectionMatrix * viewMatrix * vec4(vWP, 1.);
     }`, /* glsl */ `
-    in vec2 vQ; in float vS, vE; in vec3 vA, vB; uniform sampler2D tAlb, tNrm; uniform float uLight;
+    in vec2 vQ; in float vS, vE; in vec3 vA, vB; uniform sampler2D tAlb, tNrm; uniform float uLight, uGone;
     void main() {
       // a piece of the top of the loaf, folded so that it never ends. From its relief only the blisters: the roundness is the letters' own
       vec2 g = mat2(.83, .56, -.56, .83) * vQ * .42 + vec2(.13, .31), f = abs(fract(g) * 2. - 1.), k = sign(fract(g) - .5), uv = .5 + (f - .5) * .46;
@@ -39,8 +39,8 @@ export async function dough({ tex, mats, shared, small }) {
       vec3 sun = uSunC * .3183, L = sun * side * side * .75 + max(uTableL - sun * uSun.z, uTableL * .22) * up * up * .55 + mix(sun, vec3(lum(sun)) * vec3(1.12, .98, .80), .55) * key * 1.0;
       L *= mix(vec3(.46, .36, .28), vec3(1.), smoothstep(.02, .62, N0.z)) * mix(vec3(.40, .29, .21), vec3(1.), smoothstep(.0, .22, vE));   // little light reaches the folds, and it is warm
       float brown = 1. - smoothstep(.10, .62, alb.g), rough = mix(.44, .29, brown), nv = max(dot(N, V), 0.), F = fresnel(nv, .04, rough);
-      O = vec4(encode((alb * L * (1. - F) + F * env(reflect(-V, N), rough) * .6) * uLight), mix(.5, lens(), .2));   // it is there to be read: no haze, hardly any blur
-    }`, { uRise, uLight, uLay, uTall, tAlb: { value: crust.alb }, tNrm: { value: crust.nrm } }));
+      O = vec4(encode((alb * L * (1. - F) + F * env(reflect(-V, N), rough) * .6) * uLight), mix(.5, lens(), mix(.2, 1., uGone)));   // it is there to be read: no haze, hardly any blur, until the lens goes for the bread
+    }`, { uRise, uLight, uGone, uLay, uTall, tAlb: { value: crust.alb }, tNrm: { value: crust.nrm } }));
   const [sx, sy, ex, ey] = head.shade; const uFall = { value: new Vector2() };
   const shadow = new Mesh(new PlaneGeometry(1, 1, 12, 6).translate(0.5, 0.5, 0), mats.make(/* glsl */ `
     ${LAY} uniform vec2 uFall; out vec2 vQ;
@@ -64,9 +64,9 @@ export async function dough({ tex, mats, shared, small }) {
       const at = (x, y) => { const q = uLay.value.elements; const w = q[2] * x + q[5] * y + q[8]; return [(q[0] * x + q[3] * y + q[6]) / w, (q[1] * x + q[4] * y + q[7]) / w]; };
       const a = at(0, 0.35); const b = at(adv, 0.35); uTall.value = (Math.hypot(a[0] - b[0], a[1] - b[1]) / adv) * 0.76;
     },
-    /** rise: 0 flat, 1 puffed. light: 0 still in the dark. */
-    update(rise, light, sun) {
-      uRise.value = rise; uLight.value = light; group.visible = light > 0.004;
+    /** rise: 0 flat, 1 puffed. light: 0 still in the dark. gone: 1 when the lens has gone past it, for the bread. */
+    update(rise, light, gone, sun) {
+      uRise.value = rise; uLight.value = light * (1 - 0.7 * gone); uGone.value = gone; group.visible = light > 0.004;
       const flat = Math.max(1e-3, Math.hypot(sun.x, sun.y)); const f = (Math.min(1.4, flat / Math.max(sun.z, 0.15)) / flat) * 0.06 * uTall.value * (0.25 + rise);
       uFall.value.set(-sun.x * f, -sun.y * f);
     },
