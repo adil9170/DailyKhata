@@ -142,8 +142,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .link { padding: .7em 0 .6em; text-underline-offset: .22em; text-decoration-thickness: .09em; }
 
 /* the last light */
-.end { color: var(--cream); }
-.end .copy { left: 0 !important; right: 0; top: 13.5svh; text-align: center; }
+.end { color: var(--cream); } .end .still img { object-position: 50% 0; } /* the lit sign hangs right under the words, and those hang from the top */
+.end .copy { inset-inline: 0 !important; top: 13.5svh; text-align: center; }
 .bye { white-space: nowrap; }
 .bye .ln { display: inline-block; vertical-align: top; }
 .end .lead { margin-top: .5em; }
@@ -315,7 +315,8 @@ html:not(.live) .clock { display: none; }
     --words: calc(100svh - var(--dock-gap) - 88px - var(--big) - var(--tale) * 7.6 - 12px);
   }
   .shot { min-height: 560px; }
-  .shot > :not(.still) { right: var(--pad); }
+  .dish .still img { object-position: 50% 100%; } /* the plate stands right above the words, and those stand on the dock */
+  .shot > :not(.still) { right: var(--pad); } .hero > .copy { right: 0; } /* what is centred is centred on the screen */
   .hero h1 { inset: clamp(96px, 17svh, 220px) 0 auto; }
   .hero h1 .ln { display: table; margin-inline: auto; }
   .hero :is(.lead, .fact) { left: var(--pad); right: var(--pad); max-width: none; text-align: center; }

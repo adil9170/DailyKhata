@@ -45,7 +45,7 @@ const settle = (page, s, letters) => page.evaluate(async ([at, title]) => {
 }, [s, letters]);
 
 // name, width, height, sharpness. Each at the narrow end of what it serves, see SHAPES in src/page.js
-const SHAPES = [['wide', 1680, 1000, 1.5], ['laptop', 1536, 768, 1.6], ['mid', 1440, 960, 1.5], ['square', 1060, 816, 1.6], ['tablet', 760, 1100, 1.6], ['short', 374, 664, 2.6], ['tall', 390, 812, 2.6], ['low', 760, 380, 2.4]];
+const SHAPES = [['wide', 1680, 1000, 1.5], ['laptop', 1536, 768, 1.6], ['mid', 1440, 960, 1.5], ['square', 1060, 816, 1.6], ['box', 1010, 1000, 1.5], ['pad', 820, 1110, 1.5], ['tablet', 740, 1090, 1.6], ['stub', 366, 560, 2.6], ['short', 374, 664, 2.6], ['tall', 390, 812, 2.6], ['low', 760, 380, 2.4]];
 const shapes = process.env.SHAPES?.split(',');
 const names = Object.keys(SHOTS).filter((n) => !only.length || only.includes(n));
 for (const [shape, w, h, sharp] of SHAPES) {

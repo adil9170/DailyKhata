@@ -134,9 +134,9 @@ export function shots({ macro }) {
   });
 }
 
-/** The plates as the camera has to deal with them: middle, height of the rim, radius. `food`: how high it stands on them, from the front rim up. `name`: how tall the word behind them is, in lines. */
+/** The plates as the camera has to deal with them: middle, height of the rim's lower edge, radius. `food`: how high it stands on them, from the front rim up. `name`: how tall the word behind them is, in lines. */
 export const ROUND = {
-  b: { at: [PLACE.b, 0, 0.12, 1.504], food: 1.56, name: 0.548 }, p: { at: [PLACE.p, 0, 0.12, 1.504], food: 1.44, name: 0.68 }, r: { at: [PLACE.r, 0, 0.13, 1.4], food: 0, name: 0.272 },
+  b: { at: [PLACE.b, 0, 0.07, 1.504], food: 1.56, name: 0.548 }, p: { at: [PLACE.p, 0, 0.07, 1.504], food: 1.44, name: 0.68 }, r: { at: [PLACE.r, 0, 0.13, 1.4], food: 0, name: 0.272 },
 };
 /** The lowest, the highest and the leftmost point of such a disc in the picture, as tangents from the line of sight. */
 export function brim([cx, cy, cz, r], at, az, el, dist) {
@@ -190,7 +190,7 @@ export function frame(key, aspect, height, seen = 1, room = null) {
     tan = Math.max(tan, ((hi - lo) * half) / (b - a + (cut ? 10 : 0))); pin((lo + hi) / 2, (a + b) / 2);
   } else if (held) {
     // the less there is between header and words, the lower the lens: the name behind the food then reaches less far down, and more of it is seen
-    const { at, food, name } = ROUND[held]; const t = clamp((1.18 - (room.words - room.head) / (aspect * height)) / 0.40); const gap = f.gap * mix(1, 0.6, t);
+    const { at, food, name } = ROUND[held]; const t = clamp((1.18 - (room.words - room.head) / (aspect * height)) / 0.40); const gap = f.gap * mix(1, 0.7, t) * Math.max(1, (aspect * height) / 480);
     if (food && !f.near) el -= 3 * t * D;
     const [lo, hi] = brim(at, key.at, az, el, key.dist); const floor = room.words - gap;
     if (!f.near) tan = Math.max(tan, ((food ? food / key.dist : hi - lo) * half) / (floor - room.head - (1 - hidden(room, aspect * height, !food)) * name * line));
