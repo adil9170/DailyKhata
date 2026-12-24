@@ -98,6 +98,8 @@ export function raise(head, small) {
   const near = new Shell(180000); const far = new Shell(small ? 160000 : 420000);
   const tanks = []; // black plastic water tanks: x, y, z, size
   const BASE = 0.17;
+  /** Where two outlines of the map overlap, two roofs of the same number of storeys would lie in one plane and flicker. So no house is exactly as high as the next, except round the shop, where the evening picture knows them all. */
+  const own = (i, span) => ((i * 0.569840291) % 1) * span; const taller = (i, [x, y]) => (Math.hypot(x, y) > 150 ? own(i, 0.24) : 0);
 
   // ---------------------------------------------------------------- one house
   function walls(S, q, sky, h, lv, seed, kind, z0, close) {
@@ -114,7 +116,7 @@ export function raise(head, small) {
       if (close && lv > 1 && L > 3) { // a thin slab over every storey: it breaks the outline and throws a line of shade
         const id2 = [0, 0, seed, KIND.plain]; const o = 0.34;
         for (let f = 1; f <= lv; f++) {
-          const z = z0 + f * FLOOR - 0.12; const x0 = a[0] + nx * o; const y0 = a[1] + ny * o; const x1 = b[0] + nx * o; const y1 = b[1] + ny * o; const s = Math.min(1, s0 + (f / lv) * (1 - s0));
+          const z = z0 + f * FLOOR - 0.12 + (seed % 7) * 0.006; const x0 = a[0] + nx * o; const y0 = a[1] + ny * o; const x1 = b[0] + nx * o; const y1 = b[1] + ny * o; const s = Math.min(1, s0 + (f / lv) * (1 - s0));
           S.wall(x0, y0, x1, y1, z, z, z + 0.14, z + 0.14, nx, ny, [s, s, s, s], [0, 0, 0, 0], id2);
           S.sheet([[a[0], a[1], z + 0.14], [x0, y0, z + 0.14], [x1, y1, z + 0.14], [b[0], b[1], z + 0.14]], [0, 0, 1], s, id2);
         }
@@ -174,7 +176,7 @@ export function raise(head, small) {
     const close = !!(flag & 4) && seen(...q[0], 420); const mid = !!(flag & 8) && seen(...q[0], 750); const works = flag & 1; const r = dice(i * 131 + seed + 1); const S = flag & 4 ? near : far;
     let area = 0; let long = 0; let turn = 0;
     for (let k = 0; k < n; k++) { const a = q[k]; const b = q[(k + 1) % n]; area += (a[0] * b[1] - b[0] * a[1]) / 2; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > long) { long = L; turn = Math.atan2(b[1] - a[1], b[0] - a[0]); } }
-    const kind = works ? KIND.works : flag & 2 ? KIND.colony : KIND.block; const h = lv * FLOOR + (close ? 1.05 : 0.5);
+    const kind = works ? KIND.works : flag & 2 ? KIND.colony : KIND.block; const h = lv * FLOOR + (close ? 1.05 : 0.5) + taller(i, q[0]);
     if (works && n === 4) { gable(S, q, sky, Math.max(6.5, lv * FLOOR), seed, close); continue; }
     if (lv > 19) { tower(S, q, sky, h, lv, seed, kind); continue; }
     walls(S, q, sky, h, lv, seed, kind, BASE, close);
@@ -235,7 +237,7 @@ export function raise(head, small) {
       const o = q.map(([a, b], k) => [x + (a - x) * (1 + 0.5 / l), y + (b - y) * (1 + 0.5 / w), z[k] + 0.06]); const k = tilt / w;
       S.sheet(o, [s * k, -c * k, 1], 1, [0, 0, seed, KIND.tin]);
     } else {
-      const works = flag & 2; const h = lv * FLOOR + 0.5;
+      const works = flag & 2; const h = lv * FLOOR + 0.5 + taller(i + 0.5, q[0]);
       if (works) { gable(S, q, sky, Math.max(6, lv * FLOOR * 0.7), seed, false); continue; }
       const close = !!(flag & 4) && seen(x, y, 420); walls(S, q, sky, h, lv, seed, KIND.block, BASE, false); const z = top(S, q, BASE + h, seed, close, l * w, r, t);
       if (flag & 8 && seen(x, y, 750)) clutter(S, q, z, seed, l * w, lv, r, t, close);
@@ -253,18 +255,20 @@ export function raise(head, small) {
 
   // ---------------------------------------------------------------- tracks as ribbons, with their length in metres
   const R = list.rail.attrs.xy.array; const tp = []; const tu = []; const ti = []; let at = 0;
-  for (const m of head.rails) {
-    let s = 0; const base = tp.length / 3;
+  for (const [t, m] of head.rails.entries()) {
+    let s = 0; const base = tp.length / 3; const z = 0.12 + own(t, 0.05); // at the switches one ribbon lies over the other
     for (let k = 0; k < m; k++) {
       const g = (j) => { const c = at + Math.min(m - 1, Math.max(0, j)); return [R[c * 2], R[c * 2 + 1]]; };
       const [x, y] = g(k); const a = g(k - 1); const b = g(k + 1); const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; const nx = (-(b[1] - a[1]) / l) * 1.45; const ny = ((b[0] - a[0]) / l) * 1.45;
       if (k) s += Math.hypot(x - g(k - 1)[0], y - g(k - 1)[1]);
-      tp.push(x - nx, y - ny, 0.12, x + nx, y + ny, 0.12); tu.push(-1, s, 1, s);
+      tp.push(x - nx, y - ny, z, x + nx, y + ny, z); tu.push(-1, s, 1, s);
       if (k) { const v = base + k * 2; ti.push(v - 2, v, v + 1, v - 2, v + 1, v - 1); }
     }
     at += m;
   }
 
+  // the platforms stand there already, with edge and yellow line (blender/landmark.py): a second floor in the same plane would flicker
+  const { id } = list.ground.attrs; list.ground.index = list.ground.index.filter((_, i, all) => id.array[all[i - (i % 3)] * id.size] !== 10);
   const keep = { ground: list.ground, near: near.done('near'), far: far.done('far') };
   keep.rail = { name: 'rail', kind: 'mesh', attrs: { position: { array: new Float32Array(tp), size: 3 }, uv: { array: new Float32Array(tu), size: 2 } }, index: new Uint32Array(ti) };
   keep.tree = { name: 'tree', kind: 'list', count: n, attrs: { at: { array: tree, size: 4 }, look: { array: look, size: 4, norm: true }, dist: { array: dist, size: 1 } } };

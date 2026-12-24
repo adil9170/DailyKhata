@@ -176,7 +176,7 @@ export async function wadala({ renderer, tex, small }) {
 
   // ---------------------------------------------------------------- the shop, and everything that drives past it
   const adda = shop({ part: part.shop, make, dark, shell, add, sign, badge, small }); adda.uShade.value = new Vector3(1, 1, 1);
-  const cars_ = traffic({ part, way: part.route.attrs.at, routes: head.routes, make, add, small });
+  const cars_ = traffic({ part, way: part.route.attrs.at, routes: head.routes, make, add, small, sun: air.uSunDir.value });
 
   const eye = new OrthographicCamera();
   function shadowMap(w, h) { const t = new WebGLRenderTarget(w, h, { depthTexture: new DepthTexture(w, h, UnsignedIntType), minFilter: NearestFilter, magFilter: NearestFilter }); Object.assign(t.depthTexture, { compareFunction: LessEqualCompare, minFilter: LinearFilter, magFilter: LinearFilter }); return t; }

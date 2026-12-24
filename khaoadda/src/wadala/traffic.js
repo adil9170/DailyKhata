@@ -42,7 +42,7 @@ const UNDER = /* glsl */ `
   void main() { float c = cos(at.w), s = sin(at.w); vQ = vec4(position.xy * (tint.xy + .46), tint.xy); vP = vec3(mat2(c, s, -s, c) * vQ.xy, .02) + at.xyz; vA = min(tint.a, 1.); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); gl_Position.z -= .00003 * gl_Position.w; }`;
 const DIM = 'in vec3 vP; in vec4 vQ; in float vA; void main() { float k = 1. - smoothstep(.05, .70, length(max(abs(vQ.xy) - vQ.zw + .25, 0.))); O = vec4(film(distant(vec3(.010, .011, .016), vP)), .80 * k * vA * exp(-thick(vP))); if (O.a < .01) discard; }';
 
-export function traffic({ part, way, routes, make, add, small }) {
+export function traffic({ part, way, routes, make, add, small, sun }) {
   const ways = {}; let o = 0; for (const [n, kind, , lanes] of routes) { const w = new Way(way.array.subarray(o * 3, (o + n) * 3)); w.lanes = lanes; (ways[kind] ??= []).push(w); o += n; }
   const uHead = { value: 0 }; const uDeep = { value: 1 }; const r = dice(8); const fleet = new Map();
   /** White is never quite white: older, dustier, a little creamier or cooler, but never pink. */
@@ -99,6 +99,8 @@ export function traffic({ part, way, routes, make, add, small }) {
   const dim = (x, y, z, w, half, fade) => { const i = under.n++ * 4; const A = under.at.array; const T = under.tint.array; A[i] = x; A[i + 1] = y; A[i + 2] = z; A[i + 3] = w; T[i] = half[0]; T[i + 1] = half[1]; T[i + 3] = fade; };
   const send = (set) => { set.g.instanceCount = set.n; for (const k of ['at', 'tint']) { set[k].clearUpdateRanges(); set[k].addUpdateRange(0, set.n * 4); set[k].needsUpdate = true; } };
   const view = new Frustum(); const both = new Matrix4(); const ball = new Sphere(new Vector3(), 13);
+  // The sun is low: two metres up throws a shadow seven metres away, and the monorail throws one across the street. It is in the picture long before the train is.
+  const lean = [sun.x / sun.z, sun.y / sun.z]; const veil = new Sphere(new Vector3(), 11 + 2 * Math.hypot(...lean));
   /** Puts everything where it is after t seconds, as seen by this camera. */
   function drive(t, camera, reach = small ? 1400 : 2600) {
     const eye = camera.position; view.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -110,10 +112,12 @@ export function traffic({ part, way, routes, make, add, small }) {
           const [x, y, z, w] = q.at; const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z); if (d > 520) continue; ball.center.set(x, y, z); if (!view.intersectsSphere(ball)) continue;
           write(d < f.reach ? f.near : f.far, x, y, z, w, q, 2); write(f.cast, x, y, z, w, q, 2); if (d < 260) dim(x, y, z, w, f.half, 1); continue;
         }
-        const L = q.w.length; let s = q.s + q.v * t; s -= Math.floor(s / L) * L; q.w.spot(s, a); const d = Math.hypot(a[0] - eye.x, a[1] - eye.y, a[2] - eye.z); if (d > reach) continue; ball.center.set(a[0], a[1], a[2]); if (!view.intersectsSphere(ball)) continue;
+        const L = q.w.length; let s = q.s + q.v * t; s -= Math.floor(s / L) * L; q.w.spot(s, a); const d = Math.hypot(a[0] - eye.x, a[1] - eye.y, a[2] - eye.z); if (d > reach) continue; ball.center.set(a[0], a[1], a[2]); const seen = view.intersectsSphere(ball);
+        const floor = q.floor ?? a[2]; const up = a[2] - floor + 2; veil.center.set(a[0] - lean[0] * up, a[1] - lean[1] * up, floor); const cast = d < f.shade && view.intersectsSphere(veil); if (!seen && !cast) continue;
         q.w.spot(s - q.long, a); q.w.spot(s + q.long, b); const dx = b[0] - a[0]; const dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; const side = q.side ?? 0; const back = q.v < 0 !== !!q.flip;
         const x = (a[0] + b[0]) / 2 + (dy / l) * side; const y = (a[1] + b[1]) / 2 - (dx / l) * side; const z = (a[2] + b[2]) / 2; const w = Math.atan2(dy, dx) + (back ? Math.PI : 0); const fade = q.v ? Math.min(1, Math.max(0, Math.min(s, L - s) / 14 - 0.3)) : 1;
-        write(d < f.reach ? f.near : f.far, x, y, z, w, q, fade); if (d < f.shade) write(f.cast, x, y, z, w, q, fade); if (f.half && d < 260) dim(x, y, z, w, f.half, fade);
+        if (cast) write(f.cast, x, y, z, w, q, fade); if (!seen) continue;
+        write(d < f.reach ? f.near : f.far, x, y, z, w, q, fade); if (f.half && d < 260) dim(x, y, z, w, f.half, fade);
       }
       send(f.near); send(f.far); send(f.cast);
     }
