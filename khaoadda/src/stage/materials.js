@@ -368,7 +368,7 @@ export function materials(world, small) {
           vec2 q = vWP.xy - vec2(-60., 0.); float d = length(q * vec2(1., 1.1));
           alb = mix(alb, vec3(.105, .058, .036) * (.72 + .7 * p.g * p2.r) , uKitchen); L *= mix(1., .20 + 1.05 * exp(-d * d * .030), uKitchen); gloss = mix(gloss, .05, uKitchen);
         }
-        vec2 e = min(vWP.xy - uBoard.xz, uBoard.yw - vWP.xy); float b = min(e.x, e.y), w = max(fwidth(b), 1e-4), board = clamp(b / w + .5, 0., 1.);
+        vec2 e = min(vWP.xy - uBoard.xz, vec2(uBoard.y - vWP.x, 1e3)); float b = min(e.x, e.y), w = max(fwidth(b), 1e-4), board = clamp(b / w + .5, 0., 1.);   // no edge at the back: there the table itself ends
         if (board > 0.) {
           float grainy = vnoise(vec2(vWP.x * 1.3, vWP.y * 26.)) * .6 + vnoise(vec2(vWP.x * 3., vWP.y * 70.)) * .4;
           vec3 paint = mix(uRed, uWhite, uPaint) * (.90 + .20 * grainy) * (1. + (p.r - .5) * .16);

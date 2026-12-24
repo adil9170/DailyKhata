@@ -12,8 +12,17 @@ const VERTEX = /* glsl */ `
   in vec4 color, day; in vec4 id; in vec2 uv; out vec3 vP, vL, vN, vC, vDay; out float vLamp, vDepth; out vec2 vUv; flat out int vM; ${TURN}
   void main() { vL = position; vP = vec3(ROW * position.xy, position.z); vN = vec3(ROW * normal.xy, normal.z); vC = color.rgb; vLamp = color.a; vDay = day.rgb; vDepth = day.a; vUv = uv; vM = int(id.x + .5); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`;
 
+/** The shade of a beam twenty metres away on something right under the lens: its edge is a hand's breadth wide, not a row of steps. r: half of it, in metres. */
+const WIDE = /* glsl */ `float wide(vec3 p, vec3 n, float r) {
+    if (dot(n, uSunDir) <= 0. || uSunCol.g < .002) return 0.;
+    vec3 q = (uCast0 * vec4(p + n * (.06 + r), 1.)).xyz; vec2 k = r * vec2(length(vec3(uCast0[0].x, uCast0[1].x, uCast0[2].x)), length(vec3(uCast0[0].y, uCast0[1].y, uCast0[2].y))) / float(STEPS / 2); float s = 0., all = 0.;
+    for (int i = 0; i < STEPS * STEPS; i++) { vec2 o = vec2(i % STEPS - STEPS / 2, i / STEPS - STEPS / 2), a = float(STEPS / 2 + 1) - abs(o); s += a.x * a.y * texture(tCast0, vec3(q.xy + o * k, q.z)); all += a.x * a.y; }
+    return s / all;
+  }`;
+
 const FRAGMENT = /* glsl */ `
   in vec3 vP, vL, vN, vC, vDay; in float vLamp, vDepth; in vec2 vUv; flat in int vM; uniform sampler2D tSign; uniform float uLamps; uniform vec3 uShade; ${TURN}
+  ${WIDE}
   void main() {
     vec3 n = normalize(vN), V = normalize(cameraPosition - vP), c = lin(vC), day = vDay * vDay * 1.2 * uShade; float lamp = vLamp * vLamp * 3.; if (vM == 7) day *= 1. + vec3(2.5, 2.3, 2.0) * uDusk;   // after dark a whole street of lamps and windows lights the paving, not only the sky
     float gloss = 0., f0 = .04, through = 0.; vec2 w = fwidth(vL.xy);
@@ -25,9 +34,9 @@ const FRAGMENT = /* glsl */ `
     } else if (vM == 8) { vec2 q = (abs(n.z) > .5 ? vL.xy : abs(dot(n.xy, ROW * vec2(1., 0.))) > .5 ? vL.yz : vL.xz) / .2; vec2 e = min(fract(q), 1. - fract(q)); c *= 1. - .22 * (1. - smoothstep(.02, .05 + fwidth(q.x), min(e.x, e.y))); gloss = .8; f0 = .05; }
     else if (vM == 5) { f0 = .52; gloss = 1.; c *= .32; } else if (vM == 2) { gloss = .7; f0 = .05; } else if (vM == 1) { gloss = 1.; f0 = .06; c *= .4; }
     else if (vM == 6) { through = .36; c *= .90 + .10 * vnoise(vL.xy * vec2(9., 9.)) - .06 * smoothstep(.96, 1., abs(sin(vL.y * 2.86))); }
-    float nl = dot(n, uSunDir), s = sunlit(vP, n); vec3 sunl = uSunCol * .3183;
+    float nl = dot(n, uSunDir), s = vM == 6 || vM == 9 || vP.z > 2.5 ? wide(vP, n, .11) : sunlit(vP, n); vec3 sunl = uSunCol * .3183;
     vec3 o = c * (day + sunl * max(nl, 0.) * s + vec3(1., .63, .33) * lamp * uLamps);
-    if (through > 0. && nl < 0.) o += c * c * 1.5 * sunl * -nl * sunlit(vP - n * .05, -n) * through;                                 // canvas glows when the sun is behind it
+    if (through > 0. && nl < 0.) o += c * c * 1.5 * sunl * -nl * wide(vP, -n, .11) * through;                                 // canvas glows when the sun is behind it
     if (gloss > 0.) { vec3 r = reflect(-V, n); float f = f0 + (1. - f0) * pow(1. - max(dot(n, V), 0.), 5.) * gloss; vec3 m = r.z > 0. ? mix(hazeAt(r), uHigh, 1. - exp(-r.z * 3.1)) : uBounce * .4; float seen = clamp(lum(day) * 5.5, 0., 1.); o += m * f * seen * gloss + uSunCol * f * s * pow(max(dot(r, uSunDir), 0.), mix(60., 260., gloss)) * 5. + vec3(1., .62, .3) * f * lamp * uLamps * .5; }
     if (vM == 10) o += vec3(1., .60, .24) * (.25 + 7. * uLamps); if (vM == 3) o += vec3(.5, .45, .35) * lum(day) * 2.;
     O = done(o, vP); O.rgb = slide(O.rgb, vP, vDepth);
@@ -45,9 +54,10 @@ function bulbs() {
   return new Float32Array(out);
 }
 
-export function shop({ part, make, dark, shell, add, sign, badge }) {
+export function shop({ part, make, dark, shell, add, sign, badge, small }) {
   const uLamps = { value: 0.45 }; const uShade = { value: null };
-  const shapes = [part, ...part.far].map((m) => { const g = geometry(m); g.computeBoundingSphere(); return g; }); const all = add(shapes[0], make(VERTEX, FRAGMENT, { tSign: { value: sign }, uLamps, uShade }), shell, true);
+  const steps = (glsl) => glsl.replaceAll('STEPS', small ? '3' : '5');
+  const shapes = [part, ...part.far].map((m) => { const g = geometry(m); g.computeBoundingSphere(); return g; }); const all = add(shapes[0], make(VERTEX, steps(FRAGMENT), { tSign: { value: sign }, uLamps, uShade }), shell, true);
   /** Nothing smaller than this can be seen from where the drone is: a coarser shape will do. */
   const only = (size) => { all.geometry = shapes[part.far.findLastIndex((m) => m.cell <= size) + 1]; };
   all.userData.behind = dark(`in vec4 day; out float vDepth; ${TURN} void main() { vDepth = day.a; gl_Position = projectionMatrix * viewMatrix * vec4(ROW * position.xy, position.z, 1.); }`, { side: DoubleSide, fragmentShader: 'precision highp float; in float vDepth; out vec4 O; void main() { if (vDepth > .25) discard; O = vec4(1.); }' });
@@ -60,7 +70,7 @@ export function shop({ part, make, dark, shell, add, sign, badge }) {
   // painted on the roof, for anybody who comes by air: the round badge, the right way up when you arrive from the station
   const lid = new BufferGeometry(); const q = []; const uv = []; for (const [i, j] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) { q.push(...place(2.05 - j * 5.0, 5.72 - i * 5.0, 3.772)); uv.push(1 - i, 1 - j); }
   lid.setAttribute('position', new BufferAttribute(new Float32Array(q), 3)); lid.setAttribute('normal', new BufferAttribute(new Float32Array(24), 4)); lid.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-  add(lid, make('in vec2 uv; out vec3 vP; out vec2 vUv; void main() { vP = position; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', 'in vec3 vP; in vec2 vUv; uniform sampler2D tBadge; void main() { vec2 e = vUv - .5; if (dot(e, e) > .249) discard; vec3 c = texture(tBadge, vUv).rgb * (.80 + .24 * vnoise(vP.xy * 1.7) - .18 * smoothstep(.55, .8, vnoise(vP.xy * .8 + 4.))), n = vec3(0., 0., 1.); O = done(c * (ambient(n, .85) + uSunCol * uSunDir.z * sunlit(vP + n * .05, n)) * .3183, vP); }', { tBadge: { value: badge } }), null).renderOrder = 1;
+  add(lid, make('in vec2 uv; out vec3 vP; out vec2 vUv; void main() { vP = position; vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', steps(`in vec3 vP; in vec2 vUv; uniform sampler2D tBadge; ${WIDE} void main() { vec2 e = vUv - .5; if (dot(e, e) > .249) discard; vec3 c = texture(tBadge, vUv).rgb * (.80 + .24 * vnoise(vP.xy * 1.7) - .18 * smoothstep(.55, .8, vnoise(vP.xy * .8 + 4.))), n = vec3(0., 0., 1.); O = done(c * (ambient(n, .85) + uSunCol * uSunDir.z * wide(vP, n, .11)) * .3183, vP); }`), { tBadge: { value: badge } }), null).renderOrder = 1;
 
   // the flag on the roof: orange, always in the sea breeze
   const g = new PlaneGeometry(1, 1, 14, 6); const at = place(-3.3, 6.1, 6.85);

@@ -17,12 +17,28 @@ export const CUT = 2.95;
 export const ROOF = 8.6;
 export const LENGTH = 16.2;
 
-/** Two moments get more of the scroll than the rest: the joke, and the way from the recipe to the second plate. [from, to, screens on top] */
-const LINGER = [[0.76, 1.52, 0.24], [4.6, 5.6, 0.5]];
+/**
+ * How much of the page a step of the story takes, in screens: [place in the story, screens per step], straight lines in between.
+ * Where the lens only breathes it is one. Where it travels it is more, or everything it passes would be a blur: wall, street and houses are there
+ * to be seen going by, each at its own pace. Measured on pictures taken every 12 px: for someone who scrolls 600 px a second, nothing large moves
+ * faster than about three widths of the picture a second, or six on an upright phone.
+ */
+const PACE = [
+  [0, 1], [0.76, 1], [0.95, 1.35], [1.3, 1.35], [1.5, 1], // the joke wants its pause
+  [3.0, 1], [3.1, 1.25], [3.25, 1.25], [3.4, 1],
+  [4.7, 1], [4.9, 2.2], [5.02, 4.6], [5.16, 5.2], [5.3, 4.2], [5.45, 2.6], [5.6, 1], // from the bowl to the second plate, past the street
+  [6.62, 1], [6.8, 2.2], [6.95, 2.6], [7.05, 2.4], [7.2, 1.8], [7.35, 1.6], [7.5, 1], // to the third
+  [8.16, 1], [8.34, 2.4], [8.4, 3.8], [8.5, 3.2], [8.56, 1.6], [8.7, 1.2], [8.9, 1], // the hem of the awning crosses the picture
+  [11.3, 1], [11.6, 1.3], [12.1, 1.25], [12.4, 1.75], [12.65, 2.15], [13.02, 2.4], [13.2, 1.6], [13.45, 1], // down between the houses
+  [LENGTH, 1],
+];
+const ROAD = [0]; for (let i = 1; i < PACE.length; i++) ROAD[i] = ROAD[i - 1] + ((PACE[i][0] - PACE[i - 1][0]) * (PACE[i][1] + PACE[i - 1][1])) / 2;
+const leg = (list, x) => { let i = 1; while (i < list.length - 1 && x > list[i]) i++; const [[a, p], [b, q]] = [PACE[i - 1], PACE[i]]; return { a, p, k: (q - p) / (b - a), y: ROAD[i - 1] }; };
+const PLACES = PACE.map(([s]) => s);
 /** How far down the page a place in the story is, in screens. */
-export const scroll = (s) => LINGER.reduce((y, [a, b, more]) => y + more * smooth(a, b, s), s);
+export const scroll = (s) => { if (s <= 0) return s; const { a, p, k, y } = leg(PLACES, s); return y + (s - a) * (p + (k * (s - a)) / 2); };
 /** And back. */
-export const story = (y) => { let a = y - 1; let b = y; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (scroll(m) < y) a = m; else b = m; } return b; };
+export const story = (y) => { if (y <= 0) return y; const { a, p, k, y: from } = leg(ROAD, y); return a + (2 * (y - from)) / (p + Math.sqrt(p * p + 2 * k * (y - from))); };
 
 /** Words: in from a to b, out from c to d. A chapter can speak more than once; each of these is one breath. */
 export const COPY = {

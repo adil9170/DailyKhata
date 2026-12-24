@@ -7,9 +7,17 @@ def front(d):
     from shop import G, MAT
     V, F, M = d['V'], d['F'], d['M']; c = V[F].mean(1); k = ((c[:, 0] < -3.79) & (c[:, 2] > G + .03) | (M[F[:, 0]] == MAT['cloth'])).astype(float)
     k[(c[:, 2] > 3.0) & (c[:, 0] < -3.79) & ~((c[:, 0] > -4.6) & (c[:, 2] < 4.75) & (c[:, 1] > .4) & (c[:, 1] < 5.9))] = .5; o = np.zeros(len(V)); np.maximum.at(o, F.ravel(), np.repeat(k, 3)); return o
+def soft(V, F, bend=36):
+    """normals of round things: faces that meet at less than `bend` degrees share one, every real edge stays an edge"""
+    from shop import normals
+    N = normals(V, F); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); size = np.zeros_like(V); [np.add.at(size, F[:, i], f) for i in range(3)]
+    _, at = np.unique(np.round(V * 2000).astype(np.int64), axis=0, return_inverse=True); at = at.ravel(); o = np.argsort(at, kind='stable'); cut = np.flatnonzero(np.diff(at[o])) + 1; out = N.copy(); k = np.cos(np.radians(bend))
+    for g in np.split(o, cut):
+        if len(g) > 1: w = (N[g] @ N[g].T) > k; out[g] = w @ size[g]
+    return out / (np.linalg.norm(out, axis=1, keepdims=True) + 1e-12)
 def shop():
-    from shop import normals, MAT, G
-    d = dict(np.load(TMP + 'shop.npz')); V, F = d['V'], d['F']; N = normals(V, F); sky, sun, lamp = [np.load(TMP + f'shop_{k}.npy') for k in ('sky', 'sun', 'lamp')]
+    from shop import MAT, G
+    d = dict(np.load(TMP + 'shop.npz')); V, F = d['V'], d['F']; N = soft(V, F); sky, sun, lamp = [np.load(TMP + f'shop_{k}.npy') for k in ('sky', 'sun', 'lamp')]
     # neighbours on one surface even out what is left of the noise
     key = np.round(np.c_[V * 200, N * 6]).astype(np.int64); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); a, b = inv[E[:, 0]], inv[E[:, 1]]; n = inv.max() + 1
     def even(L, k=2):

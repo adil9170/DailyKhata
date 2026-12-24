@@ -1,7 +1,7 @@
 // Joins the page to the stage: scroll in, camera and words out.
 import { Stage } from './stage/stage.js';
 import { BEATS, CUT, LENGTH, chapter, scroll, story as at } from './stage/timeline.js';
-import { clamp, smooth } from './stage/track.js';
+import { clamp, mix, smooth } from './stage/track.js';
 import { words } from './ui/copy.js';
 import { dock } from './ui/dock.js';
 import { rim } from './ui/rim.js';
@@ -51,7 +51,8 @@ export async function live() {
 
   // ------------------------------------------------------------ scroll <-> the day
   const here = () => at(scrollY / unit);
-  const put = (s) => scrollTo({ top: scroll(s) * unit, behavior: 'instant' });
+  const pull = (y) => scrollTo({ top: y * unit, behavior: 'instant' });
+  const put = (s) => pull(scroll(s));
   const lvh = () => { const p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;height:100lvh;width:0'; document.body.append(p); const h = p.offsetHeight; p.remove(); return h || innerHeight; };
   // everything that hangs on the size of words
   function align() {
@@ -81,7 +82,7 @@ export async function live() {
     const h = lvh();
     const v = Math.min(h, story.offsetHeight);
     if (!force && w === width && Math.abs(h - height) < 2 && Math.abs(v - seen) < 2) return;
-    const s = unit && width ? here() : null;
+    const s = unit && width ? stage.goal : null; // as last drawn: the browser has already cut the page's position to the new window
     width = w; height = h; seen = v;
     unit = clamp(h * (w < h ? 0.84 : 0.8), 460, 900);
     track.style.height = `${Math.ceil(scroll(LENGTH) * unit + h)}px`;
@@ -97,15 +98,20 @@ export async function live() {
   stage.read = () => {
     if (glide) {
       const t = clamp((performance.now() - glide.t0) / glide.ms);
-      const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
-      put(glide.a + (glide.b - glide.a) * e);
+      pull(mix(glide.a, glide.b, smooth(0, 1, t)));
       if (t === 1) glide = null;
     }
     return here();
   };
   const stop = () => { glide = null; };
-  addEventListener('wheel', stop, { passive: true });
-  addEventListener('touchstart', stop, { passive: true });
+  // a mouse wheel turns in steps. The picture follows those more softly, so that they become one movement; a trackpad and a finger are steady by themselves
+  let turn = 0;
+  addEventListener('wheel', (e) => {
+    stop();
+    const step = e.deltaMode ? 100 : Math.abs(e.deltaY); const pause = e.timeStamp - turn; turn = e.timeStamp;
+    if (step < 40) stage.soft = false; else if (pause > 24) stage.soft = true; // a flick across a trackpad also comes in large steps, but far closer together
+  }, { passive: true });
+  addEventListener('touchstart', () => { stop(); stage.soft = false; }, { passive: true });
   addEventListener('keydown', (e) => { if (!e.target.closest?.('[data-scrub]')) stop(); });
 
   const seek = (s) => { stop(); put(s); };
@@ -118,7 +124,8 @@ export async function live() {
       setTimeout(() => { seek(s); stage.jump(s); canvas.classList.remove('dip'); }, cut ? 0 : 230);
       return;
     }
-    glide = { t0: performance.now(), ms: 900 + far * 650, a: here(), b: s };
+    const a = scrollY / unit; const b = scroll(s); // along the page, so that the lens keeps its pace
+    glide = { t0: performance.now(), ms: 1000 + Math.abs(b - a) * 520, a, b };
   }
   const beatOf = (hash) => ({ top: 'hero', kadhai: 'reveal', wadala: 'air', evening: 'end' })[hash] ?? hash;
   document.addEventListener('click', (e) => {

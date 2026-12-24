@@ -175,7 +175,7 @@ export async function wadala({ renderer, tex, small }) {
   const sky = birds({ make, add, small });
 
   // ---------------------------------------------------------------- the shop, and everything that drives past it
-  const adda = shop({ part: part.shop, make, dark, shell, add, sign, badge }); adda.uShade.value = new Vector3(1, 1, 1);
+  const adda = shop({ part: part.shop, make, dark, shell, add, sign, badge, small }); adda.uShade.value = new Vector3(1, 1, 1);
   const cars_ = traffic({ part, way: part.route.attrs.at, routes: head.routes, make, add, small });
 
   const eye = new OrthographicCamera();
@@ -229,10 +229,10 @@ export async function wadala({ renderer, tex, small }) {
   const dome = add(sg, make('uniform mat4 uUn; out vec3 vD; uniform vec3 cameraPosition; void main() { vec4 p = uUn * vec4(position.xy, 1., 1.); vD = p.xyz / p.w - cameraPosition; gl_Position = vec4(position.xy, 1., 1.); }', 'in vec3 vD; void main() { O = vec4(film(heaven(normalize(vD))), 1.); }', { uUn }, { depthWrite: false }), null); dome.renderOrder = -9;
 
   // ---------------------------------------------------------------- the sun draws its shadows once
-  function cast(i, centre, half, w, h, far = 900) {
+  function cast(i, centre, half, w, h, far = 900, tall = 60) {
     const target = shadowMap(w, h);
-    const s = air.uSunDir.value; const down = half * s.z + 60; // seen from a low sun the ground is a narrow band
-    Object.assign(eye, { left: -half, right: half, top: down, bottom: -down, near: 1, far: far * 2 }); eye.up.set(0, 0, 1);
+    const s = air.uSunDir.value; const down = half * s.z + 1; // seen from a low sun the ground is a narrow band, and what stands on it reaches a little higher
+    Object.assign(eye, { left: -half, right: half, top: down + tall, bottom: -down, near: 1, far: far * 2 }); eye.up.set(0, 0, 1);
     eye.position.copy(centre).addScaledVector(s, far); eye.lookAt(centre); eye.updateMatrixWorld(); eye.updateProjectionMatrix();
     air[`uCast${i}`].value.makeScale(0.5, 0.5, 0.5).setPosition(0.5, 0.5, 0.5).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
     const swap = []; for (const m of scene.children) { m.visible = !!m.userData.shade; if (m.userData.shade) { swap.push([m, m.material]); m.material = m.userData.shade; } }
@@ -250,7 +250,7 @@ export async function wadala({ renderer, tex, small }) {
   }
   function shadows() {
     const q = small ? 0.5 : 1;
-    cast(0, new Vector3(-4, 0, 0), 72, 4096 * q, 2048 * q, 500); cast(1, new Vector3(90, 130, 0), 470, 4096 * q, 2048 * q, 900); cast(2, new Vector3(450, -50, 0), 2900, 4096 * q, 1024 * q, 4000);
+    cast(0, new Vector3(-4, 0, 0), 72, 4096 * q, 2048 * q, 500, 24); cast(1, new Vector3(90, 130, 0), 470, 4096 * q, 2048 * q, 900); cast(2, new Vector3(450, -50, 0), 2900, 4096 * q, 1024 * q, 4000);
   }
   // ---------------------------------------------------------------- a bright afternoon, the last sun, the first lamps
   const GOLD = {}; const NOON = { uSunCol: [25.0, 17.6, 9.6], uUp: [2.05, 2.25, 2.62], uSide: [1.20, 0.98, 0.80], uBounce: [1.10, 0.88, 0.62], uCool: [0.62, 0.66, 0.78], uWarm: [1.5, 0.98, 0.56], uHigh: [0.22, 0.40, 0.78], uCloud: [1.8, 1.45, 1.1], uMist: [0.00016, 130, 0.9, 1.18] };

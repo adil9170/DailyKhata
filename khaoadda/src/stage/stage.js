@@ -396,7 +396,7 @@ export class Stage {
 
   /** The camera has weight: it gathers speed and lets it go, however abruptly the page is scrolled. (Exact, so the same at any frame rate.) */
   follow(dt) {
-    const w = 15.5; const off = this.s - this.goal; const c = (this.pull + w * off) * dt; const e = Math.exp(-w * dt);
+    const w = (this.grip = damp(this.grip ?? 15.5, this.soft ? 9.5 : 15.5, 8, dt)); const off = this.s - this.goal; const c = (this.pull + w * off) * dt; const e = Math.exp(-w * dt);
     this.s = this.goal + (off + c) * e;
     this.pull = (this.pull - w * c) * e;
     if (this.still || (Math.abs(this.s - this.goal) < 0.00004 && Math.abs(this.pull) < 0.001)) { this.s = this.goal; this.pull = 0; }

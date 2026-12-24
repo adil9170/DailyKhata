@@ -23,10 +23,18 @@ class Set(Poly):
     def bar(s, a, b, r, col, m='metal', n=6):
         a, b = np.asarray(a, float), np.asarray(b, float); d = nv(b - a); u = nv(np.cross(d, [0, 0, 1.] if abs(d[2]) < .9 else [1., 0, 0])); v = np.cross(d, u); t = np.linspace(0, 2 * math.pi, n + 1)
         for i in range(n): p = [(u * math.cos(q) + v * math.sin(q)) * r for q in t[i:i + 2]]; s.tri([a + p[0], b + p[0], b + p[1], a + p[1]], col, m)
-    def rope(s, pts, r, col, n=6, m='plain'):
-        """a soft tube along points; col(i) = colour of its i-th piece"""
-        P = np.asarray(pts, float); d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; u = np.cross(d, [1., 0, 0]); u /= np.linalg.norm(u, axis=1)[:, None]; v = np.cross(d, u); t = np.linspace(0, 2 * math.pi, n + 1); q = lambda i, j: P[i] + (u[i] * math.cos(t[j]) + v[i] * math.sin(t[j])) * r
-        for i in range(len(P) - 1): [s.tri([q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)], col(i), m) for j in range(n)]
+    def skin(s, rings, col, m='plain'):
+        """a round thing, drawn over rings of points from one end to the other"""
+        k, n = len(rings), len(rings[0]); V = np.concatenate(rings); j = np.arange(n); F = [f for a in range(k - 1) for q in j for f in ((a * n + (q + 1) % n, (a + 1) * n + (q + 1) % n, (a + 1) * n + q), (a * n + (q + 1) % n, (a + 1) * n + q, a * n + q))]
+        s.add(dict(V=V, F=np.array(F), C=np.tile(hexl(col), (len(V), 1)), M=np.full(len(V), MAT[m])))
+    def rope(s, pts, r, col, n=8):
+        """flowers on a string: one between every two points, thick in the middle; col(i) = colour of the i-th"""
+        P = np.asarray(pts, float); d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; u = np.cross(d, [1., 0, 0]); u /= np.linalg.norm(u, axis=1)[:, None]; v = np.cross(d, u); t = np.arange(n) * 2 * math.pi / n
+        for i in range(len(P) - 1): s.skin([P[i] + (P[i + 1] - P[i]) * f + (u[i] * np.cos(t)[:, None] + v[i] * np.sin(t)[:, None]) * r * k for f, k in ((0, .55), (.24, .95), (.72, 1.), (1, .55))], col(i))
+    def bulb(s, c, r, z, h, n=8):
+        """a small bulb hanging from z, h long: round glass under a pale brass cap (a dark one makes an eye of it, seen from above)"""
+        t = np.arange(n) * 2 * math.pi / n; ring = lambda r, z: np.c_[c[0] + r * np.cos(t), c[1] - r * np.sin(t), np.full(n, z)]; g = z - .034; q = h - .034
+        s.skin([ring(.003, z), ring(.011, z - .004), ring(.014, g)], '#d8b27a'); s.skin([ring(r * .5, g), ring(r, g - q * .50), ring(r * .72, g - q * .84), ring(r * .05, g - q)], '#ffdca0', 'glow')
 def lump(fn, lo, hi, res, col, m='plain'): return solid({'x': (fn, col, m)}, lo, hi, res)
 def small(d, tris):
     """fewer triangles, same shape"""
@@ -36,7 +44,7 @@ def small(d, tris):
 BREAD = ['#d98d33', '#c9772a', '#e0a04a']
 def bhatura(p, at, r, squash=.55): i = R_.randint(3); p.add(lump(lambda P: egg(P, (0, 0, 0), (r, r * R_.uniform(.86, 1), r * squash)) + noise(P, 26 / r * .1, 3) * r * .05, (-r * 1.2,) * 3, (r * 1.2,) * 3, r / 4.2, BREAD[i]), at)
 def plate(p, at, puri=False):
-    a, b, z = at; p.round((a, b), .125, .15, z, z + .018, STEEL, 'metal', 12); p.round((a + .055, b + .02), .045, .055, z + .016, z + .05, '#7a3a17', n=9)
+    a, b, z = at; p.round((a, b), .125, .15, z, z + .018, STEEL, 'metal', 20); p.round((a + .055, b + .02), .045, .055, z + .016, z + .05, '#7a3a17', n=14)
     if puri: [bhatura(p, (a - .05 + .05 * math.cos(q), b + .06 * math.sin(q), z + .045), .042) for q in (0, 1.6, 3.2, 4.7)]
     else: bhatura(p, (a - .055, b + .02, z + .055), .082); bhatura(p, (a - .02, b - .062, z + .06), .078)
 CARS = []                                                                       # who stands on the forecourt: motorbikes, the fruit cart
@@ -70,20 +78,21 @@ def architecture():
             e0, e1 = f(i / n, 1.), f((i + 1) / n, 1.)                             # the scalloped edge
             for k in range(4):
                 a, b = e0 + (e1 - e0) * k / 4, e0 + (e1 - e0) * (k + 1) / 4; h = lambda t: .15 + .07 * abs(math.sin(math.pi * 2 * t)); ha, hb = h((i * 4 + k) / 4 / 2), h((i * 4 + k + 1) / 4 / 2); q = [a - [0, 0, ha], b - [0, 0, hb], b, a]; o = np.cross(q[1] - q[0], q[3] - q[0]); d = np.array([-1., 0, 0]) if f is A else np.array([0, 1., 0]); q = q if o @ d > 0 else q[::-1]; p.tri(q, CREAM, 'cloth'); p.tri([w - d * .02 for w in q[::-1]], CREAM, 'cloth')
+    p.box(-3.83, -3.74, -.26, 6.52, 2.875, 2.945, '#5a2410', 'paint'); p.box(-3.74, 1.0, 6.43, 6.54, 2.875, 2.945, '#5a2410', 'paint')
     for u in np.linspace(0, 1, 7): p.bar(A(u, 0) - [0, 0, .03], A(u, 1) - [0, 0, .03], .016, '#5d5751')
     for u in np.linspace(0, 1, 5): p.bar(B(u, 0) - [0, 0, .03], B(u, 1) - [0, 0, .03], .016, '#5d5751')
     p.bar(A(0, 1) - [0, 0, .03], A(1, 1) - [0, 0, .03], .018, '#5d5751'); p.bar(B(0, 1) - [0, 0, .03], B(1, 1) - [0, 0, .03], .018, '#5d5751')
-    for c in (A(0, .96), A(.5, .96), A(1, .97), B(0, .97)): p.bar((c[0], c[1], G), (c[0], c[1], c[2]), .026, '#5d5751')
+    for c in (A(0, .96), A(.5, .96), A(1, .97), B(0, .97)): p.bar((c[0], c[1], G), (c[0], c[1], c[2] - .035), .026, '#5d5751')
     # marigolds along the front edge of the canvas, mango leaves between them
     e0, e1 = A(0, 1.), A(1, 1.); n = 8; W_ = e1[1] - e0[1]; a_ = e0[0] - .07; zt = e0[2] - .03
     MG = lambda i: ('#f08c14', '#f6b41e', '#ea7d10', '#f08c14')[i % 4]
     for i in range(n + 1):
-        b0 = e0[1] + W_ * i / n; p.rope([(a_, b0, zt - .005 - .43 * k / 5) for k in range(6)], .050, MG, 7); [p.tri([(a_ - .02, b0 + k * .010, zt - .43), (a_ - .02, b0 + k * .010 + .045, zt - .53), (a_ - .02, b0 + k * .035, zt - .65), (a_ - .02, b0 + k * .010 - .045, zt - .53)], '#4f7a2c') for k in (-1, 1)]
+        b0 = e0[1] + W_ * i / n; p.rope([(a_, b0, zt - .005 - .43 * k / 5) for k in range(6)], .050, MG); [p.tri([(a_ - .02, b0 + k * .010, zt - .43), (a_ - .02, b0 + k * .010 + .045, zt - .53), (a_ - .02, b0 + k * .035, zt - .65), (a_ - .02, b0 + k * .010 - .045, zt - .53)], '#4f7a2c') for k in (-1, 1)]
         if i == n: break
-        p.rope([(a_, b0 + W_ / n * t, zt - .22 * (1 - (2 * t - 1) ** 2)) for t in np.linspace(0, 1, 13)], .050, MG, 7)
+        p.rope([(a_, b0 + W_ / n * t, zt - .22 * (1 - (2 * t - 1) ** 2)) for t in np.linspace(0, 1, 13)], .050, MG)
         for t in (.18, .5, .82): b1 = b0 + W_ / n * t; z = zt - .22 * (1 - (2 * t - 1) ** 2); p.tri([(a_ - .055, b1, z - .01), (a_ - .055, b1 + .05, z - .09), (a_ - .055, b1, z - .21), (a_ - .055, b1 - .05, z - .09)], '#4f7a2c')
     for f, k, o in ((A, 17, (-.15, 0)), (B, 11, (0, .10))):                     # small bulbs just outside the flowers
-        for u in (np.arange(k) + .5) / k: q = f(u, 1.); p.round((q[0] + o[0], q[1] + o[1]), .026, .020, q[2] - .162, q[2] - .080, '#ffdca0', 'glow', 6, True, True)
+        for u in (np.arange(k) + .5) / k: q = f(u, 1.); p.bulb((q[0] + o[0], q[1] + o[1]), .028, q[2] - .066, .096)
     # inside: board, shelf with tins, work table, gas, a fan, lamps
     p.sign([(2.23, 4.55, 2.0), (2.23, 1.75, 2.0), (2.23, 1.75, 3.3), (2.23, 4.55, 3.3)], (1536, 464, 2048, 744)); p.box(1.85, 2.24, .4, 5.8, 1.80, 1.84, '#7a4d2c', 'wood')
     for i in range(15): b = .6 + i * .36; h = R_.uniform(.18, .32); 1.75 < b + 9 and p.round((2.05, b), .11, .11, 1.84, 1.84 + h * (.55 if 1.6 < b < 4.7 else 1), [STEEL, '#c9502c', '#d9a33c', '#4f7f86', STEEL][R_.randint(5)], 'metal' if i % 2 else 'plain', 9)
@@ -106,7 +115,7 @@ TABLES = [(-7.55, 1.75), (-8.25, 4.55), (-10.7, 2.7)]
 def forecourt(p):
     p.panel(sbox(-34, -2.2, -3.4, 8.3), lambda u, v: (u, v, G), '#a89a89', 'paver'); p.panel(sbox(-3.4, 6.2, 2.6, 8.3), lambda u, v: (u, v, G), '#a89a89', 'paver'); p.panel(sbox(-3.4, -2.2, 2.6, 0), lambda u, v: (u, v, G), '#a89a89', 'paver')
     for i in range(74): a = -34 + i * .5; c = '#d8b23a' if i % 4 < 2 else '#2d2926'; p.box(a, a + .5, 8.3, 8.46, .02, G + .02, c, skip='r'); p.box(a, a + .5, -2.36, -2.2, .02, G + .02, c, skip='l')
-    for i, (a, b) in enumerate(TABLES): p.round((a, b), .22, .20, G, G + .04, '#4b4743', 'metal', 12); p.bar((a, b, G), (a, b, 1.2), .035, '#8b8d8c', n=8); p.round((a, b), .37, .37, 1.20, 1.235, STEEL, 'metal', 18, True, True); [plate(p, (a + .19 * math.cos(q), b + .19 * math.sin(q), 1.236), i == 2) for q in ((.8, 3.9) if i != 1 else (2.2, 5.3))]
+    for i, (a, b) in enumerate(TABLES): p.round((a, b), .22, .20, G, G + .04, '#4b4743', 'metal', 12); p.bar((a, b, G), (a, b, 1.2), .035, '#8b8d8c', n=8); p.round((a, b), .37, .37, 1.20, 1.235, STEEL, 'metal', 40, True, True); [plate(p, (a + .19 * math.cos(q), b + .19 * math.sin(q), 1.236), i == 2) for q in ((.8, 3.9) if i != 1 else (2.2, 5.3))]
     # the katta: a low wall to sit on, in the shade of the tree behind it (plan.py KATTA)
     p.box(-25.4, -20.7, -1.98, -1.52, G, .60, '#b84c1c', skip='ut'); p.box(-25.45, -20.65, -2.03, -1.47, .60, .68, '#d9cdb6'); plate(p, (-22.62, -1.74, .68)); plate(p, (-24.93, -1.70, .68), True)
     k = np.array([-23, -3.6]); [p.box(k[0] + x0, k[0] + x1, k[1] + y0, k[1] + y1, 0, .30, '#b9ab98') for x0, x1, y0, y1 in ((-.75, .75, -.75, -.57), (-.75, .75, .57, .75), (-.75, -.57, -.57, .57), (.57, .75, -.57, .57))]; p.tri([(k[0] - .57, k[1] - .57, .22), (k[0] + .57, k[1] - .57, .22), (k[0] + .57, k[1] + .57, .22), (k[0] - .57, k[1] + .57, .22)], '#5a4330')
@@ -117,7 +126,7 @@ def forecourt(p):
     for i in range(3): p.add(lump(lambda P: brick(P, (0, 0, .28), (.24, .32, .28), None, .13) + noise(P, 12, i) * .02, (-.4, -.45, -.05), (.4, .45, .7), .075, '#d9cfb8'), (-.55 + i * .62, -.62 + .06 * i, G))
     n = 0                                                                      # strings of bulbs
     for P0, P1, sag, m in STRINGS:
-        P0, P1 = np.array(P0), np.array(P1); w = [P0 + (P1 - P0) * t - [0, 0, sag * 4 * t * (1 - t)] for t in np.linspace(0, 1, m * 2 + 1)]; [p.bar(a, b, .008, '#1f1a16', n=3) for a, b in zip(w[:-1], w[1:])]; [p.round(q[:2], .045, .03, q[2] - .13, q[2] - .02, '#ffdca0', 'glow', 6, True, True) for q in w[1::2]]
+        P0, P1 = np.array(P0), np.array(P1); w = [P0 + (P1 - P0) * t - [0, 0, sag * 4 * t * (1 - t)] for t in np.linspace(0, 1, m * 2 + 1)]; [p.bar(a, b, .008, '#1f1a16', n=3) for a, b in zip(w[:-1], w[1:])]; [p.bulb(q[:2], .046, q[2], .13) for q in w[1::2]]
 WHERE = [('cook', -2.28, 5.02, 2.45), ('server', -2.35, 2.62, 3.14), ('helper', -.15, 2.9, .1), ('office', -4.05, 2.32, .06), ('student', -4.1, 3.55, -.15), ('kurta', -4.15, 1.15, .32), ('eat1', -8.15, 1.70, .05), ('eat2', -6.95, 1.92, 3.3), ('eat3', -8.20, 5.18, -1.5), ('eat4', -8.45, 3.92, 1.3), ('sit1', -24.35, -1.53, 1.42), ('sit2', -23.55, -1.53, 1.86), ('sit3', -21.95, -1.53, 1.62), ('vendor', -25.45, 6.38, .12)]
 RIDES = [('bike', -5.9, 7.35, -1.35), ('bike2', -7.0, 7.45, -1.42), ('bike', -11.9, -1.35, 1.5), ('cart', -23.6, 6.6, .12)]
 def everything(people=True):

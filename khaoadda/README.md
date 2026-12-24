@@ -48,8 +48,10 @@ uses `wrangler.toml`; add khaoadda.com to the worker afterwards. `public/_header
 - **Wadala is measured.** The neighbourhood is raised in the browser from map data: footprints, streets,
   tracks, the monorail and its station. The flight is a camera path over it (`src/wadala/flight.js`), not a video.
 - **Scroll is one number.** `src/stage/timeline.js` maps it to camera, hour, haze and words, so everything
-  stays in step in both directions. If a device falls behind, `src/stage/pace.js` gives up a little sharpness
-  first, and takes it back when there is room.
+  stays in step in both directions. Where the camera travels, the page is longer (`PACE` in the same file):
+  walls, street and houses go by at the pace of a slow pan and never as a blur. The steps of a mouse wheel
+  are followed more softly than a finger, so they become one movement. If a device falls behind,
+  `src/stage/pace.js` gives up a little sharpness first, and takes it back when there is room.
 - **Nobody is left out.** Without WebGL 2, without a graphics chip, without JavaScript, with "reduce
   motion" or Data Saver switched on, or on a 2G line, the same story is told in thirteen full-screen
   photographs of the same scenes. A device that cannot keep up even at its lowest sharpness gets them too,
