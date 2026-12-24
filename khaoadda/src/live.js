@@ -32,6 +32,7 @@ export async function live() {
   let seen = 0; // height never covered by the browser's own bars: words and picture are laid out in it
   let place = ''; // where the invitation to turn the plate stands in this window: 'beside' the facts under its name or in the 'corner'
   let turned = false; // has the visitor found out that plates can be turned?
+  let hush = 14.36; // from here on the chapters say the opening time themselves
   let shown = 0; // how long the invitation to try has been on screen, in seconds
   let glide = null;
 
@@ -65,6 +66,7 @@ export async function live() {
     // the headline is built a second time in the scene, letter for letter. The box of a line does not move with its letters
     const em = parseFloat(getComputedStyle(title).fontSize);
     stage.lines([...title.querySelectorAll('.ln')].map((l) => { const r = l.getBoundingClientRect(); return { x: r.left + 0.14 * em, base: r.top + (0.12 + BASE) * em, em }; }));
+    hush = $('.find .go-row .fact').offsetWidth ? 14.36 : 15.84;
     // the invitation keeps one place per window, or it would jump while the camera moves. Wide windows: on the line of the dock,
     // below the opening hours, if both fit. Upright ones: at the end of the last line under the name
     const line = plate.querySelector('.meta');
@@ -215,7 +217,7 @@ export async function live() {
     // once the picture has faded in, the letters in the scene take over
     if (stage.dawn && !stage.told && stage.time - stage.born > 1.7) stage.told = stage.time;
     set('told', !!stage.told, (v) => { title.style.opacity = v ? 0 : ''; });
-    set('note', smooth(0.62, 0.86, s).toFixed(2), (v) => { note.style.opacity = v; }); // the first screen says it in larger letters
+    set('note', (smooth(0.62, 0.86, s) * (1 - smooth(hush - 0.24, hush, s))).toFixed(2), (v) => { note.style.opacity = v; }); // the opening time is on screen once: the first and the last chapters say it in larger letters
   }
 
   let covering;

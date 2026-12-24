@@ -72,7 +72,9 @@ const FINISH = /* glsl */ `${HEAD}
       o = mix(o, sqrt(s.rgb) + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255., k);
     }
     // a graduated filter, as one slides in front of a lens so that words can stand in the picture: from the left, from above, from below
-    float g = 1. - (1. - uGrad.x * smoothstep(.66, .10, q.x)) * (1. - uGrad.y * smoothstep(.52, .96, q.y)) * (1. - uGrad.z * smoothstep(.56, .10, q.y));
+    // (the one from above holds back sky and concrete, never a lamp or a lit sign)
+    float top = max(o.r, max(o.g, o.b)); float lamp = smoothstep(.72, .96, top) * smoothstep(.34, .60, top - min(o.r, min(o.g, o.b)));
+    float g = 1. - (1. - uGrad.x * smoothstep(.66, .10, q.x)) * (1. - uGrad.y * (1. - .9 * lamp) * smoothstep(.50, .80, q.y)) * (1. - uGrad.z * smoothstep(.56, .10, q.y));
     if (g > 0.) o = mix(o, o * o * vec3(.52, .44, .50) + o * vec3(.10, .08, .10), g);
     O = vec4(o, 1.);
   }`;

@@ -116,14 +116,14 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-o
 .shot > .people { max-width: 20.5em; } /* one sentence, one line */
 .adda { top: 15.5svh; }
 .adda b { display: block; font: 800 var(--big)/1 var(--speak); }
-.adda i { display: block; margin: .52em 0 .5em; font-size: calc(var(--note) * 1.1); font-weight: 600; color: #ffb35a; }
+.adda i { display: block; margin: .52em 0 .5em; font-size: calc(var(--note) * 1.1); font-weight: 600; color: #ffc680; }
 .adda .story { display: block; max-width: 15em; font-size: calc(var(--tale) * 1.2); font-weight: 600; line-height: 1.24; }
 .shot > .credit { left: auto; right: var(--pad); bottom: calc(var(--dock-gap) + 12px); } .credit { font-size: 12.5px; color: var(--cream); text-shadow: 0 0 6px rgb(20 8 4 / .7); }
 
 /* home */
 .find { color: var(--cream); }
 .find .copy { bottom: calc(var(--dock-gap) + 4px); } /* the button stands on the line of the dock */
-.find h2 { white-space: nowrap; }
+.find h2 { white-space: nowrap; text-shadow: 0 0 .5em rgb(20 8 4 / .55); } /* lamps and wet stones shine behind it */
 /* the address is set like the name board on the platform across the road */
 .board { position: relative; display: grid; grid-template-columns: auto auto; justify-content: start; align-items: end; gap: .5em 2.2em; width: max-content; margin-top: calc(var(--big) * .26); padding: 1.05em 1.35em .95em; background: var(--board); color: #17120a; border-radius: 5px; box-shadow: 0 18px 34px -14px rgb(20 8 4 / .6); }
 .stn { grid-column: 1; display: grid; gap: .04em; font-size: calc(var(--note) * 1.62); font-weight: 700; line-height: 1.06; font-stretch: 88%; }
