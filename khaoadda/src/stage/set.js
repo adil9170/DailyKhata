@@ -97,6 +97,11 @@ export async function stand({ renderer, tex, mats, upright, small, counter }) {
 
   return {
     group, words, walls,
+    /** Moves the left edge of a wall: in very low windows it would end in the middle of a letter. */
+    stretch(id, x) {
+      const r = PAINT[id].x; const m = walls[id]; if (Math.abs(r[0] - x) < 0.01) return;
+      r[0] = x; m.scale.x = (r[1] - x) / m.geometry.parameters.width; m.position.x = (r[1] + x) / 2; still(m); m.updateMatrixWorld();
+    },
     /** Puts a word in its place: left end of its first letter at x, one em = k units of its own size. */
     put(id, x, y, k) {
       const w = words[id]; w.k = k;

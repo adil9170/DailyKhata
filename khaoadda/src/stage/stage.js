@@ -11,7 +11,7 @@ import { dish } from './dish.js';
 import { dawn } from './dawn.js';
 import { dough } from './dough.js';
 import { kadhai, steam } from './hero.js';
-import { BACK, LETTERS, PAINT, TABLE, ground, stand } from './set.js';
+import { BACK, LETTERS, PAINT, TABLE, WALL, ground, stand } from './set.js';
 import { sky } from './sky.js';
 import { Pace } from './pace.js';
 import { near } from './near.js';
@@ -295,6 +295,9 @@ export class Stage {
       if (high > most) { k *= most / high; fit(true); if (!wide) { const c = at((w.x1 - w.x0) * k, 0).x; x += ((W - c + left) / 2 - left) / Math.max(1, at(1, 0).x - at(0, 0).x); } }
       this.set.put(id, x, y, k); w.top = at(0, w.z1 * k).y; w.foot = at(0, 0).y; w.left = at(0, 0).x;
     }
+    // the orange wall ends outside the picture, not behind "Chole"
+    this.pose(BEATS.puri, true, 0); const end = PLACE.p - 8.3; const edge = (x) => { this.project(v.set(x, WALL, 0), out); return out.x; };
+    this.set.stretch('p', end - clamp((edge(end) + W * 0.012) / Math.max(1, edge(end + 1) - edge(end)), 0, 1.6));
     this.pose(Math.max(this.cam ?? 0, CUT), true);
   }
 
